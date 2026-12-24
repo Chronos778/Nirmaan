@@ -1,0 +1,71 @@
+/*
+ * The one source for colour, type, space and shape.
+ * Blue is something you can do. Yellow is a place. Red is a problem. Nothing else uses them.
+ */
+:root {
+  color-scheme: light;
+
+  /* Canvas, surfaces, lines */
+  --land: #e2e8d5;
+  --surface: #ffffff;
+  --surface-2: #f3f5ee;
+  --surface-3: #e7ebde;
+  --hairline: #e4e8dc;
+  --edge: #87918b;
+
+  /* Text */
+  --ink: #17211f;
+  --ink-2: #55605c;
+  --on-dark: #ffffff;
+  --on-dark-2: #e2edf4;
+  /* Wells sit darker than the sea, so white text on them stays readable. */
+  --well: rgb(6 32 50 / 0.28);
+  --well-press: rgb(6 32 50 / 0.44);
+
+  /* Roles */
+  --act: #1a6694;
+  --act-press: #124e73;
+  --act-wash: #e6f0f6;
+  --place: #ffcf24;
+  --alert: #bf3018;
+  --alert-wash: #fdeee9;
+  --alert-soft: #efb9ab;
+  --fine: #24734a;
+
+  /* Map and drawings */
+  --sea: #1d6a99;
+  --shallow: #78b5d2;
+  --river: #a5cbd6;
+  --stock: #6f7f5b;
+  --wall: #cdbb9f;
+  --glass: #2c5f7d;
+  --plan: #98a28f;
+
+  /* Type: six steps, three weights */
+  --t1: 13px;
+  --t2: 15px;
+  --t3: 17px;
+  --t4: 20px;
+  --t5: 26px;
+  --t6: clamp(32px, 11vw, 46px);
+  --w-text: 400;
+  --w-strong: 600;
+  --w-title: 720;
+
+  /* Space: four-pixel base */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s8: 32px;
+
+  /* Shape and lift */
+  --r-sign: 7px;
+  --r-card: 16px;
+  --r-sheet: 26px;
+  --r-full: 999px;
+  --lift: 0 1px 2px rgb(23 33 31 / 0.1), 0 6px 18px rgb(23 33 31 / 0.12);
+  --lift-high: 0 2px 6px rgb(23 33 31 / 0.14), 0 18px 48px rgb(23 33 31 / 0.22);
+}

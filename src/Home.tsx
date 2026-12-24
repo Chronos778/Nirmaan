@@ -1,0 +1,191 @@
+import { useState, type DragEvent } from 'react'
+import { ITEM_NAME, PLACES, TRADES, TRADE_NAME, type PlaceId, type SiteId, type Trade, type Worker } from './data'
+import * as ops from './ops'
+import { Hat } from './Hat'
+import { LineMap } from './LineMap'
+import { useApp } from './shared'
+import { Tray } from './Tray'
+
+const Trades = (t: Trade) => TRADE_NAME[t][1][0].toUpperCase() + TRADE_NAME[t][1].slice(1)
+
+export function Home() {
+  const { state, trip, act: commit, undo, open } = useApp()
+  const [picked, setPicked] = useState<number | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const [over, setOver] = useState<SiteId | null>(null)
+
+  const worker = picked === null ? null : ops.person(state, picked)
+  const letGo = () => { setPicked(null); setOver(null); setDragging(false) }
+
+  const act = (next: ops.State) => { commit(next); letGo() }
+  const send = (to: SiteId) => { if (worker && worker.place !== to) act(ops.tryMove(state, worker.id, to).after) }
+  const todo = ops.siteDecisions(state)
+
+  return (
+    <main>
+      <nav className="jump" aria-label="Go to site">
+        {PLACES.map((p) => {
+          const n = todo.filter((d) => d.site === p).length
+          return (
+            <button key={p} onClick={() => document.getElementById(`at-${p}`)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })}>
+              {p === 'camp' ? 'Camp' : ops.site(p).name}{n > 0 && <b>{n}</b>}
+            </button>
+          )
+        })}
+      </nav>
+      <div className="scroller">
+        <div className="coast">
+          <LineMap state={state} trip={trip} route={worker && over ? { from: worker.place, to: over } : null} />
+          <div className="columns">
+            {PLACES.map((p) => (
+              <Column
+                key={p} place={p} state={state} act={act} worker={worker} dragging={dragging} over={over === p}
+                pick={(id) => setPicked(id === picked ? null : id)}
+                startDrag={(id) => { setPicked(id); setDragging(true) }}
+                endDrag={() => { if (dragging) letGo() }}
+                hover={(on) => setOver(on && p !== 'camp' && p !== worker?.place ? p : null)}
+                drop={() => { if (p !== 'camp') send(p) }}
+              />
+            ))}
+          </div>
+          <p className="credit">Sample contractor data, approximate train times. Map © OpenStreetMap contributors.</p>
+        </div>
+      </div>
+      <Tray state={state} worker={dragging ? null : worker} send={send} hover={setOver} close={letGo} undo={undo} money={() => open({ kind: 'cash' })} />
+    </main>
+  )
+}
+
+interface ColumnProps {
+  place: PlaceId; state: ops.State; worker: Worker | null; dragging: boolean; over: boolean
+  act: (s: ops.State) => void; pick: (id: number) => void; startDrag: (id: number) => void
+  endDrag: () => void; hover: (on: boolean) => void; drop: () => void
+}
+
+function Column(props: ColumnProps) {
+  const { place, state, worker, dragging, over, act, hover, drop } = props
+  const { open } = useApp()
+  const s = place === 'camp' ? null : ops.site(place)
+  const canDrop = dragging && !!s && worker?.place !== place
+  const plan = over && dragging && worker && s ? ops.tryMove(state, worker.id, s.id) : null
+  const onDrag = (e: DragEvent) => { if (canDrop) { e.preventDefault(); hover(true) } }
+
+  return (
+    <section
+      id={`at-${place}`} aria-label={s?.name ?? 'Labour camp'}
+      className={`column ${s ? '' : 'camp'} ${canDrop ? 'open' : ''} ${over ? 'over' : ''}`}
+      onDragEnter={onDrag} onDragOver={onDrag}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) hover(false) }}
+      onDrop={(e) => { e.preventDefault(); if (canDrop) drop() }}
+    >
+      <h2 className="board">
+        <button onClick={() => open({ kind: 'place', place })}>{s ? <><span lang="mr">{s.marathi}</span>{s.name}</> : <>Labour camp</>}</button>
+      </h2>
+      <div className="job">
+        <strong>{s ? s.today : 'No site today'}</strong>
+        <span>{s ? s.project : 'Waiting at Palghar'}</span>
+      </div>
+      <div className="alerts">
+        {plan ? <Landing plan={plan} from={worker!.place} trade={worker!.trade} /> : s && <Alerts site={s.id} state={state} act={act} />}
+      </div>
+      {TRADES.map((t) => <Crew key={t} {...props} trade={t} />)}
+      <Foot site={s?.id} state={state} />
+    </section>
+  )
+}
+
+/** Shown on a column while someone is held over it. */
+function Landing({ plan, from, trade }: { plan: ReturnType<typeof ops.tryMove>; from: PlaceId; trade: Trade }) {
+  const bad = plan.leavesShort > 0 || !plan.fills || plan.late
+  return (
+    <div className={`landing ${bad ? 'warn' : ''}`}>
+      <strong>{plan.late ? 'Gets there too late' : plan.fills ? `Fills a ${TRADE_NAME[plan.as][0]} gap` : 'Not needed here'}</strong>
+      {plan.leavesShort > 0 && <span>Leaves {ops.placeName(from)} short a {TRADE_NAME[trade][0]}</span>}
+      <span>There {ops.clock(plan.move.arrives)}, costs {ops.rupees(plan.move.cost)}</span>
+    </div>
+  )
+}
+
+function Alerts({ site, state, act }: { site: SiteId; state: ops.State; act: (s: ops.State) => void }) {
+  const { open } = useApp()
+  const mine = ops.siteDecisions(state, site)
+  return (
+    <>
+      {!ops.hasReported(state, site) && <div className="unsent"><strong>Attendance not sent</strong><span>Showing yesterday's crew</span><button onClick={() => open({ kind: 'attendance', site })}>Mark attendance</button></div>}
+      {mine.map((d) => {
+        if (d.kind === 'stock') {
+          const from = ops.stockSource(state, site, d.item)
+          return (
+            <div className="alert" key={d.item}>
+              <strong>{ITEM_NAME[d.item]} runs out before {ops.workday(ops.stockAt(state, site, d.item)!.days)}</strong>
+              {from ? <button onClick={() => act(ops.withStock(state, from.id, site, d.item, d.short))}>Send {ops.qty(d.short, d.item)} from {from.name}</button>
+                : <span>No site can spare {ops.qty(d.short, d.item)}</span>}
+            </div>
+          )
+        }
+        const ids = ops.suggest(state, site, d.trade)
+        return (
+          <div className="alert" key={d.trade}>
+            <strong>{ops.count(d.short, d.trade)} short</strong>
+            <span>{ops.stakes(site, d.trade).risk}</span>
+            {ids.length ? <button onClick={() => act(ops.withMoves(state, site, d.trade, ids))}>Send {ops.listOf(ids.map((i) => ops.firstName(state, i)))}</button>
+              : <span>Everyone else is needed where they are</span>}
+          </div>
+        )
+      })}
+    </>
+  )
+}
+
+function Crew({ place, trade, state, worker, pick, startDrag, endDrag }: ColumnProps & { trade: Trade }) {
+  const c = ops.cell(state, place, trade)
+  if (!c.need && !c.crew.length) return <div className="crew" />
+  const coming = c.crew.filter((p) => p.move)
+  const spare = place === 'camp' ? 0 : c.spare
+  return (
+    <div className="crew">
+      <div className="hats">
+        {c.crew.map((p) => {
+          const free = ops.canMove(state, p.worker)
+          const cls = `${p.move ? 'coming' : ''} ${place !== 'camp' && !ops.hasReported(state, place) ? 'old' : ''} ${worker?.id === p.worker.id ? 'held' : ''}`
+          return (
+            <button
+              key={p.worker.id} className={cls} draggable={free} aria-disabled={!free} aria-pressed={worker?.id === p.worker.id}
+              data-name={p.worker.name} aria-label={`${p.worker.name}, ${TRADE_NAME[trade][0]}`}
+              onClick={() => free && pick(p.worker.id)}
+              onDragStart={(e) => {
+                e.dataTransfer.setData('text/plain', p.worker.name)
+                e.dataTransfer.effectAllowed = 'move'
+                const id = p.worker.id
+                // Chrome cancels the drag if the page changes in the same tick.
+                setTimeout(() => startDrag(id))
+              }}
+              onDragEnd={endDrag}
+            ><Hat trade={p.as} /></button>
+          )
+        })}
+        {Array.from({ length: c.short }, (_, i) => <span key={i} className="missing"><Hat trade={trade} empty /></span>)}
+      </div>
+      <p>
+        {Trades(trade)} <b className={c.short ? 'bad' : ''}>{c.short ? `${c.crew.length} of ${c.need}` : c.crew.length}</b>
+        {spare > 0 && <em>{spare} spare</em>}
+        {coming.length > 0 && <em>{coming.length} due {ops.clock(Math.max(...coming.map((p) => p.move!.arrives))).split(' ')[0]}</em>}
+      </p>
+    </div>
+  )
+}
+
+function Foot({ site, state }: { site?: SiteId; state: ops.State }) {
+  if (!site) return <div className="foot"><p className="fact"><span>Paid to wait</span><b>{ops.rupees(ops.wagesAt(state, 'camp'))}</b></p></div>
+  const cement = ops.stockAt(state, site, 'cement')!
+  const { done, spentPct: money } = ops.project(state, site)
+  const over = money - done > 5
+  return (
+    <div className="foot">
+      <p className="fact"><span>Wages today</span><b>{ops.rupees(ops.wagesAt(state, site))}</b></p>
+      <p className="fact"><span>Cement</span><b className={cement.short ? 'bad' : ''}>{cement.have} bags</b></p>
+      <div className="built"><span>Built</span><i><u style={{ width: `${done}%` }} /></i><b>{done}%</b></div>
+      <div className={`built spent ${over ? 'too' : ''}`}><span>Spent</span><i><u style={{ width: `${money}%` }} /></i><b>{money}%</b></div>
+    </div>
+  )
+}
