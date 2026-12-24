@@ -382,6 +382,31 @@ test('calendar moves with late trucks, late payments and added dates', () => {
   expect(withTrucksGrouped(all).filter((e) => e.date === '2026-12-29' && e.kind === 'truck')).toHaveLength(1)
 })
 
+test('a site timeline runs from its first month to handover without going backwards', () => {
+  for (const s of SITES) {
+    const t = ops.timeline([], s.id), now = t.findIndex((p) => p.when === 'now')
+    expect(t[now]).toMatchObject({ built: s.workDone, planned: s.planned })
+    for (const k of ['date', 'built', 'spent', 'planned'] as const) t.slice(1).forEach((p, i) => expect(p[k] >= t[i][k], `${s.id} ${k} ${p.date}`).toBe(true))
+    expect(t.at(-1)).toMatchObject({ when: 'next', what: 'Handover', built: 100, date: ops.finishDate([], s.id).likely, due: s.finish })
+    expect(t.at(-1)!.spent - s.budget).toBeCloseTo(ops.project([], s.id).overBudget)
+    expect(s.history!.map((m) => m.month)[0]).toBe(s.started!.slice(0, 7))
+  }
+  // Nobody is counted at two sites: no month needs more people than the company has.
+  for (const m of new Set(SITES.flatMap((s) => s.history!.map((h) => h.month)))) {
+    expect(SITES.flatMap((s) => s.history!.filter((h) => h.month === m).flatMap((h) => Object.values(h.crew))).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(WORKERS.length)
+  }
+})
+
+test('the timeline follows what is reported and copes with new and finished sites', () => {
+  const end = (s: ops.State) => ops.timeline(s, 'virar').at(-1)!
+  expect(end(ops.withStop([], 'virar', 'Rain', 3)).date > end([]).date).toBe(true)
+  expect(ops.timeline(ops.withProgress([], 'virar', 100), 'virar').at(-1)!.when).toBe('now')
+  const opened = ops.withSite([], { name: 'Umroli', kind: 'flats', project: 'Flats', railMin: 42, stop: 'Umroli', need: SITES[0].need, finish: '2027-06-30', budget: 5000000, stock: {} })
+  const id = opened[0].opened!.id
+  expect(ops.timeline(opened, id).map((p) => p.when)).toEqual(['now'])
+  expect(ops.timeline(ops.withProgress(opened, id, 10), id).at(-1)).toMatchObject({ what: 'Handover', built: 100 })
+})
+
 test('fix all sends nobody twice, opens no new gap and undoes in one step', () => {
   let busy: ops.State = []
   for (const t of ['mason', 'carpenter', 'electrician', 'helper'] as const) busy = ops.withNeed(busy, 'virar', t, 2)

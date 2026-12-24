@@ -46,5 +46,6 @@ npm run dev
 - A project's spending is last night's record plus today: pay for the people working there, travel, tempo trips, expenses and new bills. People waiting at the camp are paid by the company, not a project.
 - A stopped site needs nobody and uses no material. Its people are still paid and can be sent elsewhere, and its finish moves by the days lost.
 - A new site starts with no people and no material.
+- A site's timeline takes past months from the records and draws the plan as a straight line from the start to today. Coming stages slip or gain in step with the likely finish, at the cost per percent so far. The sample months and their photos are made up.
 - A project's likely finish assumes the rest goes at the pace achieved so far, compared with its plan.
 - Stock is short when it runs out before the next truck. Sunday is off.

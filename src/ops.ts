@@ -1,7 +1,7 @@
-import { addDays, daysBetween, shortDate } from './dates'
+import { addDays, addMonths, daysBetween, shortDate } from './dates'
 import {
   CAMP, CASH, DAY_RATE, ITEMS, ITEM_NAME, ITEM_UNIT, NOW, RULES, SITES, STAKES, TODAY, TRADES, TRADE_NAME, WORKERS,
-  type Item, type Payment, type PlaceId, type Site, type SiteId, type Trade, type Worker,
+  type Item, type Month, type Payment, type PlaceId, type Site, type SiteId, type Trade, type Worker,
 } from './data'
 
 /*
@@ -352,6 +352,33 @@ export function finishDate(state: State, id: SiteId) {
   const lost = stopped(state, id)?.days ?? 0
   const likely = done >= 100 ? TODAY : done > 0 ? addDays(TODAY, lost + (s.planned ? Math.round((elapsed / done) * (100 - done)) : left)) : null
   return { planned: s.finish, likely, late: likely ? daysBetween(s.finish, likely) : null, finished: done >= 100 }
+}
+
+/** One stop on a site's timeline. `next` ones are estimates at today's pace. */
+export type Point = { date: string; what: string; built: number; planned: number; spent: number } & (
+  | { when: 'past'; month: Month; cost: number }
+  | { when: 'now' }
+  | { when: 'next'; due: string; late: number })
+
+/**
+ * A site from its first month to handover. Past months come from the records, with the plan taken as a straight line from
+ * the start to today. Coming stages slip or gain in step with the likely finish, at the cost per percent so far.
+ */
+export function timeline(state: State, id: SiteId): Point[] {
+  const s = site(state, id), p = project(state, id), { likely, finished } = finishDate(state, id)
+  const left = daysBetween(TODAY, s.finish), so = s.started ? daysBetween(s.started, TODAY) : 0
+  const past = (s.history ?? []).map((month, i, all): Point => {
+    const date = addDays(`${addMonths(month.month, 1)}-01`, -1)
+    return { when: 'past', date, month, what: month.what, built: month.built, spent: month.spent, cost: month.spent - (all[i - 1]?.spent ?? 0), planned: Math.round((s.planned * daysBetween(s.started!, date)) / so) }
+  })
+  const now: Point = { when: 'now', date: TODAY, what: workToday(state, id), built: p.done, planned: s.planned, spent: p.spent }
+  if (!likely || finished || left <= 0) return [...past, now]
+  const toGo = daysBetween(TODAY, likely), total = (p.spent / p.done) * 100
+  const next = [...s.stages.filter(([d]) => d > TODAY && d < s.finish), [s.finish, 'Handover'] as const].map(([due, what]): Point => {
+    const part = daysBetween(TODAY, due) / left, date = addDays(TODAY, Math.round(toGo * part))
+    return { when: 'next', date, due, what, late: daysBetween(due, date), built: Math.round(p.done + (100 - p.done) * part), planned: Math.round(s.planned + (100 - s.planned) * part), spent: p.spent + (total - p.spent) * part }
+  })
+  return [...past, now, ...next]
 }
 
 // Money

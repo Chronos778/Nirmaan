@@ -14,6 +14,7 @@ import { ofSite, ofWorker, usePhotos } from './photos'
 import { Face, PhotoSheet, SitePicture } from './SitePhotos'
 import { LAST_DATE } from './settle'
 import { setWho } from './store'
+import { PointFacts, PointPicture, Slider } from './Timeline'
 import { TodoSheet } from './Today'
 import { Bars, cap, Confirm, hour, Pick, Plate, SitePick, Stepper, TradePick, useApp, type Sheet } from './shared'
 
@@ -26,7 +27,7 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
     return <><h2>No longer here</h2><p className="soft">Someone took this off the list.</p></>
   }
   switch (sheet.kind) {
-    case 'place': return <Place place={sheet.place} />
+    case 'place': return <Place key={sheet.place} place={sheet.place} />
     case 'person': return <Person key={sheet.id} id={sheet.id} />
     case 'attendance': return <Attendance key={sheet.site} site={sheet.site} />
     case 'who': return <Who />
@@ -53,7 +54,21 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
 
 function Place({ place }: { place: PlaceId }) {
   const { state, open } = useApp()
+  const [picked, setPicked] = useState<number | null>(null)
   if (place === 'camp') return <Camp />
+  const points = ops.timeline(state, place), now = points.findIndex((x) => x.when === 'now')
+  const at = Math.min(picked ?? now, points.length - 1)
+  const slider = points.length > 1 && <Slider points={points} at={at} set={(i) => setPicked(i === now ? null : i)} />
+  if (at !== now) {
+    return (
+      <>
+        <div className="banner"><PointPicture site={place} point={points[at]} /></div>
+        <h2 className="where"><Plate site={place} /></h2>
+        {slider}
+        <PointFacts site={place} point={points[at]} />
+      </>
+    )
+  }
   const s = ops.site(state, place)
   const p = ops.project(state, place)
   const need = TRADES.reduce((n, t) => n + ops.cell(state, place, t).need, 0)
@@ -63,6 +78,7 @@ function Place({ place }: { place: PlaceId }) {
     <>
       <div className="banner"><SitePicture site={place} /><PhotoButton site={place} /></div>
       <h2 className="where"><Plate site={place} /></h2>
+      {slider}
       <p className="work"><strong>{ops.workToday(state, place)}</strong>{s.project}</p>
       <dl className="trio">
         <div><dt>{ops.hasReported(state, place) ? 'In today' : 'Expected'}</dt><dd className={here < need ? 'bad' : ''}>{here}{need > 0 && <small> of {need}</small>}</dd></div>
