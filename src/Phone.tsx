@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Calendar } from './Calendar'
 import { NOW } from './data'
 import { Icon } from './Icon'
 import * as ops from './ops'
@@ -12,7 +13,8 @@ import { Money } from './Money'
 import './phone.css'
 
 export const TABS = ['Today', 'Workers', 'Sites', 'Stock', 'Money'] as const
-export type Tab = (typeof TABS)[number]
+/** The calendar is a full page opened from Home, not a sixth tab. */
+export type Tab = (typeof TABS)[number] | 'Calendar'
 
 export const Phone = () => <AppProvider><Shell /></AppProvider>
 
@@ -21,17 +23,18 @@ function Shell() {
   const [filter, setFilter] = useState<WorkerFilter>(null)
   const { sheet, state, open } = useApp()
   const low = ops.siteDecisions(state).some((d) => d.kind === 'stock')
-  const { rows, lowest } = ops.cashbook(state)
-  const cash = rows.filter((r) => r.inDays === 0).at(-1)!.balance
+  const { lowest } = ops.cashbook(state)
+  const cash = ops.cashToday(state)
   const go = (t: Tab, f: WorkerFilter = null) => { setFilter(f); setTab(t) }
   return (
     <div className="phone">
       <header className="ptop">
-        {tab === 'Today' ? <span className="pbrand">NirmaanOps</span> : <h1>{tab}</h1>}
-        <button className={`wallet ${lowest.balance < 0 ? 'bad' : ''}`} aria-label={`Cash after today's wages, ${ops.rupees(cash)}`} onClick={() => open({ kind: 'cash' })}><Icon name="rupee" />{ops.rupees(cash).slice(1)}</button>
+        {tab === 'Today' ? <><img className="logo" src="/icon.svg" alt="" width="42" height="42" /><span className="pbrand">NirmaanOps</span></> : tab === 'Calendar' ? <><button className="round backhome" aria-label="Back to Today" onClick={() => go('Today')}><Icon name="back" /></button><h1>{tab}</h1></> : <h1>{tab}</h1>}
+        {tab === 'Money' ? <button className="onsea" onClick={() => open({ kind: 'expense' })}><Icon name="plus" />Expense</button> : <button className={`wallet ${lowest.balance < 0 ? 'bad' : ''}`} aria-label={`Cash after today's wages, ${ops.rupees(cash)}`} onClick={() => open({ kind: 'cash' })}><Icon name="rupee" />{ops.rupees(cash).replace('₹', '')}</button>}
         <small>Sat 26 Dec, {ops.clock(NOW)}</small>
       </header>
-      {tab === 'Today' && <Today showWorkers={(f) => go('Workers', f)} />}
+      {tab === 'Today' && <Today showWorkers={(f) => go('Workers', f)} showCalendar={() => go('Calendar')} />}
+      {tab === 'Calendar' && <main className="page"><Calendar /></main>}
       {tab === 'Workers' && <main className="page"><Workers start={filter} /></main>}
       {tab === 'Sites' && <main className="page"><Sites /></main>}
       {tab === 'Stock' && <main className="page"><Stock /></main>}
@@ -39,7 +42,7 @@ function Shell() {
       <News />
       <nav className="tabs" aria-label="Main">
         {TABS.map((t) => (
-          <button key={t} aria-current={t === tab ? 'page' : undefined} onClick={() => go(t)}>
+          <button key={t} aria-current={t === tab || (t === 'Today' && tab === 'Calendar') ? 'page' : undefined} onClick={() => go(t)}>
             <span><TabIcon tab={t} />{((t === 'Stock' && low) || (t === 'Money' && lowest.balance < 0)) && <i className="dot" aria-label="needs attention" />}</span>{t}
           </button>
         ))}

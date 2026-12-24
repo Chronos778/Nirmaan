@@ -3,6 +3,7 @@ import { PLACES, SITES, TRADES, TRADE_NAME, type PlaceId, type Trade, type Worke
 import { Hat } from './Hat'
 import { Icon } from './Icon'
 import * as ops from './ops'
+import { Face } from './SitePhotos'
 import { cap, hour, useApp } from './shared'
 
 /** A trade, or one of the two groups the home screen links to. */
@@ -70,7 +71,7 @@ function Group({ place, list }: { place: PlaceId; list: Worker[] }) {
           return (
             <li key={w.id}>
               <button className={here ? '' : 'away'} onClick={() => open({ kind: 'person', id: w.id })}>
-                <Hat trade={w.trade} />
+                <Face worker={w} trade={w.trade} />
                 <span className="main">
                   <b>{w.name}</b>
                   <span>{cap(TRADE_NAME[w.trade][0])}{w.also && ` and ${TRADE_NAME[w.also][0]}`}</span>

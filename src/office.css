@@ -4,7 +4,8 @@
 .office .band { padding: var(--s3) var(--s5) var(--s5); }
 .office .top { position: relative; z-index: 2; display: flex; align-items: center; gap: var(--s8); height: 57px; padding: 0 var(--s6); background: var(--sea); color: var(--on-dark); }
 @media (min-width: 1361px) { .office.on-today .top { background: none; } }
-.office .brand { font-size: 23px; font-weight: var(--w-title); font-stretch: 116%; letter-spacing: -0.02em; }
+.office .brand img { border-radius: 8px; box-shadow: 0 0 0 1.500px rgb(255 255 255 / 0.55); }
+.office .brand { display: flex; align-items: center; gap: 11px; font-size: 23px; font-weight: var(--w-title); font-stretch: 116%; letter-spacing: -0.02em; }
 .office .top nav { display: flex; gap: var(--s1); }
 .office .top nav button { min-height: 40px; padding: 3px 14px 0; border-radius: var(--r-full); color: var(--on-dark-2); line-height: 1; }
 .office .top nav button:hover { color: var(--on-dark); }
@@ -125,3 +126,13 @@
   .tray { overflow-x: auto; }
   .cash li { flex: none; }
 }
+
+.office .cashband { grid-template-columns: 220px 220px 1fr; }
+.office .cashband .onsea { justify-self: end; }
+.office .cashchart { max-width: 460px; }
+
+.office .calendar { max-width: 760px; }
+.office .calbar .onsea { background: var(--act); color: var(--on-dark); }
+.office .calbar .segment { background: var(--surface-3); color: var(--ink); max-width: 300px; }
+.office .calbar { justify-content: space-between; }
+.office .p-calendar h1 { max-width: 760px; padding: var(--s5) 4px; }

@@ -87,6 +87,15 @@ export const ClipboardArt = () => (
     <g transform="rotate(24 62 60)"><path d="M59 26h7v42h-7Z" fill="#1d5f8c" /><path d="M59 26h2.300v42H59Z" fill="#5fa3cd" /><path d="M59 24c0-3 7-3 7 0v5h-7Z" fill="#123f5e" /><path d="M59 68h7l-3.500 9Z" fill="#e7c79a" /><path d="M61.500 74h2l-1 3Z" fill="#17211f" /></g>
   </svg>
 )
+export const TruckArt = () => (
+  <svg viewBox="0 0 100 70" aria-hidden="true">
+    <ellipse cx="50" cy="66" rx="48" ry="3" fill="#4d3a10" opacity=".25" />
+    <path d="M3 14c0-2 1-3 3-3h55v42H3Z" fill="#f4b81a" /><path d="M3 14c0-2 1-3 3-3h55v6H3Z" fill="#ffd95c" /><path d="M14 17v36M26 17v36M38 17v36M50 17v36" stroke="#b9820a" strokeWidth="1.800" opacity=".6" />
+    <path d="M63 22h17c3 0 5 1 7 4l9 13c1 1 1 2 1 4v10H63Z" fill="#1f74a8" /><path d="M63 22h17c3 0 5 1 7 4l1 2H63Z" fill="#4b9fd0" /><path d="M69 27h11c2 0 3 .5 4 2l6 10H69Z" fill="#dff0f8" /><path d="M72 27l-3 7v-7ZM80 27l-7 12h5l5-10Z" fill="#fff" opacity=".7" />
+    <path d="M92 44h5v5h-5Z" fill="#ffe9a0" /><path d="M1 53h97v5H1Z" fill="#26343b" />
+    {[18, 47, 81].map((x) => <g key={x}><circle cx={x} cy="58" r="8.500" fill="#1b2529" /><circle cx={x} cy="58" r="4.200" fill="#aab6bb" /><circle cx={x} cy="58" r="1.500" fill="#4a565b" /></g>)}
+  </svg>
+)
 export const CashArt = () => (
   <svg viewBox="0 0 100 80" aria-hidden="true">
     <g transform="rotate(-9 50 50)"><rect x="8" y="24" width="82" height="42" rx="5" fill="#5f9f7d" /></g>

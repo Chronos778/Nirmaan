@@ -1,5 +1,6 @@
+import { addDays, daysBetween, shortDate } from './dates'
 import {
-  CAMP, CASH, DAY_RATE, ITEMS, ITEM_NAME, ITEM_UNIT, NOW, RULES, SITES, STAKES, TRADES, TRADE_NAME, WORKERS,
+  CAMP, CASH, DAY_RATE, ITEMS, ITEM_NAME, ITEM_UNIT, NOW, RULES, SITES, STAKES, TODAY, TRADES, TRADE_NAME, WORKERS,
   type Item, type PlaceId, type Site, type SiteId, type Trade, type Worker,
 } from './data'
 
@@ -21,6 +22,7 @@ export interface Action {
   used?: { site: SiteId; item: Item; qty: number }
   payment?: { id: string; days: number }
   expense?: { site: SiteId; kind: string; amount: number }
+  event?: { date: string; title: string; site?: SiteId }
   progress?: { site: SiteId; done: number }
   hired?: Worker[]
 }
@@ -218,6 +220,8 @@ export const withLatePayment = (state: State, id: string, days: number) =>
   add(state, `${CASH.coming.find((c) => c.id === id)!.what} moved ${days} day${days === 1 ? '' : 's'} later`, { payment: { id, days } })
 export const withExpense = (state: State, id: SiteId, kind: string, amount: number) =>
   add(state, `${kind} for ${site(id).name}, ${rupees(amount)}`, { expense: { site: id, kind, amount } })
+export const withEvent = (state: State, date: string, title: string, id?: SiteId) =>
+  add(state, `${title}, ${shortDate(date)}`, { event: { date, title, site: id } })
 export const withProgress = (state: State, id: SiteId, done: number) =>
   add(state, `${site(id).name} is ${done}% built`, { progress: { site: id, done } })
 export function withHire(state: State, name: string, trade: Trade, place: PlaceId): State {
@@ -244,6 +248,19 @@ export function project(state: State, id: SiteId) {
   }
 }
 
+/**
+ * When a project will really finish. The plan gives the pace so far: if 52% was planned by today with
+ * 186 days left, the other 52% took about 201 days. The rest is assumed to go at the pace actually achieved.
+ */
+export function finishDate(state: State, id: SiteId) {
+  const s = site(id)
+  const { done } = project(state, id)
+  const left = daysBetween(TODAY, s.finish)
+  const elapsed = (left / (100 - s.planned)) * s.planned
+  const likely = done >= 100 ? TODAY : done > 0 ? addDays(TODAY, Math.round((elapsed / done) * (100 - done))) : null
+  return { planned: s.finish, likely, late: likely ? daysBetween(s.finish, likely) : null, finished: done >= 100 }
+}
+
 // Money
 
 const daysWorked = (state: State, w: Worker) => w.daysThisWeek + Number(isIn(state, w)) - Number(w.present)
@@ -266,6 +283,9 @@ export function cashbook(state: State) {
   const rows: CashRow[] = lines.map((l) => ({ ...l, day: dateLabel(l.inDays), balance: (balance += l.amount) }))
   return { rows, lowest: rows.reduce((a, b) => (b.balance < a.balance ? b : a)) }
 }
+
+/** Cash left once everything due today is paid. The one figure every screen shows. */
+export const cashToday = (state: State) => cashbook(state).rows.filter((r) => r.inDays === 0).at(-1)!.balance
 
 /** The smallest bill we could ask to pay after the next money comes in, if that keeps cash above zero. */
 export function billToDelay(state: State) {
@@ -303,6 +323,30 @@ export function decisions(state: State): Decision[] {
   ]
 }
 
+/**
+ * Every fix a site can get right now, as one action with one undo. Worked out one at a time,
+ * so nobody is sent twice and nothing is taken from a site that would then go short.
+ */
+export function fixAll(state: State, id: SiteId) {
+  let s = state
+  for (const d of siteDecisions(state, id)) {
+    if (d.kind === 'gap') s = withMoves(s, id, d.trade, suggest(s, id, d.trade))
+    else {
+      const from = stockSource(s, id, d.item)
+      if (from) s = withStock(s, from.id, id, d.item, d.short)
+    }
+  }
+  const steps = s.slice(state.length)
+  const moves = steps.flatMap((a) => a.moves), transfers = steps.flatMap((a) => a.transfers)
+  if (!steps.length) return null
+  const parts = [
+    ...(moves.length ? [`${moves.length} ${moves.length === 1 ? 'worker' : 'workers'}`] : []),
+    ...(transfers.length ? [`${transfers.length} ${transfers.length === 1 ? 'load' : 'loads'}`] : []),
+  ]
+  const after = add(state, `${listOf(parts)} to ${site(id).name}`, { moves, transfers })
+  return { after, what: listOf(parts), steps: steps.length, cost: actionCost(after.at(-1)!), left: siteDecisions(after, id).length }
+}
+
 /** Plain list of what else changes between two states. Shown before anything is confirmed. */
 export function consequences(before: State, after: State): { text: string; bad: boolean }[] {
   const out: { text: string; bad: boolean }[] = []
@@ -321,6 +365,12 @@ export function consequences(before: State, after: State): { text: string; bad: 
     const p = project(before, s.id), q = project(after, s.id)
     if (q.spentPct !== p.spentPct || q.done !== p.done) {
       out.push({ text: `${s.name} is ${q.done}% built with ${q.spentPct}% of the budget spent`, bad: q.spentPct - q.done > 5 })
+    }
+    const f = finishDate(before, s.id), g = finishDate(after, s.id)
+    if (f.likely !== g.likely) {
+      out.push(g.finished ? { text: `${s.name} is finished`, bad: false } : g.likely
+        ? { text: `${s.name} should now finish around ${shortDate(g.likely, true)}${g.late! > 0 ? `, ${g.late} days late` : ', on time'}`, bad: g.late! > 0 }
+        : { text: `${s.name} has no finish date without progress`, bad: true })
     }
   }
   const a = cashbook(before).lowest, b = cashbook(after).lowest

@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest'
-import { ITEMS, PLACES, SITES, WORKERS } from './data'
+import { HOLIDAYS, ITEMS, PLACES, SITES, TODAY, WORKERS } from './data'
+import { calendar, withTrucksGrouped } from './events'
+import { addDays, addMonths, daysBetween, monthGrid, weekday } from './dates'
 import * as ops from './ops'
 
 const total = (s: ops.State) => PLACES.reduce((n, p) => n + ops.headcount(s, p), 0)
@@ -101,4 +103,69 @@ test('more people needed, and a new worker who fills it', () => {
 
 test('nothing changed means no consequences', () => {
   expect(ops.consequences([], [])).toEqual([])
+})
+
+test('dates: weekdays, leap years, month ends and square month grids', () => {
+  expect(weekday(TODAY)).toBe(5)
+  expect(weekday('2027-01-26')).toBe(1)
+  expect(addDays('2028-02-28', 1)).toBe('2028-02-29')
+  expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
+  expect(addMonths('2026-12', 1)).toBe('2027-01')
+  expect(daysBetween('2026-12-26', '2027-06-30')).toBe(186)
+  for (let m = '2026-12', i = 0; i < 24; i++, m = addMonths(m, 1)) {
+    const g = monthGrid(m)
+    expect(g.length % 7).toBe(0)
+    expect(weekday(g[0])).toBe(0)
+    expect(g.filter((d) => d.startsWith(m)).length).toBe(daysBetween(`${m}-01`, `${addMonths(m, 1)}-01`))
+  }
+})
+
+test('stages come in order, before handover, and never on a Sunday or holiday', () => {
+  const holidays = new Set(HOLIDAYS.map(([d]) => d))
+  for (const s of SITES) {
+    const all = [...s.stages.map(([d]) => d), s.finish]
+    expect(all).toEqual([...all].sort())
+    for (const d of all) { expect(weekday(d)).not.toBe(6); expect(holidays.has(d)).toBe(false) }
+  }
+})
+
+test('finish forecast follows progress', () => {
+  const virar = ops.finishDate([], 'virar')
+  expect(virar.late).toBeGreaterThan(0)
+  // exactly on plan means exactly on the handover date
+  expect(ops.finishDate(ops.withProgress([], 'virar', 52), 'virar').late).toBe(0)
+  expect(ops.finishDate(ops.withProgress([], 'virar', 60), 'virar').late).toBeLessThan(0)
+  expect(ops.finishDate(ops.withProgress([], 'virar', 100), 'virar').finished).toBe(true)
+  expect(ops.finishDate(ops.withProgress([], 'virar', 0), 'virar').likely).toBe(null)
+  expect(ops.consequences([], ops.withProgress([], 'virar', 52)).some((c) => !c.bad && c.text.includes('30 Jun 2027, on time'))).toBe(true)
+})
+
+test('calendar moves with late trucks, late payments and added dates', () => {
+  const find = (s: ops.State, key: string) => calendar(s).find((e) => e.key === key)!
+  expect(find([], 'virar-cement').date).toBe('2026-12-29')
+  expect(find(ops.withDelay([], 'virar', 'cement', 1), 'virar-cement').date).toBe('2026-12-30')
+  expect(find(ops.withLatePayment([], 'school', 5), 'school').date).toBe('2027-01-04')
+  const noted = ops.withEvent([], '2027-01-12', 'Client visit', 'boisar')
+  expect(calendar(noted).find((e) => e.kind === 'note')).toMatchObject({ date: '2027-01-12', title: 'Client visit', sub: 'Boisar' })
+  const all = calendar([])
+  expect(new Set(all.map((e) => e.key)).size).toBe(all.length)
+  expect(all.filter((e) => e.kind === 'finish')).toHaveLength(SITES.length)
+  expect(all.filter((e) => e.kind === 'wages').every((e) => weekday(e.date) === 5)).toBe(true)
+  expect(withTrucksGrouped(all).filter((e) => e.date === '2026-12-29' && e.kind === 'truck')).toHaveLength(1)
+})
+
+test('fix all sends nobody twice, opens no new gap and undoes in one step', () => {
+  let busy: ops.State = []
+  for (const t of ['mason', 'carpenter', 'electrician', 'helper'] as const) busy = ops.withNeed(busy, 'virar', t, 2)
+  busy = ops.withDelay(busy, 'virar', 'cement', 1)
+  const others = (s: ops.State) => SITES.filter((x) => x.id !== 'virar').map((x) => ops.siteDecisions(s, x.id).map(show).join())
+  const plan = ops.fixAll(busy, 'virar')!
+  expect(plan.after).toHaveLength(busy.length + 1)
+  const ids = plan.after.at(-1)!.moves.map((m) => m.workerId)
+  expect(new Set(ids).size).toBe(ids.length)
+  expect(others(plan.after)).toEqual(others(busy))
+  expect(ops.siteDecisions(plan.after, 'virar').length).toBeLessThan(ops.siteDecisions(busy, 'virar').length)
+  expect(plan.cost).toBe(ops.cashToday(busy) - ops.cashToday(plan.after))
+  expect(total(plan.after)).toBe(total(busy))
+  expect(ops.fixAll([], 'boisar')).toBe(null)
 })

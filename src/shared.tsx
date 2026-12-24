@@ -21,6 +21,8 @@ export type Sheet =
   | { kind: 'report' }
   | { kind: 'cash' }
   | { kind: 'todo' }
+  | { kind: 'photos'; of: { site: SiteId } | { worker: number } }
+  | { kind: 'date'; date?: string }
 
 interface AppValue {
   state: ops.State
@@ -74,11 +76,12 @@ export const hour = (min: number) => ops.clock(min).split(' ')[0]
 export function Drawer({ children }: { children: ReactNode }) {
   const { sheet, back, close } = useApp()
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { ref.current!.showModal() }, [])
+  // Start on the sheet itself, so no button lights up before anyone touches it.
+  useEffect(() => { ref.current!.showModal(); ref.current!.querySelector<HTMLElement>('.inside')!.focus() }, [])
   useEffect(() => { ref.current!.scrollTop = 0 }, [sheet])
   return (
     <dialog ref={ref} className="sheet" onClose={close} onClick={(e) => { if (e.target === e.currentTarget) close() }}>
-      <div className="inside">
+      <div className="inside" tabIndex={-1}>
         <div className="grip">
           {back ? <button className="round" onClick={back} aria-label="Back"><Icon name="back" /></button> : <span />}
           <button className="round shut" onClick={close} aria-label="Close"><Icon name="close" /></button>
@@ -132,12 +135,12 @@ export function Stepper({ label, value, set, min, max, step = 1, unit = '' }: { 
 }
 
 /** What the change does to everything else, then the button that makes it. */
-export function Confirm({ next, children }: { next: ops.State | null; children: ReactNode }) {
+export function Confirm({ next, quiet, children }: { next: ops.State | null; quiet?: boolean; children: ReactNode }) {
   const { state, act } = useApp()
   const list = next ? ops.consequences(state, next) : []
   return (
     <div className="confirm">
-      {next && (
+      {next && !quiet && (
         <div aria-live="polite">
           <h3>What this changes</h3>
           {list.length ? <ul>{list.map((c) => <li key={c.text} className={c.bad ? 'worse' : 'fine'}>{c.text}</li>)}</ul> : <p>Nothing else is affected.</p>}

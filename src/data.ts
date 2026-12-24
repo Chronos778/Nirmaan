@@ -61,7 +61,12 @@ export interface Site {
   /** Percent built, and percent that should be built by now. */
   workDone: number
   planned: number
-  due: string
+  /** Optional photo shipped with the app, such as '/sites/virar.jpg' for public/sites/virar.jpg. */
+  photo?: string
+  /** Agreed handover date. */
+  finish: string
+  /** Dated stages between now and handover. */
+  stages: [date: string, what: string][]
   budget: number
   spent: number
   /** Paid by the client so far. */
@@ -78,35 +83,40 @@ export const SITES: Site[] = [
   {
     id: 'virar', name: 'Virar', marathi: 'विरार', project: 'Flats, second floor', today: 'Slab pour at 2\u00a0pm', railMin: 0,
     need: need(5, 8, 6, 1, 1, 8), attendance: { by: 'Ganesh Patil', at: '8:12' },
-    kind: 'flats', workDone: 46, planned: 52, due: 'June 2027',
+    kind: 'flats', workDone: 46, planned: 52, finish: '2027-06-30',
+    stages: [['2026-12-26', 'Second floor slab'], ['2027-01-16', 'Third floor slab'], ['2027-02-13', 'Fourth floor slab'], ['2027-03-31', 'Roof slab'], ['2027-05-31', 'Plaster done']],
     budget: 24000000, spent: 13200000, received: 15000000,
     stock: { cement: { have: 140, perDay: 45, days: 2 }, steel: { have: 5200, perDay: 1400, days: 3 }, blocks: { have: 1800, perDay: 450, days: 2 } },
   },
   {
     id: 'saphale', name: 'Saphale', marathi: 'सफाळे', project: 'ZP school, first floor', today: 'Block walls', railMin: 20,
     need: need(6, 2, 2, 1, 1, 7), attendance: { by: 'Sunita Raut', at: '8:20' },
-    kind: 'school', workDone: 61, planned: 60, due: 'April 2027',
+    kind: 'school', workDone: 61, planned: 60, finish: '2027-04-15',
+    stages: [['2027-01-09', 'First floor slab'], ['2027-02-06', 'Roof slab'], ['2027-03-13', 'Plaster done']],
     budget: 9500000, spent: 5510000, received: 5200000,
     stock: { cement: { have: 40, perDay: 35, days: 2 }, steel: { have: 900, perDay: 200, days: 3 }, blocks: { have: 2600, perDay: 700, days: 3 } },
   },
   {
     id: 'palghar', name: 'Palghar', marathi: 'पालघर', project: 'Office building', today: 'Stair plaster', railMin: 36,
     need: need(6, 1, 1, 2, 3, 6), attendance: { by: 'Imran Shaikh', at: '8:05' },
-    kind: 'office', workDone: 78, planned: 80, due: 'February 2027',
+    kind: 'office', workDone: 78, planned: 80, finish: '2027-02-20',
+    stages: [['2027-01-02', 'Stair plaster done'], ['2027-01-16', 'Bathrooms done'], ['2027-02-06', 'Painting done']],
     budget: 16000000, spent: 12320000, received: 12800000,
     stock: { cement: { have: 90, perDay: 25, days: 3 }, steel: { have: 400, perDay: 60, days: 4 }, blocks: { have: 500, perDay: 80, days: 5 } },
   },
   {
     id: 'boisar', name: 'Boisar', marathi: 'बोईसर', project: 'MIDC factory shed', today: 'Footings F9 to F14', railMin: 48,
     need: need(3, 5, 4, 0, 0, 6), attendance: { by: 'Prakash Sahu', at: '8:31' },
-    kind: 'shed', workDone: 22, planned: 20, due: 'September 2027',
+    kind: 'shed', workDone: 22, planned: 20, finish: '2027-09-30',
+    stages: [['2026-12-31', 'Footings F9 to F14'], ['2027-01-23', 'Columns up'], ['2027-02-27', 'Steel frame up'], ['2027-04-30', 'Roof sheets on'], ['2027-07-30', 'Floor done']],
     budget: 11000000, spent: 2090000, received: 3000000,
     stock: { cement: { have: 180, perDay: 20, days: 5 }, steel: { have: 6800, perDay: 1100, days: 4 } },
   },
   {
     id: 'dahanu', name: 'Dahanu', marathi: 'डहाणू', project: 'Health centre', today: 'Wiring, fittings', railMin: 72,
     need: need(2, 0, 1, 3, 2, 4), attendance: null,
-    kind: 'clinic', workDone: 90, planned: 97, due: 'January 2027',
+    kind: 'clinic', workDone: 90, planned: 97, finish: '2027-01-09',
+    stages: [['2026-12-29', 'Wiring done'], ['2027-01-02', 'Fittings done'], ['2027-01-05', 'Government inspection']],
     budget: 6800000, spent: 6460000, received: 6200000,
     stock: { cement: { have: 30, perDay: 5, days: 5 } },
   },
@@ -196,6 +206,7 @@ export const WORKERS: Worker[] = crew.flatMap(([place, trade, names]) =>
 
 export const NOW = 8 * 60 + 40
 export const DATE = 'Saturday 26 December'
+export const TODAY = '2026-12-26'
 
 export const CASH = {
   bank: 785000,
@@ -218,3 +229,13 @@ export const RULES = {
   travelLong: 150,
   tempoTrip: 1200,
 }
+
+/** Maharashtra holidays that stop most sites. Festival dates follow the published 2027 lists. */
+export const HOLIDAYS: [date: string, name: string][] = [
+  ['2027-01-26', 'Republic Day'], ['2027-02-19', 'Shivaji Jayanti'], ['2027-03-22', 'Holi'], ['2027-03-26', 'Good Friday'],
+  ['2027-04-07', 'Gudi Padwa'], ['2027-04-14', 'Ambedkar Jayanti'], ['2027-05-01', 'Maharashtra Day'], ['2027-05-17', 'Bakri Eid'],
+  ['2027-08-15', 'Independence Day'], ['2027-09-04', 'Ganesh Chaturthi'], ['2027-10-02', 'Gandhi Jayanti'], ['2027-10-09', 'Dussehra'], ['2027-10-29', 'Diwali'],
+]
+
+/** Optional worker photos shipped with the app, by full name: 'Ramesh Yadav': '/workers/ramesh-yadav.jpg'. */
+export const WORKER_PHOTOS: Record<string, string | undefined> = {}

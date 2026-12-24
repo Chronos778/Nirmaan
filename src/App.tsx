@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { DATE, NOW } from './data'
 import { clock } from './ops'
+import { Calendar } from './Calendar'
 import { Home } from './Home'
 import { Money } from './Money'
 import { News, TABS, type Tab } from './Phone'
@@ -20,9 +21,9 @@ function Office() {
   return (
     <div className={`office on-${page.toLowerCase()}`}>
       <header className="top">
-        <span className="brand">NirmaanOps</span>
+        <span className="brand"><img src="/icon.svg" alt="" width="34" height="34" />NirmaanOps</span>
         <nav aria-label="Main">
-          {TABS.map((p) => <button key={p} aria-current={p === page ? 'page' : undefined} onClick={() => setPage(p)}>{p}</button>)}
+          {[...TABS, 'Calendar' as const].map((p) => <button key={p} aria-current={p === page ? 'page' : undefined} onClick={() => setPage(p)}>{p}</button>)}
         </nav>
         <span className="when">{DATE}, {clock(NOW)}</span>
         <button className="btn small change" onClick={() => open({ kind: 'report' })}>Report a change</button>
@@ -30,6 +31,7 @@ function Office() {
       {page === 'Today' ? <Home /> : (
         <main className={`page p-${page.toLowerCase()}`}>
           <h1>{page}</h1>
+          {page === 'Calendar' && <Calendar />}
           {page === 'Workers' && <Workers />}
           {page === 'Sites' && <Sites />}
           {page === 'Stock' && <Stock />}

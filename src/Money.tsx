@@ -3,29 +3,48 @@ import * as ops from './ops'
 import { Icon } from './Icon'
 import { useApp } from './shared'
 
+/** 31,550 as 31.6k and 7,85,000 as 7.85L, for tight spots. */
+const brief = (n: number) => {
+  const a = Math.abs(n)
+  return `${n < 0 ? '−' : ''}${a >= 1e5 ? `${(a / 1e5).toFixed(2)}L` : `${(a / 1e3).toFixed(a < 1e4 ? 1 : 0)}k`}`
+}
+
 export function CashSteps() {
   const { state, open } = useApp()
   const { rows, lowest } = ops.cashbook(state)
   const top = Math.max(CASH.bank, ...rows.map((r) => r.balance))
-  const steps = [{ id: 'bank', day: 'Today', what: 'In the bank', amount: 0, balance: CASH.bank }, ...rows]
+  const steps = [{ id: 'bank', inDays: 0, day: 'Today', what: 'In the bank', amount: 0, balance: CASH.bank }, ...rows]
+  const short: Record<string, string> = { bank: 'Bank', wages: 'Wages', moves: 'Travel', spent: 'Spent' }
   return (
-    <ol className="steps">
-      {steps.map((r) => {
-        const bill = CASH.coming.some((c) => c.id === r.id)
-        const body = (
-          <>
-            <span><b>{r.what}</b>{r.day}{r.amount !== 0 && `, ${r.amount > 0 ? '+' : ''}${ops.rupees(r.amount)}`}</span>
-            <strong>{ops.rupees(r.balance)}</strong>
-            <i style={{ width: `${Math.max(0.8, (Math.max(0, r.balance) / top) * 100)}%` }} />
-          </>
-        )
-        return (
-          <li key={r.id} className={r.id === lowest.id ? 'lowest' : ''}>
-            {bill ? <button onClick={() => open({ kind: 'payment', id: r.id })}>{body}</button> : <div>{body}</div>}
-          </li>
-        )
-      })}
-    </ol>
+    <>
+      <div className="cashchart" role="img" aria-label={`Cash left after each payment. Lowest is ${ops.rupees(lowest.balance)}, ${lowest.day}.`}>
+        {steps.map((r) => (
+          <div key={r.id} className={`${r.id === lowest.id ? 'lowest' : ''} ${r.balance < 0 ? 'under' : ''}`}>
+            <span>{brief(r.balance)}</span>
+            <i style={{ height: `${Math.max(3, (Math.max(0, r.balance) / top) * 100)}%` }} />
+            <small>{short[r.id] ?? r.day}</small>
+          </div>
+        ))}
+      </div>
+      <ol className="steps">
+        {steps.map((r) => {
+          const bill = CASH.coming.some((c) => c.id === r.id)
+          const [word, date] = r.day.split(' ')
+          const body = (
+            <>
+              <span className="day">{date ? <>{word}<b>{date}</b></> : <>Sat<b>26</b></>}</span>
+              <span><b>{r.what}</b>{r.amount !== 0 ? <em className={r.amount > 0 ? 'ok' : ''}>{r.amount > 0 ? '+' : ''}{ops.rupees(r.amount)}</em> : 'This morning'}</span>
+              <strong>{ops.rupees(r.balance)}</strong>
+            </>
+          )
+          return (
+            <li key={r.id} className={r.id === lowest.id ? 'lowest' : ''}>
+              {bill ? <button onClick={() => open({ kind: 'payment', id: r.id })}>{body}</button> : <div>{body}</div>}
+            </li>
+          )
+        })}
+      </ol>
+    </>
   )
 }
 
@@ -54,14 +73,15 @@ export function Money() {
   const expenses = state.flatMap((a) => (a.expense ? [a.expense] : []))
   return (
     <>
-      <div className="band">
-        <p className="figure"><b>{ops.rupees(Math.abs(lowest.balance))}</b><span>{lowest.balance < 0 ? 'short' : 'lowest cash'}<br />on {lowest.day}</span></p>
+      <div className="band cashband">
+        <p className={ops.cashToday(state) < 0 ? 'bad' : ''}><span>{ops.cashToday(state) < 0 ? 'Short today' : 'Left after today'}</span><b>{ops.rupees(ops.cashToday(state))}</b></p>
+        <p className={lowest.balance < 0 ? 'bad' : ''}><span>{lowest.balance < 0 ? 'Short' : 'Lowest'}, {lowest.day}</span><b>{ops.rupees(lowest.balance)}</b></p>
         <button className="onsea" onClick={() => open({ kind: 'expense' })}><Icon name="plus" />Expense</button>
       </div>
       <div className="paper">
       <CashAlert />
       <section className="block">
-        <h2>Cash coming up</h2>
+        <h2>Cash after each payment</h2>
         <CashSteps />
       </section>
       <section className="block">

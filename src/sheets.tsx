@@ -1,13 +1,18 @@
 import { useState } from 'react'
 import {
-  CASH, DAY_RATE, EXPENSE_KINDS, ITEMS, ITEM_NAME, ITEM_UNIT, SITES, TRADES, TRADE_NAME,
-  type Item, type PlaceId, type SiteId, type Trade,
+  CASH, DAY_RATE, EXPENSE_KINDS, ITEMS, ITEM_NAME, ITEM_UNIT, RULES, SITES, TODAY, TRADES, TRADE_NAME,
+  type Item, type PlaceId, type SiteId, type Trade, type Worker,
 } from './data'
+import { ClipboardArt, ItemArt, Portrait } from './Art'
 import { Building } from './Building'
+import { calendar } from './events'
+import { addDays, longDate, shortDate } from './dates'
 import { Hat } from './Hat'
 import { Icon } from './Icon'
 import { CashAlert, CashSteps } from './Money'
 import * as ops from './ops'
+import { ofSite, ofWorker, usePhotos } from './photos'
+import { Face, PhotoSheet, SitePicture } from './SitePhotos'
 import { TodoSheet } from './Today'
 import { cap, Confirm, hour, Pick, Plate, SitePick, Stepper, TradePick, useApp, type Sheet } from './shared'
 
@@ -25,6 +30,8 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
     case 'payment': return <Payment id={sheet.id} />
     case 'hire': return <Hire />
     case 'todo': return <TodoSheet />
+    case 'photos': return <PhotoSheet key={JSON.stringify(sheet.of)} of={sheet.of} />
+    case 'date': return <AddDate date={sheet.date} />
     case 'report': return <Report />
     case 'cash': return <><h2>Cash coming up</h2><CashAlert /><CashSteps /></>
   }
@@ -34,88 +41,203 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
 
 function Place({ place }: { place: PlaceId }) {
   const { state, open } = useApp()
-  const s = place === 'camp' ? null : ops.site(place)
-  const p = s && ops.project(state, s.id)
+  if (place === 'camp') return <Camp />
+  const s = ops.site(place)
+  const p = ops.project(state, place)
+  const need = TRADES.reduce((n, t) => n + ops.cell(state, place, t).need, 0)
+  const here = ops.headcount(state, place)
+  const heavy = p.spentPct - p.done > 5
   return (
     <>
+      <div className="banner"><SitePicture site={place} /><PhotoButton site={place} /></div>
       <h2 className="where"><Plate site={place} /></h2>
-      <p className="work"><strong>{s ? s.today : 'No site today'}</strong>{s ? s.project : 'Waiting at Palghar'}</p>
-      {s && <Fixes site={s.id} />}
-      {s && (
-        <div className="quick">
-          <button onClick={() => open({ kind: 'attendance', site: s.id })}><i><Icon name="roll" /></i>Attendance</button>
-          <button onClick={() => open({ kind: 'progress', site: s.id })}><i><Icon name="rise" /></i>Progress</button>
-          <button onClick={() => open({ kind: 'expense', site: s.id })}><i><Icon name="rupee" /></i>Expense</button>
-        </div>
-      )}
-      {TRADES.map((t) => <CrewRow key={t} place={place} trade={t} />)}
-      {s && p ? (
-        <>
-          <div className="siteprogress">
-            <Building kind={s.kind} done={p.done} spent={p.spentPct} />
-            <dl>
-              <div><dt>Built</dt><dd>{p.done}%</dd></div>
-              <div><dt>Planned by now</dt><dd>{s.planned}%</dd></div>
-              <div><dt>Spent</dt><dd className={p.spentPct - p.done > 5 ? 'bad' : ''}>{p.spentPct}%</dd></div>
-              <div><dt>Wages today</dt><dd>{ops.rupees(ops.wagesAt(state, s.id))}</dd></div>
-            </dl>
-          </div>
-          <ul className="list stocklines">
-            {ITEMS.map((i) => {
-              const k = ops.stockAt(state, s.id, i)
-              return k && (
-                <li key={i}><button onClick={() => open({ kind: 'stock', site: s.id, item: i })}>
-                  <span className="main"><b>{ITEM_NAME[i]}</b><span className={k.short ? 'bad' : ''}>{k.short ? `Runs out before ${k.truck}` : `Lasts until ${cap(k.truck)}`}</span></span>
-                  <span className="end">{ops.qty(k.have, i)}</span>
-                </button></li>
-              )
-            })}
-          </ul>
-        </>
-      ) : <p className="line first"><span>Paid to wait today</span><b>{ops.rupees(ops.wagesAt(state, 'camp'))}</b></p>}
+      <p className="work"><strong>{s.today}</strong>{s.project}</p>
+      <dl className="trio">
+        <div><dt>{ops.hasReported(state, place) ? 'In today' : 'Expected'}</dt><dd className={here < need ? 'bad' : ''}>{here}<small> of {need}</small></dd></div>
+        <div><dt>Built</dt><dd>{p.done}%</dd></div>
+        <div><dt>Spent</dt><dd className={heavy ? 'bad' : ''}>{p.spentPct}%</dd></div>
+      </dl>
+      <Fixes site={place} />
+      <div className="quick">
+        <button onClick={() => open({ kind: 'attendance', site: place })}><i><Icon name="roll" /></i>Attendance</button>
+        <button onClick={() => open({ kind: 'progress', site: place })}><i><Icon name="rise" /></i>Progress</button>
+        <button onClick={() => open({ kind: 'expense', site: place })}><i><Icon name="rupee" /></i>Expense</button>
+        <button onClick={() => open({ kind: 'date' })}><i><Icon name="calendar" /></i>Add date</button>
+      </div>
+      <section className="part">
+        <h3>Crew</h3>
+        <ul className="crewlist">{TRADES.map((t) => <CrewRow key={t} place={place} trade={t} />)}</ul>
+      </section>
+      <section className="part">
+        <h3>Material</h3>
+        <ul className="list stocklines">
+          {ITEMS.map((i) => {
+            const k = ops.stockAt(state, place, i)
+            return k && (
+              <li key={i}><button onClick={() => open({ kind: 'stock', site: place, item: i })}>
+                <span className="mini stock"><ItemArt item={i} /></span>
+                <span className="main"><b>{ITEM_NAME[i]}</b><span className={k.short ? 'bad' : ''}>{k.short ? `Runs out before ${k.truck}` : `Lasts until ${cap(k.truck)}`}</span></span>
+                <span className="end">{ops.qty(k.have, i)}</span>
+              </button></li>
+            )
+          })}
+        </ul>
+      </section>
+      <section className="part">
+        <h3>Finish</h3>
+        <Handover site={place} />
+        <p className="line"><span>Wages today</span><b>{ops.rupees(ops.wagesAt(state, place))}</b></p>
+      </section>
     </>
   )
 }
 
-function CrewRow({ place, trade }: { place: PlaceId; trade: Trade }) {
+function FaceButton({ worker }: { worker: Worker }) {
+  const { open } = useApp()
+  const has = usePhotos(ofWorker(worker)).length > 0
+  return (
+    <button className="facebtn" aria-label={has ? `Change ${worker.name}'s photo` : `Add a photo of ${worker.name}`} onClick={() => open({ kind: 'photos', of: { worker: worker.id } })}>
+      <Face worker={worker} trade={worker.trade} /><i><Icon name="camera" /></i>
+    </button>
+  )
+}
+
+function PhotoButton({ site }: { site: SiteId }) {
+  const { open } = useApp()
+  const n = usePhotos(ofSite(site)).length
+  return <button className="photobtn" onClick={() => open({ kind: 'photos', of: { site } })}><Icon name="camera" />{n ? `${n} ${n === 1 ? 'photo' : 'photos'}` : 'Add photo'}</button>
+}
+
+function Camp() {
+  const { state } = useApp()
+  const n = ops.headcount(state, 'camp')
+  return (
+    <>
+      <h2 className="where"><Plate site="camp" /></h2>
+      <p className="work"><strong>{n ? `${n} free to send` : 'Everyone is placed'}</strong>Waiting at Palghar</p>
+      <ul className="crewlist">{TRADES.map((t) => <CrewRow key={t} place="camp" trade={t} start />)}</ul>
+      <p className="line first"><span>Paid to wait today</span><b>{ops.rupees(ops.wagesAt(state, 'camp'))}</b></p>
+    </>
+  )
+}
+
+/** One trade on one line. Tap to see the people. */
+function CrewRow({ place, trade, start = false }: { place: PlaceId; trade: Trade; start?: boolean }) {
   const { state, open } = useApp()
+  const [shown, setShown] = useState(start)
   const c = ops.cell(state, place, trade)
   if (!c.need && !c.crew.length) return null
   const coming = c.crew.filter((p) => p.move)
   const sure = place === 'camp' || ops.hasReported(state, place)
   return (
-    <section className="row">
-      <h3>
-        {cap(TRADE_NAME[trade][1])} <b className={c.short ? 'bad' : ''}>{c.short ? `${c.crew.length} of ${c.need}` : c.crew.length}</b>
-        {place !== 'camp' && c.spare > 0 && <em>{c.spare} spare</em>}
-        {coming.length > 0 && <em>{coming.length} due {hour(Math.max(...coming.map((p) => p.move!.arrives)))}</em>}
-      </h3>
-      <div className="big-hats">
-        {c.crew.map((p) => (
-          <button key={p.worker.id} onClick={() => open({ kind: 'person', id: p.worker.id })} aria-label={p.worker.name} className={`${p.move ? 'coming' : ''} ${sure ? '' : 'old'}`}>
-            <Hat trade={p.as} /><span>{p.worker.name.split(' ')[0]}</span>
-          </button>
-        ))}
-        {Array.from({ length: c.short }, (_, i) => <div key={i}><Hat trade={trade} empty /><span className="bad">Missing</span></div>)}
-      </div>
+    <li>
+      <button className="crewhead" aria-expanded={shown} onClick={() => setShown(!shown)}>
+        <Portrait trade={trade} />
+        <span className="main">
+          <b>{cap(TRADE_NAME[trade][1])}</b>
+          {c.short > 0 ? <span className="bad">{c.short} short</span> : place !== 'camp' && c.spare > 0 ? <span className="way">{c.spare} spare</span> : null}
+          {coming.length > 0 && <span className="way">{coming.length} due {hour(Math.max(...coming.map((p) => p.move!.arrives)))}</span>}
+        </span>
+        <span className="end">{c.crew.length}{c.short > 0 && <small> of {c.need}</small>}</span>
+        <Icon name="next" />
+      </button>
+      {shown && (
+        <div className="big-hats">
+          {c.crew.map((p) => (
+            <button key={p.worker.id} onClick={() => open({ kind: 'person', id: p.worker.id })} aria-label={p.worker.name} className={`${p.move ? 'coming' : ''} ${sure ? '' : 'old'}`}>
+              <Face worker={p.worker} trade={p.as} /><span>{p.worker.name.split(' ')[0]}</span>
+            </button>
+          ))}
+          {Array.from({ length: c.short }, (_, i) => <div key={i}><Hat trade={trade} empty /><span className="bad">Missing</span></div>)}
+        </div>
+      )}
+    </li>
+  )
+}
+
+/** Everything wrong at a site as short rows, with one button that fixes all of it. */
+function Fixes({ site }: { site: SiteId }) {
+  const { state, open, act } = useApp()
+  const list = ops.siteDecisions(state, site)
+  const reported = ops.hasReported(state, site)
+  if (!list.length && reported) return null
+  const all = ops.fixAll(state, site)
+  const lost = Math.max(0, ...list.map((d) => (d.kind === 'gap' ? d.cost : 0)))
+  const risk = list.find((d) => d.kind === 'gap' && d.cost === lost && lost > 0)
+  return (
+    <section className="fixes">
+      <h3>{list.length + (reported ? 0 : 1)} to fix</h3>
+      {risk?.kind === 'gap' && <p className="risk">{ops.stakes(site, risk.trade).risk}</p>}
+      <ul>
+        {!reported && (
+          <li><div className="fixrow">
+            <span className="mini roll"><ClipboardArt /></span>
+            <span className="main"><b>Attendance not sent</b><span>Nobody can be moved until it's marked</span></span>
+            <button className="btn small" onClick={() => open({ kind: 'attendance', site })}>Mark</button>
+          </div></li>
+        )}
+        {list.map((d) => (d.kind === 'gap' ? <GapRow key={d.trade} site={site} trade={d.trade} short={d.short} /> : <StockRow key={d.item} site={site} item={d.item} />))}
+      </ul>
+      {all && list.length > 1 && all.steps > 1 && (
+        <button className="btn go" onClick={() => act(all.after)}>
+          {all.left ? `Send ${all.what}` : 'Fix all'}
+          <span>{all.left ? `${ops.rupees(all.cost)}. ${all.left} ${all.left === 1 ? 'gap stays' : 'gaps stay'} open` : `${cap(all.what)}, ${ops.rupees(all.cost)}`}</span>
+        </button>
+      )}
     </section>
   )
 }
 
-/** Everything wrong at a site, each with the best way out. */
-export function Fixes({ site }: { site: SiteId }) {
-  const { state, open } = useApp()
+function StockRow({ site, item }: { site: SiteId; item: Item }) {
+  const { state, act } = useApp()
+  const k = ops.stockAt(state, site, item)!
+  const from = ops.stockSource(state, site, item)
   return (
-    <>
-      {!ops.hasReported(state, site) && (
-        <div className="fix unsure">
-          <strong>Attendance not sent</strong>
-          <p>This is yesterday's crew. Nobody can be moved until it's marked.</p>
-          <button className="btn go" onClick={() => open({ kind: 'attendance', site })}>Mark attendance</button>
+    <li><div className="fixrow">
+      <span className="mini stock"><ItemArt item={item} /></span>
+      <span className="main"><b>{ITEM_NAME[item]} <em>{ops.qty(k.short, item)} short</em></b><span>{from ? `${from.name} can spare it, ${ops.rupees(RULES.tempoTrip)}` : 'No site can spare it. Ask for an early truck'}</span></span>
+      {from && <button className="btn small" onClick={() => act(ops.withStock(state, from.id, site, item, k.short))}>Send</button>}
+    </div></li>
+  )
+}
+
+function GapRow({ site, trade, short }: { site: SiteId; trade: Trade; short: number }) {
+  const { state, act } = useApp()
+  const [others, setOthers] = useState(false)
+  const ids = ops.suggest(state, site, trade)
+  const plan = ops.withMoves(state, site, trade, ids)
+  const people = ops.candidates(state, site, trade, [])
+  const best = ids.map((id) => people.find((c) => c.worker.id === id)!)
+  const last = plan.at(-1)
+  return (
+    <li>
+      <div className="fixrow">
+        <button className="fixinfo" aria-expanded={others} disabled={!people.length} onClick={() => setOthers(!others)}>
+        <Portrait trade={trade} />
+        <span className="main">
+          <b>{cap(TRADE_NAME[trade][short === 1 ? 0 : 1])} <em>{short} short</em></b>
+          <span>{ids.length ? `${ops.listOf(ids.map((i) => ops.firstName(state, i)))} by ${hour(Math.max(...last!.moves.map((m) => m.arrives)))}, ${ops.rupees(ops.actionCost(last!))}` : 'Nobody is spare'}{people.length > 0 && <u>{others ? 'Hide' : ids.length ? 'Others' : 'See who'}</u>}</span>
+        </span>
+        </button>
+        {ids.length > 0 && <button className="btn small" onClick={() => act(plan)}>Send {ids.length}</button>}
+      </div>
+      {others && (
+        <div className="otherlist">
+          {best.length > 0 && <p className="why">{best.map((c) => `${c.worker.name.split(' ')[0]} is ${c.from === 'camp' ? 'free at the camp' : `spare at ${ops.placeName(c.from)}`}${c.secondSkill ? ` and also works as a ${TRADE_NAME[trade][0]}` : ''}.`).join(' ')} People no site needs come first, then their own trade, then the nearest.</p>}
+          <ul className="list">
+            {people.slice(0, 8).map((c) => (
+              <li key={c.worker.id}>
+                <button onClick={() => act(ops.withMoves(state, site, trade, [c.worker.id]))}>
+                  <Face worker={c.worker} trade={c.worker.trade} />
+                  <span className="main"><b>{c.worker.name}</b><span className={c.leavesShort ? 'bad' : ''}>{c.leavesShort ? `Leaves ${ops.placeName(c.from)} short` : `Free at ${c.from === 'camp' ? 'the camp' : ops.placeName(c.from)}`}</span></span>
+                  <span className="end">{hour(c.move.arrives)}<em>{ops.rupees(c.move.cost)}</em></span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
-      {ops.siteDecisions(state, site).map((d) => (d.kind === 'gap' ? <GapFix key={d.trade} site={site} trade={d.trade} short={d.short} /> : <StockFix key={d.item} site={site} item={d.item} />))}
-    </>
+    </li>
   )
 }
 
@@ -129,49 +251,9 @@ function StockFix({ site, item }: { site: SiteId; item: Item }) {
       <p>{ops.qty(k.have, item)} left, {ops.qty(k.short, item)} short.</p>
       {from ? (
         <button className="btn go" onClick={() => act(ops.withStock(state, from.id, site, item, k.short))}>
-          Send {ops.qty(k.short, item)} from {from.name}<span>One tempo trip, {ops.rupees(1200)}. {from.name} still lasts until its own truck.</span>
+          Send {ops.qty(k.short, item)} from {from.name}<span>One tempo trip, {ops.rupees(RULES.tempoTrip)}. {from.name} still lasts until its own truck.</span>
         </button>
       ) : <p>No site can spare this much. Ask the supplier to come early.</p>}
-    </div>
-  )
-}
-
-function GapFix({ site, trade, short }: { site: SiteId; trade: Trade; short: number }) {
-  const { state, act } = useApp()
-  const [others, setOthers] = useState(false)
-  const ids = ops.suggest(state, site, trade)
-  const plan = ops.withMoves(state, site, trade, ids)
-  const people = ops.candidates(state, site, trade, [])
-  const best = ids.map((id) => people.find((c) => c.worker.id === id)!)
-  return (
-    <div className="fix">
-      <strong>{ops.count(short, trade)} short</strong>
-      <p>{ops.stakes(site, trade).risk}</p>
-      {ids.length > 0 ? (
-        <button className="btn go" onClick={() => act(plan)}>
-          Send {ops.listOf(ids.map((i) => ops.firstName(state, i)))}
-          <span>There by {hour(Math.max(...plan.at(-1)!.moves.map((m) => m.arrives)))}, {ops.rupees(ops.actionCost(plan.at(-1)!))}{ids.length < short && `, still ${short - ids.length} short`}</span>
-        </button>
-      ) : <p>Everyone with this skill is needed where they are.</p>}
-      {people.length > 0 && (
-        <button className="textbtn else" aria-expanded={others} onClick={() => setOthers(!others)}>{others ? 'Hide the list' : ids.length ? 'Why them, and who else' : 'See who that is'}</button>
-      )}
-      {others && (
-        <>
-          {best.length > 0 && <p className="why">{best.map((c) => `${c.worker.name.split(' ')[0]} is ${c.from === 'camp' ? 'free at the camp' : `spare at ${ops.placeName(c.from)}`}${c.secondSkill ? ` and also works as a ${TRADE_NAME[trade][0]}` : ''}.`).join(' ')} The list puts people no site needs first, then their own trade, then the nearest.</p>}
-          <ul className="list">
-            {people.slice(0, 8).map((c) => (
-              <li key={c.worker.id}>
-                <button onClick={() => act(ops.withMoves(state, site, trade, [c.worker.id]))}>
-                  <Hat trade={c.worker.trade} />
-                  <span className="main"><b>{c.worker.name}</b><span className={c.leavesShort ? 'bad' : ''}>{c.leavesShort ? `Leaves ${ops.placeName(c.from)} short` : `Free at ${c.from === 'camp' ? 'the camp' : ops.placeName(c.from)}`}</span></span>
-                  <span className="end">{hour(c.move.arrives)}<em>{ops.rupees(c.move.cost)}</em></span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
     </div>
   )
 }
@@ -191,7 +273,7 @@ function Person({ id }: { id: number }) {
   return (
     <>
       <div className="face">
-        <Hat trade={w.trade} />
+        <FaceButton worker={w} />
         <h2>{w.name}</h2>
         <p>{cap(TRADE_NAME[w.trade][0])}{w.also && ` and ${TRADE_NAME[w.also][0]}`}, {at === 'camp' ? 'at the labour camp' : ops.site(at).name}</p>
       </div>
@@ -263,7 +345,7 @@ function Attendance({ site }: { site: SiteId }) {
             <div className="big-hats">
               {list.map((w) => (
                 <button key={w.id} aria-pressed={marks[w.id]} aria-label={`${w.name}, ${marks[w.id] ? 'in' : 'absent'}`} className={marks[w.id] ? '' : 'out'} onClick={() => setMarks((m) => ({ ...m, [w.id]: !m[w.id] }))}>
-                  <Hat trade={t} empty={!marks[w.id]} /><span>{w.name.split(' ')[0]}</span>
+                  <Face worker={w} trade={t} empty={!marks[w.id]} /><span>{w.name.split(' ')[0]}</span>
                 </button>
               ))}
             </div>
@@ -286,6 +368,7 @@ function Report() {
     [{ kind: 'hire' }, 'New worker joined', 'Add them to a site or the camp'],
     [{ kind: 'late' }, 'A delivery is late', 'Cement, steel or blocks'],
     [{ kind: 'payment' }, 'A payment is late', 'From a client or to a supplier'],
+    [{ kind: 'date' }, 'Add an important date', 'Inspection, visit, meeting or deadline'],
     [{ kind: 'expense' }, 'Money was spent', 'Transport, repair, tools and more'],
   ]
   return (
@@ -408,7 +491,8 @@ function Progress({ site }: { site: SiteId }) {
       <h2>{s.name} progress</h2>
       <div className="grow"><Building kind={s.kind} done={done} spent={p.spentPct} /></div>
       <Stepper label="Built" value={done} set={setDone} min={0} max={100} unit="%" />
-      <p className="soft">Planned by now: {s.planned}%. Due {s.due}.</p>
+      <p className="soft">Planned by now: {s.planned}%.</p>
+      <Handover site={site} preview={done !== p.done ? ops.withProgress(state, site, done) : state} />
       <Confirm next={done !== p.done ? ops.withProgress(state, site, done) : null}>{done !== p.done ? `Save ${done}% built` : 'No change yet'}</Confirm>
     </>
   )
@@ -442,6 +526,38 @@ function StockSheet({ site, item }: { site: SiteId; item: Item }) {
           <Confirm next={ops.withDelay(state, site, item, days)}>Now due {cap(ops.workday(k.days + days))}</Confirm>
         </>
       )}
+    </>
+  )
+}
+
+/** Agreed handover, and where the project is heading. */
+function Handover({ site, preview }: { site: SiteId; preview?: ops.State }) {
+  const { state } = useApp()
+  const f = ops.finishDate(preview ?? state, site)
+  const slip = (f.late ?? 0) > 0
+  return (
+    <p className="handline">
+      <span>Handover<b>{shortDate(f.planned, true)}</b></span>
+      <span className={slip ? 'bad' : 'ok'}>{f.finished ? 'Finished' : f.likely ? <>{slip ? `${f.late} days late at this pace` : 'On time at this pace'}<b>{slip ? shortDate(f.likely, true) : ''}</b></> : 'No progress yet'}</span>
+    </p>
+  )
+}
+
+function AddDate({ date: first }: { date?: string }) {
+  const { state } = useApp()
+  const [title, setTitle] = useState('')
+  const [date, setDate] = useState(first ?? addDays(TODAY, 1))
+  const [site, setSite] = useState<SiteId | 'none'>('none')
+  const ok = title.trim().length > 1 && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= TODAY
+  const same = calendar(state).filter((e) => e.date === date)
+  return (
+    <>
+      <h2>Add a date</h2>
+      <label className="field"><span>What is it?</span><input id="date-title" value={title} maxLength={40} placeholder="Client visit" onChange={(e) => setTitle(e.target.value)} autoComplete="off" /></label>
+      <label className="field"><span>Date</span><input id="date-day" type="date" min={TODAY} value={date} onChange={(e) => setDate(e.target.value)} /></label>
+      <Pick label="Site" value={site} set={setSite} options={[['none', 'All sites'], ...SITES.map((s) => [s.id, s.name] as [SiteId, string])]} />
+      {same.length > 0 && <p className="soft sameday">Also that day: {ops.listOf([...new Set(same.map((e) => e.title))].slice(0, 4))}.</p>}
+      <Confirm quiet next={ok ? ops.withEvent(state, date, title.trim(), site === 'none' ? undefined : site) : null}>{ok ? `Save for ${longDate(date)}` : title.trim().length > 1 ? 'Pick a date from today on' : 'Say what it is first'}</Confirm>
     </>
   )
 }
