@@ -1,22 +1,31 @@
 import { useState } from 'react'
 import {
-  CASH, DAY_RATE, EXPENSE_KINDS, ITEMS, ITEM_NAME, ITEM_UNIT, RULES, SITES, TODAY, TRADES, TRADE_NAME,
-  type Item, type PlaceId, type SiteId, type Trade, type Worker,
+  DAY_RATE, EXPENSE_KINDS, ITEMS, ITEM_NAME, ITEM_UNIT, KIND_NAME, RULES, STOPS, STOP_REASONS, TODAY, TRADES, TRADE_NAME,
+  type Item, type PlaceId, type Site, type SiteId, type Trade, type Worker,
 } from './data'
 import { ClipboardArt, ItemArt, Portrait } from './Art'
 import { Building } from './Building'
 import { calendar } from './events'
-import { addDays, longDate, shortDate } from './dates'
+import { addDays, daysBetween, longDate, shortDate } from './dates'
 import { Hat } from './Hat'
 import { Icon } from './Icon'
 import { CashAlert, CashSteps } from './Money'
 import * as ops from './ops'
 import { ofSite, ofWorker, usePhotos } from './photos'
 import { Face, PhotoSheet, SitePicture } from './SitePhotos'
+import { LAST_DATE } from './settle'
+import { setWho } from './store'
 import { TodoSheet } from './Today'
 import { cap, Confirm, hour, Pick, Plate, SitePick, Stepper, TradePick, useApp, type Sheet } from './shared'
 
 export function SheetBody({ sheet }: { sheet: Sheet }) {
+  const { state } = useApp()
+  const about = sheet.kind === 'photos' ? sheet.of : sheet
+  const place = 'site' in about ? about.site : 'place' in about ? about.place : undefined
+  const worker = 'worker' in about ? about.worker : sheet.kind === 'person' ? sheet.id : undefined
+  if ((place && place !== 'camp' && !ops.site(state, place)) || (worker !== undefined && !ops.person(state, worker))) {
+    return <><h2>No longer here</h2><p className="soft">Someone took this off the list.</p></>
+  }
   switch (sheet.kind) {
     case 'place': return <Place place={sheet.place} />
     case 'person': return <Person key={sheet.id} id={sheet.id} />
@@ -28,6 +37,10 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
     case 'need': return <Need site={sheet.site} />
     case 'late': return <Late />
     case 'payment': return <Payment id={sheet.id} />
+    case 'bill': return <Bill />
+    case 'buy': return <Buy site={sheet.site} item={sheet.item} />
+    case 'stop': return <Stop site={sheet.site} />
+    case 'start': return <Start />
     case 'hire': return <Hire />
     case 'todo': return <TodoSheet />
     case 'photos': return <PhotoSheet key={JSON.stringify(sheet.of)} of={sheet.of} />
@@ -42,7 +55,7 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
 function Place({ place }: { place: PlaceId }) {
   const { state, open } = useApp()
   if (place === 'camp') return <Camp />
-  const s = ops.site(place)
+  const s = ops.site(state, place)
   const p = ops.project(state, place)
   const need = TRADES.reduce((n, t) => n + ops.cell(state, place, t).need, 0)
   const here = ops.headcount(state, place)
@@ -51,18 +64,20 @@ function Place({ place }: { place: PlaceId }) {
     <>
       <div className="banner"><SitePicture site={place} /><PhotoButton site={place} /></div>
       <h2 className="where"><Plate site={place} /></h2>
-      <p className="work"><strong>{s.today}</strong>{s.project}</p>
+      <p className="work"><strong>{ops.workToday(state, place)}</strong>{s.project}</p>
       <dl className="trio">
-        <div><dt>{ops.hasReported(state, place) ? 'In today' : 'Expected'}</dt><dd className={here < need ? 'bad' : ''}>{here}<small> of {need}</small></dd></div>
+        <div><dt>{ops.hasReported(state, place) ? 'In today' : 'Expected'}</dt><dd className={here < need ? 'bad' : ''}>{here}{need > 0 && <small> of {need}</small>}</dd></div>
         <div><dt>Built</dt><dd>{p.done}%</dd></div>
         <div><dt>Spent</dt><dd className={heavy ? 'bad' : ''}>{p.spentPct}%</dd></div>
       </dl>
+      <Stopped site={place} />
       <Fixes site={place} />
       <div className="quick">
         <button onClick={() => open({ kind: 'attendance', site: place })}><i><Icon name="roll" /></i>Attendance</button>
         <button onClick={() => open({ kind: 'progress', site: place })}><i><Icon name="rise" /></i>Progress</button>
         <button onClick={() => open({ kind: 'expense', site: place })}><i><Icon name="rupee" /></i>Expense</button>
         <button onClick={() => open({ kind: 'date' })}><i><Icon name="calendar" /></i>Add date</button>
+        <button onClick={() => open({ kind: 'stop', site: place })}><i><Icon name="pause" /></i>Stop work</button>
       </div>
       <section className="part">
         <h3>Crew</h3>
@@ -87,8 +102,23 @@ function Place({ place }: { place: PlaceId }) {
         <h3>Finish</h3>
         <Handover site={place} />
         <p className="line"><span>Wages today</span><b>{ops.rupees(ops.wagesAt(state, place))}</b></p>
+        <p className="line"><span>All costs added today</span><b>{ops.rupees(p.today)}</b></p>
       </section>
     </>
+  )
+}
+
+/** Shown while a site is stopped, with the one button that ends it. */
+function Stopped({ site }: { site: SiteId }) {
+  const { state, act } = useApp()
+  const stop = ops.stopped(state, site)
+  if (!stop) return null
+  return (
+    <div className="fix unsure">
+      <strong>Stopped for {stop.days} {stop.days === 1 ? 'day' : 'days'}, {stop.why.toLowerCase()}</strong>
+      <p>{ops.headcount(state, site)} people are paid for today and free to send to other sites.</p>
+      <button className="btn" onClick={() => act(ops.withStop(state, site, stop.why, 0))}>Work has started again</button>
+    </div>
   )
 }
 
@@ -167,7 +197,7 @@ function Fixes({ site }: { site: SiteId }) {
   return (
     <section className="fixes">
       <h3>{list.length + (reported ? 0 : 1)} to fix</h3>
-      {risk?.kind === 'gap' && <p className="risk">{ops.stakes(site, risk.trade).risk}</p>}
+      {risk?.kind === 'gap' && <p className="risk">{ops.stakes(state, site, risk.trade).risk}</p>}
       <ul>
         {!reported && (
           <li><div className="fixrow">
@@ -223,13 +253,13 @@ function GapRow({ site, trade, short }: { site: SiteId; trade: Trade; short: num
       </div>
       {others && (
         <div className="otherlist">
-          {best.length > 0 && <p className="why">{best.map((c) => `${c.worker.name.split(' ')[0]} is ${c.from === 'camp' ? 'free at the camp' : `spare at ${ops.placeName(c.from)}`}${c.secondSkill ? ` and also works as a ${TRADE_NAME[trade][0]}` : ''}.`).join(' ')} People no site needs come first, then their own trade, then the nearest.</p>}
+          {best.length > 0 && <p className="why">{best.map((c) => `${c.worker.name.split(' ')[0]} is ${c.from === 'camp' ? 'free at the camp' : `spare at ${ops.placeName(state, c.from)}`}${c.secondSkill ? ` and also works as a ${TRADE_NAME[trade][0]}` : ''}.`).join(' ')} People no site needs come first, then their own trade, then the nearest.</p>}
           <ul className="list">
             {people.slice(0, 8).map((c) => (
               <li key={c.worker.id}>
                 <button onClick={() => act(ops.withMoves(state, site, trade, [c.worker.id]))}>
                   <Face worker={c.worker} trade={c.worker.trade} />
-                  <span className="main"><b>{c.worker.name}</b><span className={c.leavesShort ? 'bad' : ''}>{c.leavesShort ? `Leaves ${ops.placeName(c.from)} short` : `Free at ${c.from === 'camp' ? 'the camp' : ops.placeName(c.from)}`}</span></span>
+                  <span className="main"><b>{c.worker.name}</b><span className={c.leavesShort ? 'bad' : ''}>{c.leavesShort ? `Leaves ${ops.placeName(state, c.from)} short` : `Free at ${c.from === 'camp' ? 'the camp' : ops.placeName(state, c.from)}`}</span></span>
                   <span className="end">{hour(c.move.arrives)}<em>{ops.rupees(c.move.cost)}</em></span>
                 </button>
               </li>
@@ -267,7 +297,7 @@ function Person({ id }: { id: number }) {
   const here = ops.isIn(state, w)
   const at = ops.whereIs(state, w)
   const free = ops.canMove(state, w)
-  const choices = SITES.filter((s) => s.id !== at).map((s) => ({ s, p: ops.tryMove(state, id, s.id) }))
+  const choices = ops.sites(state).filter((s) => s.id !== at).map((s) => ({ s, p: ops.tryMove(state, id, s.id) }))
     .map((c) => ({ ...c, good: c.p.fills && !c.p.late && !c.p.leavesShort }))
     .sort((a, b) => Number(b.good) - Number(a.good) || Number(b.p.fills) - Number(a.p.fills) || a.p.move.arrives - b.p.move.arrives)
   return (
@@ -275,24 +305,24 @@ function Person({ id }: { id: number }) {
       <div className="face">
         <FaceButton worker={w} />
         <h2>{w.name}</h2>
-        <p>{cap(TRADE_NAME[w.trade][0])}{w.also && ` and ${TRADE_NAME[w.also][0]}`}, {at === 'camp' ? 'at the labour camp' : ops.site(at).name}</p>
+        <p>{cap(TRADE_NAME[w.trade][0])}{w.also && ` and ${TRADE_NAME[w.also][0]}`}, {at === 'camp' ? 'at the labour camp' : ops.site(state, at).name}</p>
       </div>
       <dl className="trio">
         <div><dt>Day rate</dt><dd>{ops.rupees(DAY_RATE[w.trade])}</dd></div>
         <div><dt>Days this week</dt><dd>{ops.daysWorked(state, w)}</dd></div>
         <div><dt>Due today</dt><dd>{ops.rupees(ops.weekPay(state, w))}</dd></div>
       </dl>
-      {move && <p className="note">Sent to {ops.site(move.to).name}, there by {ops.clock(move.arrives)}.</p>}
+      {move && <p className="note">Sent to {ops.site(state, move.to).name}, there by {ops.clock(move.arrives)}.</p>}
       {!here && <p className="note bad">Absent today.</p>}
-      {here && !move && !free && <p className="note">{ops.placeName(at)} hasn't sent attendance, so {ops.firstName(state, id)} can't be moved yet.</p>}
+      {here && !move && !free && <p className="note">{ops.placeName(state, at)} hasn't sent attendance, so {ops.firstName(state, id)} can't be moved yet.</p>}
       {free && (
         <>
-          <h3 className="ask">Send to</h3>
+          <h3 className="ask">{move ? 'Send on to' : 'Send to'}</h3>
           <ul className="list choices">
             {choices.map(({ s, p, good }) => (
               <li key={s.id}>
                 <button className={good ? 'good' : ''} onClick={() => act(p.after)}>
-                  <span className="main"><b>{s.name}</b><span className={good ? 'ok' : ''}>{p.late ? 'Gets there too late' : p.leavesShort ? `${p.fills ? 'Needed, but leaves' : 'Not needed, and leaves'} ${ops.placeName(at)} short` : p.fills ? 'Needed there' : 'Not needed there'}</span></span>
+                  <span className="main"><b>{s.name}</b><span className={good ? 'ok' : ''}>{p.late ? 'Gets there too late' : p.leavesShort ? `${p.fills ? 'Needed, but leaves' : 'Not needed, and leaves'} ${ops.placeName(state, at)} short` : p.fills ? 'Needed there' : ops.stopped(state, s.id) ? 'Stopped today' : 'Not needed there'}</span></span>
                   <span className="end">{hour(p.move.arrives)}<em>{ops.rupees(p.move.cost)}</em></span>
                 </button>
               </li>
@@ -313,11 +343,11 @@ function Who() {
     <>
       <h2>Take attendance</h2>
       <ul className="list menu">
-        {SITES.map((s) => (
+        {ops.sites(state).map((s) => (
           <li key={s.id}><button onClick={() => open({ kind: 'attendance', site: s.id })}>
             <span className="main"><b>{s.name}</b>
               <span className={ops.hasReported(state, s.id) ? '' : 'bad'}>
-                {state.some((a) => a.reported === s.id) ? 'Marked here today' : s.attendance ? `Sent by ${s.attendance.by}, ${s.attendance.at}` : 'Not sent yet'}
+                {sent(state, s)}
               </span>
             </span>
             <Icon name="next" />
@@ -328,6 +358,14 @@ function Who() {
   )
 }
 
+/** Who marked a site today: the latest change here, or whoever sent it this morning. */
+function sent(state: ops.Entry[], s: Site) {
+  const last = state.findLast((a) => a.reported === s.id)
+  if (last) return `Marked by ${last.by}, ${time(last.at)}`
+  return !s.attendance ? 'Not sent yet' : s.attendance.by ? `Sent by ${s.attendance.by}, ${s.attendance.at}` : 'New site today'
+}
+const time = (at: number) => new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+
 function Attendance({ site }: { site: SiteId }) {
   const { state } = useApp()
   const crew = ops.everyone(state).filter((w) => ops.whereIs(state, w) === site)
@@ -335,7 +373,7 @@ function Attendance({ site }: { site: SiteId }) {
   const here = crew.filter((w) => marks[w.id]).length
   return (
     <>
-      <h2>{ops.site(site).name} attendance</h2>
+      <h2>{ops.site(state, site).name} attendance</h2>
       <p className="soft">Tap anyone who is not here.</p>
       {TRADES.map((t) => {
         const list = crew.filter((w) => w.trade === t)
@@ -360,16 +398,20 @@ function Attendance({ site }: { site: SiteId }) {
 // Changes
 
 function Report() {
-  const { state, open, undo, clear } = useApp()
+  const { state, open, undo, clear, who } = useApp()
   const [sure, setSure] = useState(false)
   const rows: [Sheet, string, string][] = [
     [{ kind: 'who' }, "Workers didn't come", 'Mark attendance for a site'],
     [{ kind: 'need' }, 'A site needs more people', 'Or fewer than planned'],
+    [{ kind: 'stop' }, 'Work stopped at a site', 'Rain, an accident, no power or an inspection'],
     [{ kind: 'hire' }, 'New worker joined', 'Add them to a site or the camp'],
-    [{ kind: 'late' }, 'A delivery is late', 'Cement, steel or blocks'],
-    [{ kind: 'payment' }, 'A payment is late', 'From a client or to a supplier'],
-    [{ kind: 'date' }, 'Add an important date', 'Inspection, visit, meeting or deadline'],
+    [{ kind: 'start' }, 'A new site started', 'With its people, material and budget'],
+    [{ kind: 'late' }, 'A delivery date changed', 'Later or earlier than planned'],
+    [{ kind: 'buy' }, 'Material arrived', 'Bought today or sent by a supplier'],
     [{ kind: 'expense' }, 'Money was spent', 'Transport, repair, tools and more'],
+    [{ kind: 'bill' }, 'A new bill or payment', 'To pay later, or coming from a client'],
+    [{ kind: 'payment' }, 'A payment date changed', 'Later or earlier than planned'],
+    [{ kind: 'date' }, 'Add an important date', 'Inspection, visit, meeting or deadline'],
   ]
   return (
     <>
@@ -380,13 +422,14 @@ function Report() {
       {state.length > 0 && (
         <section className="log">
           <h3>Changed today</h3>
-          <ol>{state.map((a, i) => <li key={i}><span>{a.label}</span>{ops.actionCost(a) > 0 && <b>{ops.rupees(ops.actionCost(a))}</b>}</li>).reverse()}</ol>
+          <ol>{state.map((a) => <li key={a.id}><span>{a.label}<small>{a.by}, {time(a.at)}</small>{a.lost && <small className="bad">{a.lost}</small>}</span>{ops.actionCost(a) > 0 && <b>{ops.rupees(ops.actionCost(a))}</b>}</li>).reverse()}</ol>
           <div className="pair">
-            <button className="btn quiet" onClick={undo}>Undo the latest</button>
-            <button className="btn quiet" onClick={() => (sure ? clear() : setSure(true))}>{sure ? `Yes, remove all ${state.length}` : 'Start the day again'}</button>
+            <button className="btn quiet" onClick={() => undo(state.at(-1)!.id)}>Undo the latest</button>
+            <button className="btn quiet" onClick={() => (sure ? clear() : setSure(true))}>{sure ? `Yes, remove all ${state.length} for everyone` : 'Start the day again'}</button>
           </div>
         </section>
       )}
+      <label className="field signed"><span>Your name, shown beside your changes</span><input id="who" value={who} maxLength={40} onChange={(e) => setWho(e.target.value)} autoComplete="off" /></label>
     </>
   )
 }
@@ -404,9 +447,11 @@ function Need({ site: first }: { site?: SiteId }) {
       <h2>People needed today</h2>
       <SitePick value={site} set={setSite} />
       <TradePick value={trade} set={setTrade} />
-      <Stepper label={`${cap(TRADE_NAME[trade][1])} needed`} value={need + change} set={(n) => setMore(n - need)} min={0} max={30} />
+      <Stepper label={`${cap(TRADE_NAME[trade][1])} needed`} value={need + change} set={(n) => setMore(n - need)} min={0} max={60} />
       <p className="soft">Planned: {need}. There now: {ops.cell(state, site, trade).crew.length}.</p>
-      <Confirm next={next}>{next ? `Save, ${ops.site(site).name} needs ${need + change}` : 'No change yet'}</Confirm>
+      {ops.stopped(state, site)
+        ? <p className="note bad">{ops.site(state, site).name} is stopped today, so it needs nobody until work starts again.</p>
+        : <Confirm next={next}>{next ? `Save, ${ops.site(state, site).name} needs ${need + change}` : 'No change yet'}</Confirm>}
     </>
   )
 }
@@ -422,7 +467,7 @@ function Hire() {
       <h2>Add a worker</h2>
       <label className="field"><span>Name</span><input id="hire-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
       <TradePick value={trade} set={setTrade} />
-      <Pick label="Starts at" value={place} set={setPlace} options={[['camp', 'Labour camp'], ...SITES.map((s) => [s.id, s.name] as [PlaceId, string])]} />
+      <Pick label="Starts at" value={place} set={setPlace} options={[['camp', 'Labour camp'], ...ops.sites(state).map((s) => [s.id, s.name] as [PlaceId, string])]} />
       <Confirm next={ok ? ops.withHire(state, name.trim(), trade, place) : null}>{ok ? `Add ${name.trim()}, ${ops.rupees(DAY_RATE[trade])} a day` : 'Enter a name first'}</Confirm>
     </>
   )
@@ -432,34 +477,166 @@ function Late() {
   const { state } = useApp()
   const [item, setItem] = useState<Item>('cement')
   const [site, setSite] = useState<SiteId>('virar')
-  const [days, setDays] = useState(1)
-  const sites = SITES.filter((s) => s.stock[item]).map((s) => s.id)
+  const sites = stocking(state, item)
   const at = sites.includes(site) ? site : sites[0]
-  const k = ops.stockAt(state, at, item)!
   return (
     <>
-      <h2>Late delivery</h2>
+      <h2>Delivery date</h2>
       <Pick label="Material" value={item} set={setItem} options={ITEMS.map((i) => [i, ITEM_NAME[i]])} />
       <SitePick value={at} set={setSite} sites={sites} />
-      <Stepper label="Days late" value={days} set={setDays} min={1} max={6} />
-      <p className="soft">Was due {cap(k.truck)}. Now {cap(ops.workday(k.days + days))}.</p>
-      <Confirm next={ops.withDelay(state, at, item, days)}>Save the delay</Confirm>
+      <TruckDay key={at + item} site={at} item={item} />
+    </>
+  )
+}
+const stocking = (state: ops.State, item: Item) => ops.sites(state).filter((s) => s.stock[item]).map((s) => s.id)
+
+/** Moves the next truck to a later or earlier working day. */
+function TruckDay({ site, item }: { site: SiteId; item: Item }) {
+  const { state } = useApp()
+  const k = ops.stockAt(state, site, item)!
+  const [move, setMove] = useState(1)
+  const day = Math.max(1, k.days + move), change = day - k.days
+  const label = (n: number) => ops.dateLabel(ops.calendarDays(n))
+  return (
+    <>
+      <Stepper label="Truck comes" value={day} show={label(day)} set={(n) => setMove(n - k.days)} min={1} max={k.days + 6} />
+      <p className="soft">It was due {label(k.days)}.</p>
+      <Confirm next={change ? ops.withDelay(state, site, item, change) : null}>{change ? `Save, now due ${label(day)}` : 'No change yet'}</Confirm>
+    </>
+  )
+}
+
+/** Material that reached a site outside the planned truck. */
+function Buy({ site: firstSite, item: firstItem }: { site?: SiteId; item?: Item }) {
+  const { state } = useApp()
+  const [item, setItem] = useState<Item>(firstItem ?? 'cement')
+  const [site, setSite] = useState<SiteId>(firstSite ?? 'virar')
+  const [n, setN] = useState(0)
+  const [paid, setPaid] = useState(0)
+  const sites = stocking(state, item)
+  const at = sites.includes(site) ? site : sites[0]
+  return (
+    <>
+      <h2>Material arrived</h2>
+      <Pick label="Material" value={item} set={setItem} options={ITEMS.map((i) => [i, ITEM_NAME[i]])} />
+      <SitePick value={at} set={setSite} sites={sites} />
+      <Digits id="buy-count" label={`How many ${ITEM_UNIT[item][1]}`} value={n} set={setN} most={6} />
+      <Digits id="buy-paid" label="Paid today in rupees, if anything" value={paid} set={setPaid} />
+      <Confirm next={n ? ops.withBought(state, at, item, n, paid) : null}>{n ? `Add ${ops.qty(n, item)} to ${ops.site(state, at).name}` : 'Enter how many first'}</Confirm>
+    </>
+  )
+}
+
+/** A whole number, typed with or without commas. */
+function Digits({ id, label, value, set, most = 9, big }: { id: string; label: string; value: number; set: (n: number) => void; most?: number; big?: boolean }) {
+  return (
+    <label className={`field ${big ? 'big' : ''}`}><span>{label}</span>
+      <input id={id} inputMode="numeric" placeholder="0" autoComplete="off" value={value ? value.toLocaleString('en-IN') : ''} onChange={(e) => set(Number(e.target.value.replace(/\D/g, '').slice(0, most)))} />
+    </label>
+  )
+}
+
+function Stop({ site: first }: { site?: SiteId }) {
+  const { state } = useApp()
+  const [site, setSite] = useState<SiteId>(first ?? 'virar')
+  const [why, setWhy] = useState<string>('Rain')
+  const [days, setDays] = useState(1)
+  const now = ops.stopped(state, site)
+  const same = now?.why === why && now.days === days
+  return (
+    <>
+      <h2>Work stopped</h2>
+      <SitePick value={site} set={setSite} />
+      <Stopped site={site} />
+      <Pick label="Why" value={why} set={setWhy} options={STOP_REASONS.map((r) => [r as string, r as string])} />
+      <Stepper label="Working days stopped" value={days} set={setDays} min={1} max={24} />
+      <p className="soft">Work starts again {ops.dateLabel(ops.calendarDays(days))}. Sundays don't count.</p>
+      <Confirm next={same ? null : ops.withStop(state, site, why, days)}>{same ? 'No change yet' : now ? 'Save the change' : `Stop work at ${ops.site(state, site).name}`}</Confirm>
+    </>
+  )
+}
+
+/** Money nobody planned for, in either direction. */
+function Bill() {
+  const { state } = useApp()
+  const [way, setWay] = useState<'out' | 'in'>('out')
+  const [amount, setAmount] = useState(0)
+  const [what, setWhat] = useState('')
+  const [date, setDate] = useState(addDays(TODAY, 2))
+  const [site, setSite] = useState<SiteId | 'none'>('none')
+  const inDays = daysBetween(TODAY, date)
+  const missing = !amount ? 'Enter an amount first' : what.trim().length < 2 ? 'Say what it is for' : !(inDays >= 0 && inDays <= 90) ? 'Pick a date in the next 90 days' : null
+  return (
+    <>
+      <h2>New bill or payment</h2>
+      <Pick label="Which way" value={way} set={setWay} options={[['out', 'We have to pay'], ['in', 'We will be paid']]} />
+      <Digits big id="bill-amount" label="Amount in rupees" value={amount} set={setAmount} />
+      <label className="field"><span>What is it for?</span><input id="bill-what" value={what} maxLength={40} placeholder={way === 'out' ? 'Crane repair' : 'Slab stage payment'} onChange={(e) => setWhat(e.target.value)} autoComplete="off" /></label>
+      <label className="field"><span>Date</span><input id="bill-date" type="date" min={TODAY} max={addDays(TODAY, 90)} value={date} onChange={(e) => setDate(e.target.value)} /></label>
+      <Pick label="Which project" value={site} set={setSite} options={[['none', 'Whole company'], ...ops.sites(state).map((s) => [s.id, s.name] as [SiteId, string])]} />
+      <Confirm next={missing ? null : ops.withBill(state, what.trim(), way === 'out' ? -amount : amount, inDays, site === 'none' ? undefined : site)}>
+        {missing ?? `Save ${ops.rupees(amount)} ${way === 'out' ? 'to pay' : 'coming in'} ${ops.dateLabel(inDays).replace('Today', 'today')}`}
+      </Confirm>
+    </>
+  )
+}
+
+/** A project that begins today. It joins every screen at once: map, crew, stock, money and calendar. */
+function Start() {
+  const { state } = useApp()
+  const [name, setName] = useState('')
+  const [kind, setKind] = useState<Site['kind']>('flats')
+  const [stop, setStop] = useState('Boisar')
+  const [budget, setBudget] = useState(0)
+  const [finish, setFinish] = useState(addDays(TODAY, 182))
+  const [need, setNeed] = useState(() => Object.fromEntries(TRADES.map((t) => [t, 0])) as Record<Trade, number>)
+  const [use, setUse] = useState<Record<Item, number>>({ cement: 0, steel: 0, blocks: 0 })
+  const [truck, setTruck] = useState(2)
+  const title = name.trim()
+  const used = ITEMS.filter((i) => use[i])
+  const missing = title.length < 2 ? 'Enter a name first' : ops.sites(state).some((s) => s.name.toLowerCase() === title.toLowerCase()) ? 'That name is already used'
+    : !budget ? 'Enter the budget first' : !(finish > TODAY && finish <= LAST_DATE) ? 'Pick a later handover date' : null
+  const next = missing ? null : ops.withSite(state, {
+    name: title, kind, project: KIND_NAME[kind], stop, railMin: STOPS.find(([n]) => n === stop)![1], need, budget, finish,
+    stock: Object.fromEntries(used.map((i) => [i, { have: 0, perDay: use[i], days: truck }])),
+  })
+  return (
+    <>
+      <h2>New site</h2>
+      <label className="field"><span>Name</span><input id="site-name" value={name} maxLength={24} placeholder="Umroli flats" onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
+      <Pick label="What is being built" value={kind} set={setKind} options={Object.entries(KIND_NAME) as [Site['kind'], string][]} />
+      <Pick label="Nearest station" value={stop} set={setStop} options={STOPS.map(([n]) => [n, n])} />
+      <Digits big id="site-budget" label="Budget in rupees" value={budget} set={setBudget} />
+      <label className="field"><span>Handover date</span><input id="site-finish" type="date" min={addDays(TODAY, 1)} max={LAST_DATE} value={finish} onChange={(e) => setFinish(e.target.value)} /></label>
+      <section className="part steppers">
+        <h3>People needed today</h3>
+        {TRADES.map((t) => <Stepper key={t} label={cap(TRADE_NAME[t][1])} value={need[t]} set={(n) => setNeed({ ...need, [t]: n })} min={0} max={50} />)}
+      </section>
+      <section className="part steppers">
+        <h3>Material used a day</h3>
+        {ITEMS.map((i) => <Stepper key={i} label={i === 'blocks' ? ITEM_NAME[i] : `${ITEM_NAME[i]}, ${ITEM_UNIT[i][1]}`} value={use[i]} set={(n) => setUse({ ...use, [i]: n })} min={0} max={5000} step={i === 'cement' ? 5 : 50} />)}
+        {used.length > 0 && <Stepper label="First truck" value={truck} show={ops.dateLabel(ops.calendarDays(truck))} set={setTruck} min={1} max={12} />}
+      </section>
+      <Confirm next={next}>{missing ?? `Start ${title}`}</Confirm>
     </>
   )
 }
 
 function Payment({ id: first }: { id?: string }) {
   const { state } = useApp()
+  const list = ops.payments(state)
   const [id, setId] = useState(first ?? 'school')
-  const [days, setDays] = useState(2)
-  const row = ops.cashbook(state).rows.find((r) => r.id === id)!
+  const [move, setMove] = useState(2)
+  const row = list.find((r) => r.id === id) ?? list[0]
+  if (!row) return <><h2>Payment date</h2><p className="soft">No bills or payments on the list.</p></>
+  const day = Math.max(0, row.inDays + move), change = day - row.inDays
   return (
     <>
-      <h2>Late payment</h2>
-      <Pick label="Which payment" value={id} set={setId} options={CASH.coming.map((c) => [c.id, c.what])} />
-      <Stepper label="Days later" value={days} set={setDays} min={1} max={14} />
-      <p className="soft">{ops.rupees(Math.abs(row.amount))}, was {row.day}. Now {ops.dateLabel(row.inDays + days)}.</p>
-      <Confirm next={ops.withLatePayment(state, id, days)}>Save the new date</Confirm>
+      <h2>Payment date</h2>
+      <Pick label="Which payment" value={row.id} set={(p) => { setId(p); setMove(2) }} options={list.map((c) => [c.id, c.what])} />
+      <Stepper label={row.amount < 0 ? 'We pay' : 'We are paid'} value={day} show={ops.dateLabel(day)} set={(n) => setMove(n - row.inDays)} min={0} max={row.inDays + 14} />
+      <p className="soft">{ops.rupees(Math.abs(row.amount))}, was {ops.dateLabel(row.inDays).replace('Today', 'today')}.</p>
+      <Confirm next={change ? ops.withLatePayment(state, row.id, change) : null}>{change ? 'Save the new date' : 'No change yet'}</Confirm>
     </>
   )
 }
@@ -468,12 +645,11 @@ function Expense({ site: first }: { site?: SiteId }) {
   const { state } = useApp()
   const [site, setSite] = useState<SiteId>(first ?? 'virar')
   const [kind, setKind] = useState<string>('Transport')
-  const [text, setText] = useState('')
-  const amount = Number(text.replace(/\D/g, ''))
+  const [amount, setAmount] = useState(0)
   return (
     <>
       <h2>Money spent</h2>
-      <label className="field big"><span>Amount in rupees</span><input id="expense-amount" inputMode="numeric" placeholder="0" value={amount ? amount.toLocaleString('en-IN') : ''} onChange={(e) => setText(e.target.value.slice(0, 12))} /></label>
+      <Digits big id="expense-amount" label="Amount in rupees" value={amount} set={setAmount} />
       <SitePick value={site} set={setSite} />
       <Pick label="Spent on" value={kind} set={setKind} options={EXPENSE_KINDS.map((k) => [k as string, k as string])} />
       <Confirm next={amount ? ops.withExpense(state, site, kind, amount) : null}>{amount ? `Save ${ops.rupees(amount)}` : 'Enter an amount first'}</Confirm>
@@ -483,7 +659,7 @@ function Expense({ site: first }: { site?: SiteId }) {
 
 function Progress({ site }: { site: SiteId }) {
   const { state } = useApp()
-  const s = ops.site(site)
+  const s = ops.site(state, site)
   const p = ops.project(state, site)
   const [done, setDone] = useState(p.done)
   return (
@@ -499,33 +675,28 @@ function Progress({ site }: { site: SiteId }) {
 }
 
 function StockSheet({ site, item }: { site: SiteId; item: Item }) {
-  const { state } = useApp()
+  const { state, open } = useApp()
   const k = ops.stockAt(state, site, item)!
   const [mode, setMode] = useState<'use' | 'late'>('use')
   const step = item === 'cement' ? 5 : 50
   const [used, setUsed] = useState(k.today)
-  const [days, setDays] = useState(1)
   return (
     <>
-      <h2>{ITEM_NAME[item]} at {ops.site(site).name}</h2>
+      <h2>{ITEM_NAME[item]} at {ops.site(state, site).name}</h2>
       <dl className="trio">
         <div><dt>In store</dt><dd>{k.have.toLocaleString('en-IN')} <small>{ITEM_UNIT[item][1]}</small></dd></div>
         <div><dt>Used a day</dt><dd>{k.perDay.toLocaleString('en-IN')}</dd></div>
         <div><dt>Next truck</dt><dd>{cap(k.truck).slice(0, 3)}</dd></div>
       </dl>
       {k.short > 0 && <StockFix site={site} item={item} />}
-      <Pick label="Record" value={mode} set={setMode} options={[['use', "Today's use"], ['late', 'Truck is late']]} />
+      <Pick label="Record" value={mode} set={setMode} options={[['use', "Today's use"], ['late', 'Truck date']]} />
       {mode === 'use' ? (
         <>
           <Stepper label="Used today" value={used} set={setUsed} min={0} max={k.have} step={step} />
           <Confirm next={used !== k.today ? ops.withUse(state, site, item, used) : null}>{used !== k.today ? `Save ${ops.qty(used, item)} used` : 'No change yet'}</Confirm>
         </>
-      ) : (
-        <>
-          <Stepper label="Days late" value={days} set={setDays} min={1} max={6} />
-          <Confirm next={ops.withDelay(state, site, item, days)}>Now due {cap(ops.workday(k.days + days))}</Confirm>
-        </>
-      )}
+      ) : <TruckDay site={site} item={item} />}
+      <button className="textbtn lone" onClick={() => open({ kind: 'buy', site, item })}>Add {ITEM_NAME[item].toLowerCase()} that arrived</button>
     </>
   )
 }
@@ -548,16 +719,16 @@ function AddDate({ date: first }: { date?: string }) {
   const [title, setTitle] = useState('')
   const [date, setDate] = useState(first ?? addDays(TODAY, 1))
   const [site, setSite] = useState<SiteId | 'none'>('none')
-  const ok = title.trim().length > 1 && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= TODAY
+  const ok = title.trim().length > 1 && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= TODAY && date <= LAST_DATE
   const same = calendar(state).filter((e) => e.date === date)
   return (
     <>
       <h2>Add a date</h2>
       <label className="field"><span>What is it?</span><input id="date-title" value={title} maxLength={40} placeholder="Client visit" onChange={(e) => setTitle(e.target.value)} autoComplete="off" /></label>
-      <label className="field"><span>Date</span><input id="date-day" type="date" min={TODAY} value={date} onChange={(e) => setDate(e.target.value)} /></label>
-      <Pick label="Site" value={site} set={setSite} options={[['none', 'All sites'], ...SITES.map((s) => [s.id, s.name] as [SiteId, string])]} />
+      <label className="field"><span>Date</span><input id="date-day" type="date" min={TODAY} max={LAST_DATE} value={date} onChange={(e) => setDate(e.target.value)} /></label>
+      <Pick label="Site" value={site} set={setSite} options={[['none', 'All sites'], ...ops.sites(state).map((s) => [s.id, s.name] as [SiteId, string])]} />
       {same.length > 0 && <p className="soft sameday">Also that day: {ops.listOf([...new Set(same.map((e) => e.title))].slice(0, 4))}.</p>}
-      <Confirm quiet next={ok ? ops.withEvent(state, date, title.trim(), site === 'none' ? undefined : site) : null}>{ok ? `Save for ${longDate(date)}` : title.trim().length > 1 ? 'Pick a date from today on' : 'Say what it is first'}</Confirm>
+      <Confirm quiet next={ok ? ops.withEvent(state, date, title.trim(), site === 'none' ? undefined : site) : null}>{ok ? `Save for ${longDate(date)}` : title.trim().length > 1 ? 'Pick a date in the next three years' : 'Say what it is first'}</Confirm>
     </>
   )
 }

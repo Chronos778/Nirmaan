@@ -1,4 +1,4 @@
-import { CASH, DAY_RATE, PLACES, RULES, SITES } from './data'
+import { CASH, DAY_RATE, RULES } from './data'
 import * as ops from './ops'
 import { Icon } from './Icon'
 import { useApp } from './shared'
@@ -22,23 +22,23 @@ export function CashSteps() {
           <div key={r.id} className={`${r.id === lowest.id ? 'lowest' : ''} ${r.balance < 0 ? 'under' : ''}`}>
             <span>{brief(r.balance)}</span>
             <i style={{ height: `${Math.max(3, (Math.max(0, r.balance) / top) * 100)}%` }} />
-            <small>{short[r.id] ?? r.day}</small>
+            <small>{short[r.id] ?? r.day.split(' ').slice(-2).join(' ')}</small>
           </div>
         ))}
       </div>
       <ol className="steps">
         {steps.map((r) => {
-          const bill = CASH.coming.some((c) => c.id === r.id)
-          const [word, date] = r.day.split(' ')
+          const bill = ops.payments(state).some((c) => c.id === r.id)
+          const [weekday, date, month] = r.day.split(' ')
           const body = (
             <>
-              <span className="day">{date ? <>{word}<b>{date}</b></> : <>Sat<b>26</b></>}</span>
+              <span className="day">{date ? <>{month ?? weekday}<b>{date}</b></> : <>Sat<b>26</b></>}</span>
               <span><b>{r.what}</b>{r.amount !== 0 ? <em className={r.amount > 0 ? 'ok' : ''}>{r.amount > 0 ? '+' : ''}{ops.rupees(r.amount)}</em> : 'This morning'}</span>
               <strong>{ops.rupees(r.balance)}</strong>
             </>
           )
           return (
-            <li key={r.id} className={r.id === lowest.id ? 'lowest' : ''}>
+            <li key={r.id} className={r.id === lowest.id || r.balance < 0 ? 'lowest' : ''}>
               {bill ? <button onClick={() => open({ kind: 'payment', id: r.id })}>{body}</button> : <div>{body}</div>}
             </li>
           )
@@ -51,13 +51,13 @@ export function CashSteps() {
 /** Shown when the money runs out, with the one bill that would fix it if moved. */
 export function CashAlert() {
   const { state, act } = useApp()
-  const { lowest } = ops.cashbook(state)
-  if (lowest.balance >= 0) return null
+  const { first, lowest } = ops.cashbook(state)
+  if (!first) return null
   const fix = ops.billToDelay(state)
   return (
     <div className="fix">
-      <strong>Cash runs out on {lowest.day}</strong>
-      <p>{ops.rupees(-lowest.balance)} short.</p>
+      <strong>Cash runs out on {first.day}</strong>
+      <p>{ops.rupees(-first.balance)} short.{lowest !== first && ` By ${lowest.day} it's ${ops.rupees(-lowest.balance)}, unless more money comes in.`}</p>
       {fix ? <button className="btn go" onClick={() => act(fix.after)}>Pay {fix.bill.what.toLowerCase()} on {ops.dateLabel(fix.until)}<span>After the client's money arrives</span></button>
         : <p>Moving one bill isn't enough. Ask a client to pay early.</p>}
     </div>
@@ -68,7 +68,7 @@ export function Money() {
   const { state, open } = useApp()
   const { lowest } = ops.cashbook(state)
   const all = ops.everyone(state)
-  const wages = PLACES.map((p) => ({ p, due: all.filter((w) => w.place === p).reduce((n, w) => n + ops.weekPay(state, w), 0) }))
+  const wages = ops.places(state).map((p) => ({ p, due: all.filter((w) => w.place === p).reduce((n, w) => n + ops.weekPay(state, w), 0) }))
   const most = Math.max(...wages.map((w) => w.due))
   const expenses = state.flatMap((a) => (a.expense ? [a.expense] : []))
   return (
@@ -83,28 +83,29 @@ export function Money() {
       <section className="block">
         <h2>Cash after each payment</h2>
         <CashSteps />
+        <button className="textbtn lone" onClick={() => open({ kind: 'bill' })}>Add a bill or a payment coming in</button>
       </section>
       <section className="block">
         <h2>Wages to pay today <b>{ops.rupees(ops.weeklyWages(state))}</b></h2>
         <ul className="bars">
           {wages.map(({ p, due }) => (
-            <li key={p}><span>{p === 'camp' ? 'Camp' : ops.site(p).name}</span><i><u style={{ width: `${(due / most) * 100}%` }} /></i><b>{ops.rupees(due)}</b></li>
+            <li key={p}><span>{p === 'camp' ? 'Camp' : ops.site(state, p).name}</span><i><u style={{ width: `${(due / most) * 100}%` }} /></i><b>{ops.rupees(due)}</b></li>
           ))}
         </ul>
       </section>
       <section className="block across">
         <h2>Client money against spending</h2>
         <ul className="funds">
-          {SITES.map((s) => {
+          {ops.sites(state).map((s) => {
             const p = ops.project(state, s.id)
             return (
               <li key={s.id}>
-                <p><strong>{s.name}</strong><span className={p.ownMoney ? 'bad' : 'soft'}>{p.ownMoney ? `${ops.crore(p.ownMoney)} is ours` : `${ops.crore(s.received - p.spent)} in hand`}</span></p>
+                <p><strong>{s.name}</strong><span className={p.ownMoney ? 'bad' : 'soft'}>{p.ownMoney ? `${ops.crore(p.ownMoney)} is ours` : `${ops.crore(p.received - p.spent)} in hand`}</span></p>
                 <div className="lane2">
-                  <i className="got" style={{ width: `${(s.received / s.budget) * 100}%` }} />
+                  <i className="got" style={{ width: `${Math.min(100, (p.received / s.budget) * 100)}%` }} />
                   <i className={`out ${p.ownMoney ? 'too' : ''}`} style={{ width: `${Math.min(100, p.spentPct)}%` }} />
                 </div>
-                <small>Received {ops.crore(s.received)}, spent {ops.crore(p.spent)}, budget {ops.crore(s.budget)}</small>
+                <small>Received {ops.crore(p.received)}, spent {ops.crore(p.spent)} with {ops.rupees(p.today)} today, budget {ops.crore(s.budget)}</small>
               </li>
             )
           })}
@@ -113,12 +114,14 @@ export function Money() {
       {expenses.length > 0 && (
         <section className="block">
           <h2>Site expenses today</h2>
-          {expenses.map((e, i) => <p className="line" key={i}><span>{e.kind}, {ops.site(e.site).name}</span><b>{ops.rupees(e.amount)}</b></p>)}
+          {expenses.map((e, i) => <p className="line" key={i}><span>{e.kind}, {ops.site(state, e.site).name}</span><b>{ops.rupees(e.amount)}</b></p>)}
         </section>
       )}
       <details className="how">
         <summary>How these numbers are worked out</summary>
         <p>Wages are days worked this week times the day rate, from {ops.rupees(DAY_RATE.helper)} for a helper to {ops.rupees(DAY_RATE.electrician)} for an electrician. Someone marked absent today loses today's pay.</p>
+        <p>Next week's wages assume everyone works all {RULES.workWeek} days. The forecast runs to next Saturday, or to the last payment on the list, and counts every payday on the way. Money due the same day goes out before it comes in.</p>
+        <p>A project's spending is what was recorded up to last night, plus today's pay for the people working there and any other cost added today. People at the camp are paid by the company, not a project.</p>
         <p>Moving a worker costs {ops.rupees(RULES.travelShort)} for up to 30 minutes by train and {ops.rupees(RULES.travelLong)} beyond that. A worker covering a better-paid trade gets that trade's rate for the day.</p>
         <p>Sending stock costs one tempo trip, {ops.rupees(RULES.tempoTrip)}. Expenses, moves and trips are added to the site that receives them.</p>
         <p>Finishing cost assumes the rest of the work costs the same per percent as the work done so far.</p>

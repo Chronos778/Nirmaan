@@ -1,15 +1,16 @@
-import { CASH, SITES, TRADE_NAME, type SiteId, type Worker } from './data'
+import { CASH, TRADE_NAME, type SiteId, type Worker } from './data'
 import * as ops from './ops'
 import { Hat } from './Hat'
 
 interface Props {
-  state: ops.State; worker: Worker | null
-  send: (to: SiteId) => void; hover: (s: SiteId | null) => void; close: () => void; undo: () => void; money: () => void
+  state: ops.Entry[]; worker: Worker | null
+  send: (to: SiteId) => void; hover: (s: SiteId | null) => void; close: () => void; undo: (id: string) => void; money: () => void
 }
 
 /** Always at the bottom: the person you picked up, or the cash that is left. */
 export function Tray({ state, worker, send, hover, close, undo, money }: Props) {
   if (worker) {
+    const at = ops.whereIs(state, worker)
     return (
       <div className="tray" role="dialog" aria-label={`Send ${worker.name}`}>
         <div className="who">
@@ -20,14 +21,14 @@ export function Tray({ state, worker, send, hover, close, undo, money }: Props) 
           </div>
         </div>
         <div className="sendto">
-          {SITES.map((s) => s.id).filter((s) => s !== worker.place).map((s) => {
+          {ops.sites(state).map((s) => s.id).filter((s) => s !== at).map((s) => {
             const p = ops.tryMove(state, worker.id, s)
             return (
               <button key={s} className={p.fills && !p.leavesShort && !p.late ? 'best' : ''} onClick={() => send(s)}
                 onMouseEnter={() => hover(s)} onMouseLeave={() => hover(null)} onFocus={() => hover(s)} onBlur={() => hover(null)}>
-                <strong>{ops.site(s).name}</strong>
+                <strong>{ops.site(state, s).name}</strong>
                 <span>{ops.clock(p.move.arrives)}, {ops.rupees(p.move.cost)}</span>
-                <span>{p.late ? 'Too late' : p.leavesShort ? `${ops.placeName(worker.place)} goes short` : p.fills ? 'Needed there' : 'Not needed'}</span>
+                <span>{p.late ? 'Too late' : p.leavesShort ? `${ops.placeName(state, at)} goes short` : p.fills ? 'Needed there' : 'Not needed'}</span>
               </button>
             )
           })}
@@ -37,22 +38,30 @@ export function Tray({ state, worker, send, hover, close, undo, money }: Props) 
     )
   }
 
-  const { rows, lowest } = ops.cashbook(state)
+  const { rows, lowest, first } = ops.cashbook(state)
   const last = state.at(-1)
-  const steps = [{ day: 'Today', what: 'In the bank', amount: 0, balance: CASH.bank }, ...rows]
+  const extra = last ? ops.actionCost(last) : 0
+  // There is room for about eight. Today's own costs share a step, and the day cash runs out and the lowest point always show.
+  const own = rows.filter((r) => ['wages', 'moves', 'spent'].includes(r.id))
+  const steps = [
+    { id: 'bank', day: 'Today', what: 'In the bank', balance: CASH.bank },
+    { ...own.at(-1)!, what: own.length > 1 ? 'Wages and costs' : own[0].what },
+    ...rows.slice(own.length).filter((r, i) => i < 5 || r === lowest || r === first),
+  ]
+  const top = Math.max(...steps.map((r) => r.balance))
   return (
     <div className="tray cash">
       {last && (
         <div className="last" role="status">
           <strong>{last.label}</strong>
-          <span>{ops.rupees(ops.actionCost(last))} extra</span>
-          <button onClick={undo}>Undo</button>
+          <span>{last.lost ?? `${last.by}${extra ? `, ${ops.rupees(extra)} extra` : ''}`}</span>
+          <button onClick={() => undo(last.id)}>Undo</button>
         </div>
       )}
       <ol onClick={money}>
         {steps.map((r) => (
-          <li key={r.day + r.what} className={r === lowest ? 'low' : ''}>
-            <i style={{ height: `${Math.max(4, (r.balance / CASH.bank) * 100)}%` }} />
+          <li key={r.id} className={r.id === lowest.id || r.balance < 0 ? 'low' : ''}>
+            <i style={{ height: `${Math.max(4, (r.balance / top) * 100)}%` }} />
             <div>
               <span>{r.day}, {r.what}</span>
               <strong>{ops.rupees(r.balance)}</strong>

@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from 'react'
-import { ITEM_NAME, PLACES, TRADES, TRADE_NAME, type PlaceId, type SiteId, type Trade, type Worker } from './data'
+import { ITEM_NAME, TRADES, TRADE_NAME, type PlaceId, type SiteId, type Trade, type Worker } from './data'
 import * as ops from './ops'
 import { Hat } from './Hat'
 import { LineMap } from './LineMap'
@@ -14,36 +14,39 @@ export function Home() {
   const [dragging, setDragging] = useState(false)
   const [over, setOver] = useState<SiteId | null>(null)
 
-  const worker = picked === null ? null : ops.person(state, picked)
+  const places = ops.places(state)
+  // Someone else may have taken this person off the list, or sent them, since they were picked up.
+  const worker = (picked !== null && ops.person(state, picked)) || null
+  const at = worker && ops.whereIs(state, worker)
   const letGo = () => { setPicked(null); setOver(null); setDragging(false) }
 
   const act = (next: ops.State) => { commit(next); letGo() }
-  const send = (to: SiteId) => { if (worker && worker.place !== to) act(ops.tryMove(state, worker.id, to).after) }
+  const send = (to: SiteId) => { if (worker && at !== to && ops.canMove(state, worker)) act(ops.tryMove(state, worker.id, to).after) }
   const todo = ops.siteDecisions(state)
 
   return (
     <main>
       <nav className="jump" aria-label="Go to site">
-        {PLACES.map((p) => {
+        {places.map((p) => {
           const n = todo.filter((d) => d.site === p).length
           return (
             <button key={p} onClick={() => document.getElementById(`at-${p}`)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })}>
-              {p === 'camp' ? 'Camp' : ops.site(p).name}{n > 0 && <b>{n}</b>}
+              {p === 'camp' ? 'Camp' : ops.site(state, p).name}{n > 0 && <b>{n}</b>}
             </button>
           )
         })}
       </nav>
       <div className="scroller">
-        <div className="coast">
-          <LineMap state={state} trip={trip} route={worker && over ? { from: worker.place, to: over } : null} />
-          <div className="columns">
-            {PLACES.map((p) => (
+        <div className="coast" style={{ minWidth: places.length * 168 }}>
+          <LineMap state={state} trip={trip} route={at && over ? { from: at, to: over } : null} />
+          <div className="columns" style={{ gridTemplateColumns: `repeat(${places.length}, minmax(0, 1fr))` }}>
+            {places.map((p) => (
               <Column
                 key={p} place={p} state={state} act={act} worker={worker} dragging={dragging} over={over === p}
                 pick={(id) => setPicked(id === picked ? null : id)}
                 startDrag={(id) => { setPicked(id); setDragging(true) }}
                 endDrag={() => { if (dragging) letGo() }}
-                hover={(on) => setOver(on && p !== 'camp' && p !== worker?.place ? p : null)}
+                hover={(on) => setOver(on && p !== 'camp' && p !== at ? p : null)}
                 drop={() => { if (p !== 'camp') send(p) }}
               />
             ))}
@@ -65,8 +68,9 @@ interface ColumnProps {
 function Column(props: ColumnProps) {
   const { place, state, worker, dragging, over, act, hover, drop } = props
   const { open } = useApp()
-  const s = place === 'camp' ? null : ops.site(place)
-  const canDrop = dragging && !!s && worker?.place !== place
+  const s = place === 'camp' ? null : ops.site(state, place)
+  const from = worker && ops.whereIs(state, worker)
+  const canDrop = dragging && !!s && from !== place
   const plan = over && dragging && worker && s ? ops.tryMove(state, worker.id, s.id) : null
   const onDrag = (e: DragEvent) => { if (canDrop) { e.preventDefault(); hover(true) } }
 
@@ -79,14 +83,15 @@ function Column(props: ColumnProps) {
       onDrop={(e) => { e.preventDefault(); if (canDrop) drop() }}
     >
       <h2 className="board">
-        <button onClick={() => open({ kind: 'place', place })}>{s ? <><span lang="mr">{s.marathi}</span>{s.name}</> : <>Labour camp</>}</button>
+        <button onClick={() => open({ kind: 'place', place })}>{s ? <>{s.marathi && <span lang="mr">{s.marathi}</span>}{s.name}</> : <>Labour camp</>}</button>
       </h2>
       <div className="job">
-        <strong>{s ? s.today : 'No site today'}</strong>
+        <strong>{s ? ops.workToday(state, s.id) : 'No site today'}</strong>
         <span>{s ? s.project : 'Waiting at Palghar'}</span>
       </div>
       <div className="alerts">
-        {plan ? <Landing plan={plan} from={worker!.place} trade={worker!.trade} /> : s && <Alerts site={s.id} state={state} act={act} />}
+        {plan && <Landing plan={plan} from={ops.placeName(state, from!)} trade={worker!.trade} />}
+        {s && <Alerts site={s.id} state={state} act={act} />}
       </div>
       {TRADES.map((t) => <Crew key={t} {...props} trade={t} />)}
       <Foot site={s?.id} state={state} />
@@ -95,12 +100,12 @@ function Column(props: ColumnProps) {
 }
 
 /** Shown on a column while someone is held over it. */
-function Landing({ plan, from, trade }: { plan: ReturnType<typeof ops.tryMove>; from: PlaceId; trade: Trade }) {
+function Landing({ plan, from, trade }: { plan: ReturnType<typeof ops.tryMove>; from: string; trade: Trade }) {
   const bad = plan.leavesShort > 0 || !plan.fills || plan.late
   return (
     <div className={`landing ${bad ? 'warn' : ''}`}>
       <strong>{plan.late ? 'Gets there too late' : plan.fills ? `Fills a ${TRADE_NAME[plan.as][0]} gap` : 'Not needed here'}</strong>
-      {plan.leavesShort > 0 && <span>Leaves {ops.placeName(from)} short a {TRADE_NAME[trade][0]}</span>}
+      {plan.leavesShort > 0 && <span>Leaves {from} short a {TRADE_NAME[trade][0]}</span>}
       <span>There {ops.clock(plan.move.arrives)}, costs {ops.rupees(plan.move.cost)}</span>
     </div>
   )
@@ -109,10 +114,12 @@ function Landing({ plan, from, trade }: { plan: ReturnType<typeof ops.tryMove>; 
 function Alerts({ site, state, act }: { site: SiteId; state: ops.State; act: (s: ops.State) => void }) {
   const { open } = useApp()
   const mine = ops.siteDecisions(state, site)
+  const stop = ops.stopped(state, site)
   return (
     <>
+      {stop && <div className="unsent"><strong>{ops.headcount(state, site)} people free to send</strong><span>Paid for today. Stopped for {stop.days} {stop.days === 1 ? 'day' : 'days'}</span><button onClick={() => act(ops.withStop(state, site, stop.why, 0))}>Work has started again</button></div>}
       {!ops.hasReported(state, site) && <div className="unsent"><strong>Attendance not sent</strong><span>Showing yesterday's crew</span><button onClick={() => open({ kind: 'attendance', site })}>Mark attendance</button></div>}
-      {mine.map((d) => {
+      {mine.slice(0, 2).map((d) => {
         if (d.kind === 'stock') {
           const from = ops.stockSource(state, site, d.item)
           return (
@@ -127,12 +134,13 @@ function Alerts({ site, state, act }: { site: SiteId; state: ops.State; act: (s:
         return (
           <div className="alert" key={d.trade}>
             <strong>{ops.count(d.short, d.trade)} short</strong>
-            <span>{ops.stakes(site, d.trade).risk}</span>
+            <span>{ops.stakes(state, site, d.trade).risk}</span>
             {ids.length ? <button onClick={() => act(ops.withMoves(state, site, d.trade, ids))}>Send {ops.listOf(ids.map((i) => ops.firstName(state, i)))}</button>
               : <span>Everyone else is needed where they are</span>}
           </div>
         )
       })}
+      {mine.length > 2 && <button className="textbtn" onClick={() => open({ kind: 'place', place: site })}>{mine.length - 2} more to fix</button>}
     </>
   )
 }
@@ -177,13 +185,14 @@ function Crew({ place, trade, state, worker, pick, startDrag, endDrag }: ColumnP
 
 function Foot({ site, state }: { site?: SiteId; state: ops.State }) {
   if (!site) return <div className="foot"><p className="fact"><span>Paid to wait</span><b>{ops.rupees(ops.wagesAt(state, 'camp'))}</b></p></div>
-  const cement = ops.stockAt(state, site, 'cement')!
-  const { done, spentPct: money } = ops.project(state, site)
+  const cement = ops.stockAt(state, site, 'cement')
+  const { done, spentPct: money, today } = ops.project(state, site)
   const over = money - done > 5
   return (
     <div className="foot">
       <p className="fact"><span>Wages today</span><b>{ops.rupees(ops.wagesAt(state, site))}</b></p>
-      <p className="fact"><span>Cement</span><b className={cement.short ? 'bad' : ''}>{cement.have} bags</b></p>
+      <p className="fact"><span>All costs today</span><b>{ops.rupees(today)}</b></p>
+      {cement && <p className="fact"><span>Cement</span><b className={cement.short ? 'bad' : ''}>{ops.qty(cement.have, 'cement')}</b></p>}
       <div className="built"><span>Built</span><i><u style={{ width: `${done}%` }} /></i><b>{done}%</b></div>
       <div className={`built spent ${over ? 'too' : ''}`}><span>Spent</span><i><u style={{ width: `${money}%` }} /></i><b>{money}%</b></div>
     </div>

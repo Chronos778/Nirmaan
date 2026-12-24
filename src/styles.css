@@ -43,9 +43,10 @@ button:disabled { cursor: default; }
 }
 .plate [lang] { font-family: 'Anek Devanagari Variable', sans-serif; margin-right: 6px; }
 .plate.camp { background: var(--surface); }
+.plate:not(:has([lang])) { white-space: normal; }
 
 /* Map */
-.map { display: block; width: 100%; height: auto; margin-top: -57px; font-family: inherit; }
+.map { display: block; width: 100%; height: auto; font-family: inherit; }
 .sea { fill: var(--sea); }
 .shallow { fill: none; stroke: var(--shallow); stroke-width: 13; stroke-linejoin: round; }
 .land { fill: var(--land); stroke: var(--shallow); stroke-width: 4; }

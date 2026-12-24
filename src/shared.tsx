@@ -1,10 +1,10 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { SITES, TRADES, TRADE_NAME, type Item, type PlaceId, type SiteId, type Trade } from './data'
+import { TRADES, TRADE_NAME, type Item, type PlaceId, type SiteId, type Trade } from './data'
 import { Hat } from './Hat'
 import { Icon } from './Icon'
 import type { Trip } from './LineMap'
 import * as ops from './ops'
-import { setState, useOps } from './store'
+import { clear, commit, remove, useShared, type Shared } from './store'
 
 export type Sheet =
   | { kind: 'place'; place: PlaceId }
@@ -16,6 +16,10 @@ export type Sheet =
   | { kind: 'need'; site?: SiteId }
   | { kind: 'late' }
   | { kind: 'payment'; id?: string }
+  | { kind: 'bill' }
+  | { kind: 'buy'; site?: SiteId; item?: Item }
+  | { kind: 'stop'; site?: SiteId }
+  | { kind: 'start' }
   | { kind: 'hire' }
   | { kind: 'who' }
   | { kind: 'report' }
@@ -24,13 +28,13 @@ export type Sheet =
   | { kind: 'photos'; of: { site: SiteId } | { worker: number } }
   | { kind: 'date'; date?: string }
 
-interface AppValue {
-  state: ops.State
+interface AppValue extends Shared {
   act: (next: ops.State) => void
-  undo: () => void
+  /** Takes back one change, whoever made it. */
+  undo: (id: string) => void
+  /** Takes back every change, for everyone. */
   clear: () => void
   trip: Trip | null
-  fresh: boolean
   sheet: Sheet | null
   /** Open a sheet. Sheets stack, so Back returns to the one before. */
   open: (s: Sheet) => void
@@ -41,26 +45,16 @@ const Ctx = createContext<AppValue>(null!)
 export const useApp = () => useContext(Ctx)
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const state = useOps()
+  const shared = useShared()
   const [stack, setStack] = useState<Sheet[]>([])
-  const [trip, setTrip] = useState<Trip | null>(null)
-  const [fresh, setFresh] = useState(false)
-
-  useEffect(() => {
-    if (!fresh) return
-    const t = setTimeout(() => setFresh(false), 9000)
-    return () => clearTimeout(t)
-  }, [fresh, state])
+  const { news } = shared
 
   const value: AppValue = {
-    state, trip, fresh, sheet: stack.at(-1) ?? null,
-    act: (next) => {
-      const hats = next.at(-1)!.moves.map(({ from, to, as }) => ({ from, to, as }))
-      setState(next); setStack([]); setFresh(true)
-      setTrip(hats.length ? { id: Date.now(), hats } : null)
-    },
-    undo: () => { setState(state.slice(0, -1)); setTrip(null); setFresh(false) },
-    clear: () => { setState([]); setTrip(null); setFresh(false); setStack([]) },
+    ...shared, sheet: stack.at(-1) ?? null,
+    trip: news?.moves.length ? { id: news.id, hats: news.moves } : null,
+    act: (next) => { commit(next.at(-1)!); setStack([]) },
+    undo: (id) => remove([id]),
+    clear: () => { clear(); setStack([]) },
     open: (s) => setStack([...stack, s]),
     back: stack.length > 1 ? () => setStack(stack.slice(0, -1)) : null,
     close: () => setStack([]),
@@ -94,15 +88,17 @@ export function Drawer({ children }: { children: ReactNode }) {
 
 /** A station name board, the one mark for a place. */
 export function Plate({ site }: { site: PlaceId }) {
+  const { state } = useApp()
   if (site === 'camp') return <span className="plate camp">Labour camp</span>
-  const s = ops.site(site)
-  return <span className="plate"><span lang="mr">{s.marathi}</span>{s.name}</span>
+  const s = ops.site(state, site)
+  return <span className="plate">{s.marathi && <span lang="mr">{s.marathi}</span>}{s.name}</span>
 }
 
-export function SitePick({ value, set, sites = SITES.map((s) => s.id) }: { value?: SiteId; set: (s: SiteId) => void; sites?: SiteId[] }) {
+export function SitePick({ value, set, sites }: { value?: SiteId; set: (s: SiteId) => void; sites?: SiteId[] }) {
+  const { state } = useApp()
   return (
     <fieldset className="pick sites"><legend>Site</legend>
-      {sites.map((s) => <button key={s} type="button" aria-pressed={s === value} onClick={() => set(s)}>{ops.site(s).name}</button>)}
+      {(sites ?? ops.sites(state).map((s) => s.id)).map((s) => <button key={s} type="button" aria-pressed={s === value} onClick={() => set(s)}>{ops.site(state, s).name}</button>)}
     </fieldset>
   )
 }
@@ -122,16 +118,24 @@ export function Pick<T extends string>({ label, value, set, options }: { label: 
     </fieldset>
   )
 }
-export function Stepper({ label, value, set, min, max, step = 1, unit = '' }: { label: string; value: number; set: (n: number) => void; min: number; max: number; step?: number; unit?: string }) {
+/** `show` replaces the number, such as with the day it stands for. */
+export function Stepper({ label, value, set, min, max, step = 1, unit = '', show }: { label: string; value: number; set: (n: number) => void; min: number; max: number; step?: number; unit?: string; show?: string }) {
   const to = (n: number) => set(Math.min(max, Math.max(min, n)))
   return (
     <div className="stepper" role="group" aria-label={label}>
       <span>{label}</span>
       <button type="button" onClick={() => to(value - step)} disabled={value <= min} aria-label="Less">−</button>
-      <output>{value.toLocaleString('en-IN')}{unit}</output>
+      <output>{show ?? <>{value.toLocaleString('en-IN')}{unit}</>}</output>
       <button type="button" onClick={() => to(value + step)} disabled={value >= max} aria-label="More">+</button>
     </div>
   )
+}
+
+/** Says so when this screen may be behind the others. */
+export function Offline() {
+  const { live, waiting } = useApp()
+  if (live !== false) return null
+  return <p className="offline" role="status"><b>No connection.</b> {waiting ? `${waiting} ${waiting === 1 ? 'change' : 'changes'} will be sent when it's back.` : 'Others may have changed things since.'}</p>
 }
 
 /** What the change does to everything else, then the button that makes it. */

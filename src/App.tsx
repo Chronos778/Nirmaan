@@ -5,7 +5,7 @@ import { Calendar } from './Calendar'
 import { Home } from './Home'
 import { Money } from './Money'
 import { News, TABS, type Tab } from './Phone'
-import { AppProvider, Drawer, useApp } from './shared'
+import { AppProvider, Drawer, Offline, useApp } from './shared'
 import { SheetBody } from './sheets'
 import { Sites } from './Sites'
 import { Stock } from './Stock'
@@ -28,6 +28,7 @@ function Office() {
         <span className="when">{DATE}, {clock(NOW)}</span>
         <button className="btn small change" onClick={() => open({ kind: 'report' })}>Report a change</button>
       </header>
+      <Offline />
       {page === 'Today' ? <Home /> : (
         <main className={`page p-${page.toLowerCase()}`}>
           <h1>{page}</h1>

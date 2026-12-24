@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ITEMS, ITEM_NAME, SITES, type Item } from './data'
+import { ITEMS, ITEM_NAME, type Item } from './data'
 import * as ops from './ops'
 import { useApp } from './shared'
 
@@ -10,13 +10,13 @@ export function Stock() {
   const { state, open } = useApp()
   const [item, setItem] = useState<Item>('cement')
   const low = ops.siteDecisions(state).filter((d) => d.kind === 'stock')
-  const rows = SITES.map((s) => ({ s, k: ops.stockAt(state, s.id, item) })).filter((r) => r.k)
+  const rows = ops.sites(state).map((s) => ({ s, k: ops.stockAt(state, s.id, item) })).filter((r) => r.k)
   const sent = state.flatMap((a) => a.transfers).filter((t) => t.item === item)
   const worst = low.filter((d) => d.item === item)
   return (
     <>
       <div className="band stack">
-        <p className="figure words">{worst.length ? <><b>{ops.listOf(worst.map((d) => ops.site(d.site).name))}</b><span>will run out of {item} before the truck</span></> : <><b>Enough {item}</b><span>at every site until the next truck</span></>}</p>
+        <p className="figure words">{worst.length ? <><b>{ops.listOf(worst.map((d) => ops.site(state, d.site).name))}</b><span>will run out of {item} before the truck</span></> : <><b>Enough {item}</b><span>at every site until the next truck</span></>}</p>
         <div className="segment" role="group" aria-label="Material">
           {ITEMS.map((i) => <button key={i} aria-pressed={i === item} onClick={() => setItem(i)}>{ITEM_NAME[i]}{low.some((d) => d.item === i) && <i className="dot" aria-label="low" />}</button>)}
         </div>
@@ -41,10 +41,11 @@ export function Stock() {
         {sent.length > 0 && (
           <section className="block">
             <h2>Sent between sites today</h2>
-            {sent.map((t, i) => <p key={i} className="line"><span>{ops.site(t.from).name} to {ops.site(t.to).name}</span><b>{ops.qty(t.qty, t.item)}</b></p>)}
+            {sent.map((t, i) => <p key={i} className="line"><span>{ops.site(state, t.from).name} to {ops.site(state, t.to).name}</span><b>{ops.qty(t.qty, t.item)}</b></p>)}
           </section>
         )}
-        <button className="textbtn lone" onClick={() => open({ kind: 'late' })}>Report a late delivery</button>
+        <button className="textbtn lone" onClick={() => open({ kind: 'buy', item })}>Add material that arrived</button>
+        <button className="textbtn lone tight" onClick={() => open({ kind: 'late' })}>Change a delivery date</button>
       </div>
     </>
   )

@@ -1,0 +1,74 @@
+import { ITEMS, KIND_NAME, STOPS, TODAY, TRADES } from './data'
+import { addDays } from './dates'
+import * as ops from './ops'
+
+/*
+ * The list of changes comes from several phones over the site wifi, so nothing in it is taken on trust: one wrong value
+ * would stop every screen at once. Anything this app could not have written is left out.
+ */
+type Check = (v: any, state: ops.State) => boolean
+const text: Check = (v) => typeof v === 'string' && v.length <= 200
+const yesNo: Check = (v) => typeof v === 'boolean'
+const num = (min: number, max: number): Check => (v) => typeof v === 'number' && v >= min && v <= max
+const oneOf = (list: readonly string[]): Check => (v) => list.includes(v)
+const maybe = (c: Check): Check => (v, s) => v === undefined || c(v, s)
+const each = (c: Check): Check => (v, s) => Array.isArray(v) && v.every((x) => c(x, s))
+const shape = (fields: Record<string, Check>): Check => (v, s) => !!v && typeof v === 'object' && Object.entries(fields).every(([k, c]) => c(v[k], s))
+
+/** The last date the calendar and forms accept. A slip like the year 9999 would draw thousands of paydays. */
+export const LAST_DATE = addDays(TODAY, 3 * 365)
+const date: Check = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && v >= TODAY && v <= LAST_DATE
+const site: Check = (v, s) => ops.sites(s).some((x) => x.id === v)
+const place: Check = (v, s) => v === 'camp' || site(v, s)
+const workerId: Check = (v, s) => !!ops.person(s, v)
+const item = oneOf(ITEMS), trade = oneOf(TRADES)
+const rupees = num(0, 1e10), qty = num(0, 1e6), days = num(-60, 60)
+const stock = maybe(shape({ have: qty, perDay: num(1, 1e6), days: num(0, 60) }))
+
+const valid = shape({
+  label: text,
+  moves: each(shape({ workerId, from: place, to: site, as: trade, arrives: num(0, 1e4), cost: rupees })),
+  transfers: each(shape({ item, from: site, to: site, qty, cost: rupees })),
+  marks: maybe(each(shape({ workerId, present: yesNo }))),
+  reported: maybe(site),
+  need: maybe(shape({ site, trade, more: num(-500, 500) })),
+  delivery: maybe(shape({ site, item, days })),
+  used: maybe(shape({ site, item, qty })),
+  bought: maybe(shape({ site, item, qty })),
+  payment: maybe(shape({ id: (v, s) => ops.payments(s).some((p) => p.id === v), days })),
+  bill: maybe(shape({ id: text, what: text, amount: num(-1e10, 1e10), inDays: num(0, 366), site: maybe(site) })),
+  expense: maybe(shape({ site, kind: text, amount: rupees })),
+  event: maybe(shape({ date, title: text, site: maybe(site) })),
+  progress: maybe(shape({ site, done: num(0, 100) })),
+  stop: maybe(shape({ site, why: text, days: num(0, 60) })),
+  hired: maybe(each(shape({ id: num(1, Number.MAX_SAFE_INTEGER), name: text, trade, place, present: yesNo, daysThisWeek: num(0, 7) }))),
+  opened: maybe(shape({
+    id: (v) => /^site\d+$/.test(v), name: text, marathi: text, project: text, today: text, stop: oneOf(STOPS.map(([name]) => name)), kind: oneOf(Object.keys(KIND_NAME)),
+    railMin: num(0, 500), workDone: num(0, 100), planned: num(0, 99), finish: date, budget: num(1, 1e12), spent: rupees, received: rupees,
+    stages: each(each(text)), attendance: shape({ by: text, at: text }),
+    need: shape(Object.fromEntries(TRADES.map((t) => [t, num(0, 500)]))), stock: shape(Object.fromEntries(ITEMS.map((i) => [i, stock]))),
+  })),
+})
+
+/**
+ * The changes in order, with whatever can't count taken out and a note left in its place. If two people send the same
+ * worker to different places the first to arrive wins. If a new worker or site is undone, what was recorded for it goes too.
+ */
+export function settle(list: ops.Entry[]): ops.Entry[] {
+  // A new list at each step: ops remembers what it worked out for a list, so adding to one in place would mislead it.
+  let out: ops.Entry[] = []
+  for (const a of list) {
+    if (!valid(a, out)) {
+      const { id, by, at, label } = a
+      if (text(label, out)) out = [...out, { id, by, at, label, moves: [], transfers: [], lost: 'Not counted: the site or worker it was for is no longer here' }]
+      continue
+    }
+    const stale = a.moves.filter((m) => {
+      const w = ops.person(out, m.workerId)
+      return !ops.isIn(out, w) || ops.whereIs(out, w) !== m.from
+    })
+    const names = ops.listOf(stale.map((m) => ops.firstName(out, m.workerId)))
+    out = [...out, { ...a, moves: a.moves.filter((m) => !stale.includes(m)), lost: stale.length ? `Not done for ${names}: already sent elsewhere or absent` : undefined }]
+  }
+  return out
+}

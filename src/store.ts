@@ -1,24 +1,150 @@
 import { useSyncExternalStore } from 'react'
-import type { State } from './ops'
+import type { Action, Entry } from './ops'
+import { settle } from './settle'
 
-// Today's changes, kept in this browser. Every open tab shows the same list.
-// A shared server would replace only this file.
-const KEY = 'nirmaanops-changes-2026-12-26'
+/*
+ * Today's changes, shared by every phone and the office through server/changes.js. A change shows here at once and waits
+ * in the outbox until the server has it, so a site with no signal can keep working and nothing is lost on a reload.
+ */
+const KEY = 'nirmaanops-shared-2026-12-26'
+const PATH = '/api/changes'
+const WHO = `nirmaanops-who${location.hash}`
+const SOMEONE = location.hash === '#office' ? 'Office' : 'Phone'
+
+interface Box { version: number; list: Entry[]; add: Entry[]; remove: string[] }
+const EMPTY: Box = { version: 0, list: [], add: [], remove: [] }
+const get = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
+const put = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* private window: keep going in memory */ } }
+function read(): Box {
+  try { return { ...EMPTY, ...JSON.parse(get(KEY) ?? '{}') } } catch { return EMPTY }
+}
+
+export interface Shared {
+  state: Entry[]
+  /** The change to announce for a few seconds, made here or by someone else. */
+  news: Entry | null
+  /** The news was made on this screen, so it can be undone from the message. */
+  mine: boolean
+  /** Whether the server is answering. Null until the first try is over. */
+  live: boolean | null
+  /** Changes made here that the server doesn't have yet. */
+  waiting: number
+  who: string
+}
+
+let box = read()
+let live: boolean | null = null
+let who = get(WHO) ?? SOMEONE
+let newsId: string | null = null
+let timer = 0
+const mine = new Set<string>()
 const listeners = new Set<() => void>()
 
-function read(): State {
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? '[]')
-    return Array.isArray(saved) ? saved : []
-  } catch { return [] }
+let seen: Box | undefined, state: Entry[] = []
+function look(): Shared {
+  // The same list has to stay the same object, or everything worked out from it is worked out again.
+  if (seen !== box) { seen = box; state = settle([...box.list, ...box.add].filter((a) => !box.remove.includes(a.id))) }
+  const news = state.find((a) => a.id === newsId) ?? null
+  return { state, news, mine: !!news && mine.has(news.id), live, waiting: box.add.length + box.remove.length, who }
 }
-let state = read()
-const tell = () => listeners.forEach((l) => l())
-window.addEventListener('storage', (e) => { if (e.key === KEY) { state = read(); tell() } })
+let view = look()
+const publish = () => { view = look(); listeners.forEach((l) => l()) }
+const save = () => { put(KEY, JSON.stringify(box)); publish() }
+function announce(id: string) {
+  newsId = id
+  clearTimeout(timer)
+  timer = window.setTimeout(() => { newsId = null; publish() }, 9000)
+}
 
-export function setState(next: State) {
-  state = next
-  try { localStorage.setItem(KEY, JSON.stringify(next)) } catch { /* private window: keep going in memory */ }
-  tell()
+// Changes made here
+
+export function commit(change: Action) {
+  // crypto.randomUUID is missing on a phone that opens the app over plain http.
+  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+  mine.add(id)
+  box = { ...box, add: [...box.add, { ...change, id, by: who.trim() || SOMEONE, at: Date.now() }] }
+  announce(id)
+  save()
+  void send()
 }
-export const useOps = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l) }, () => state)
+export function remove(ids: string[]) {
+  box = { ...box, add: box.add.filter((a) => !ids.includes(a.id)), remove: [...box.remove, ...ids] }
+  save()
+  void send()
+}
+const all = () => [...box.list, ...box.add].map((a) => a.id)
+export const clear = () => remove(all())
+/** From the raw list, for when a change stops the screens from drawing. */
+export const undoLatest = () => remove(all().filter((id) => !box.remove.includes(id)).slice(-1))
+export function setWho(name: string) { who = name; put(WHO, name); publish() }
+
+// Talking to the server
+
+let started = false
+/** Takes in the server's list. `sent` is what it has just confirmed, so that can leave the outbox. */
+function take(got: { version: number; list: Entry[] }, sent = EMPTY) {
+  const known = new Set([...box.list, ...box.add].map((a) => a.id))
+  const waiting = new Set(box.add.map((a) => a.id))
+  const list = got.version >= box.version ? got.list : box.list
+  const done = new Set([...list, ...sent.add].map((a) => a.id))
+  box = {
+    version: Math.max(got.version, box.version), list,
+    add: box.add.filter((a) => !done.has(a.id)),
+    remove: box.remove.filter((id) => !sent.remove.includes(id)),
+  }
+  // What was already there when the page opened is not news.
+  const fresh = started ? list.findLast((a) => !known.has(a.id)) : undefined
+  started = true
+  if (fresh) announce(fresh.id)
+  save()
+  // A change made here can reach the server too late to apply, such as after hours without signal. Say so.
+  const late = view.state.findLast((a) => a.lost && waiting.has(a.id))
+  if (late) { announce(late.id); publish() }
+}
+
+let sending = false
+async function send() {
+  if (sending || !(box.add.length + box.remove.length)) return
+  sending = true
+  const { add, remove } = box
+  let ok = false
+  try {
+    const r = await fetch(PATH, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ add, remove }), signal: AbortSignal.timeout(8000),
+    })
+    if (r.ok) { take(await r.json(), { ...EMPTY, add, remove }); ok = true }
+  } catch { /* no signal or no server: it stays in the outbox and goes with the next message from the server */ }
+  sending = false
+  if (ok) void send()
+}
+
+let line: EventSource | undefined
+let heard = 0
+function setLive(on: boolean) { if (live !== on) { live = on; publish() } }
+function hear() { heard = Date.now(); setLive(true); void send() }
+function connect() {
+  line?.close()
+  heard = Date.now()
+  line = new EventSource(PATH)
+  line.onmessage = (e) => { take(JSON.parse(e.data)); hear() }
+  line.addEventListener('ping', hear)
+  line.onerror = () => setLive(false)
+}
+connect()
+// A dropped wifi connection can look open for minutes. The server speaks every 10 seconds, so silence means it's gone.
+setInterval(() => { if (Date.now() - heard > 25_000) { setLive(false); connect() } }, 5000)
+window.addEventListener('online', connect)
+window.addEventListener('offline', () => setLive(false))
+document.addEventListener('visibilitychange', () => { if (!document.hidden) connect() })
+
+// Another tab in this browser. Each tab keeps what it is still sending, so neither can lose the other's change.
+window.addEventListener('storage', (e) => {
+  if (e.key !== KEY) return
+  const other = read()
+  const newer = other.version > box.version ? other : box
+  const add = [...box.add, ...other.add.filter((a) => !box.add.some((b) => b.id === a.id))].filter((a) => !newer.list.some((x) => x.id === a.id))
+  box = { version: newer.version, list: newer.list, add, remove: [...new Set([...box.remove, ...other.remove])] }
+  publish()
+})
+
+export const useShared = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l) }, () => view)

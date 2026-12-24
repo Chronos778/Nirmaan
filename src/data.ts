@@ -42,7 +42,8 @@ export const ITEM_UNIT: Record<Item, [one: string, many: string]> = {
 /** `days` is working days until the next truck. Sunday is off. */
 export interface Stock { have: number; perDay: number; days: number }
 
-export type SiteId = 'virar' | 'saphale' | 'palghar' | 'boisar' | 'dahanu'
+/** A site added while the app is running gets an id like site123. */
+export type SiteId = 'virar' | 'saphale' | 'palghar' | 'boisar' | 'dahanu' | `site${number}`
 export type PlaceId = SiteId | 'camp'
 
 export interface Site {
@@ -54,6 +55,8 @@ export interface Site {
   today: string
   /** Minutes by local train from Virar. Approximate. */
   railMin: number
+  /** Nearest station, from STOPS, for a site that isn't named after its own. */
+  stop?: string
   need: Record<Trade, number>
   /** Who sent this morning's attendance, or null if nothing has arrived. */
   attendance: { by: string; at: string } | null
@@ -125,8 +128,11 @@ export const SITES: Site[] = [
 /** Workers with no site today stay here. */
 export const CAMP = { id: 'camp' as const, name: 'Not placed', at: 'Palghar labour camp', railMin: 36 }
 
-/** Left to right on screen. The camp sits next to Palghar, where it is. */
-export const PLACES: PlaceId[] = ['virar', 'saphale', 'palghar', 'camp', 'boisar', 'dahanu']
+/** Stations a new site can be near, with minutes by local train from Virar. Approximate. */
+export const STOPS: [name: string, railMin: number][] = [
+  ['Virar', 0], ['Vaitarna', 10], ['Saphale', 20], ['Kelve Road', 28], ['Palghar', 36], ['Umroli', 42], ['Boisar', 48], ['Vangaon', 60], ['Dahanu', 72],
+]
+export const KIND_NAME: Record<Site['kind'], string> = { flats: 'Flats', school: 'School', office: 'Office', shed: 'Factory shed', clinic: 'Health centre' }
 
 /** What happens if a trade stays short. Anything not listed gets a general line. */
 export const STAKES: Record<string, { by: number; risk: string; cost: number }> = {
@@ -208,9 +214,10 @@ export const NOW = 8 * 60 + 40
 export const DATE = 'Saturday 26 December'
 export const TODAY = '2026-12-26'
 
-export const CASH = {
+/** Money due in (above zero) or out (below zero). `inDays` counts calendar days from today. */
+export interface Payment { id: string; inDays: number; what: string; amount: number; site?: SiteId }
+export const CASH: { bank: number; coming: Payment[] } = {
   bank: 785000,
-  /** `inDays` counts calendar days from today. */
   coming: [
     { id: 'supplier', inDays: 2, what: 'Cement, steel bill', amount: -210000 },
     { id: 'hire', inDays: 3, what: 'Shuttering hire', amount: -64000 },
@@ -219,6 +226,7 @@ export const CASH = {
 }
 
 export const EXPENSE_KINDS = ['Transport', 'Material', 'Tools', 'Food', 'Repair', 'Other'] as const
+export const STOP_REASONS = ['Rain', 'Accident', 'No power', 'Inspection', 'Other'] as const
 
 /** Assumptions used in every move. Shown to the user where they matter. */
 export const RULES = {
@@ -228,6 +236,8 @@ export const RULES = {
   travelShort: 100,
   travelLong: 150,
   tempoTrip: 1200,
+  /** Days everyone is expected to work in a coming week, for wages not yet earned. */
+  workWeek: 6,
 }
 
 /** Maharashtra holidays that stop most sites. Festival dates follow the published 2027 lists. */

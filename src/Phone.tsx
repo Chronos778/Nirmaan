@@ -3,7 +3,7 @@ import { Calendar } from './Calendar'
 import { NOW } from './data'
 import { Icon } from './Icon'
 import * as ops from './ops'
-import { AppProvider, Drawer, useApp } from './shared'
+import { AppProvider, Drawer, Offline, useApp } from './shared'
 import { SheetBody } from './sheets'
 import { Today } from './Today'
 import { Workers, type WorkerFilter } from './Workers'
@@ -33,6 +33,7 @@ function Shell() {
         {tab === 'Money' ? <button className="onsea" onClick={() => open({ kind: 'expense' })}><Icon name="plus" />Expense</button> : <button className={`wallet ${lowest.balance < 0 ? 'bad' : ''}`} aria-label={`Cash after today's wages, ${ops.rupees(cash)}`} onClick={() => open({ kind: 'cash' })}><Icon name="rupee" />{ops.rupees(cash).replace('₹', '')}</button>}
         <small>Sat 26 Dec, {ops.clock(NOW)}</small>
       </header>
+      <Offline />
       {tab === 'Today' && <Today showWorkers={(f) => go('Workers', f)} showCalendar={() => go('Calendar')} />}
       {tab === 'Calendar' && <main className="page"><Calendar /></main>}
       {tab === 'Workers' && <main className="page"><Workers start={filter} /></main>}
@@ -52,16 +53,15 @@ function Shell() {
   )
 }
 
-/** The change just made, with Undo. */
+/** The change just made, with Undo if it was made here. */
 export function News() {
-  const { state, fresh, undo } = useApp()
-  const last = state.at(-1)
-  if (!last || !fresh) return null
-  const cost = ops.actionCost(last)
+  const { news, mine, undo } = useApp()
+  if (!news) return null
+  const cost = ops.actionCost(news)
   return (
     <div className="toast" role="status">
-      <span><strong>{last.label}</strong>{cost ? `${ops.rupees(cost)} added to costs` : 'Every screen is updated'}</span>
-      <button onClick={undo}>Undo</button>
+      <span><strong>{news.label}</strong>{news.lost ?? (!mine ? `From ${news.by}` : cost ? `${ops.rupees(cost)} added to costs` : 'Every screen is updated')}</span>
+      {mine && <button onClick={() => undo(news.id)}>Undo</button>}
     </div>
   )
 }

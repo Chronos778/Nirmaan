@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ITEMS, ITEM_NAME, SITES, TRADES, TRADE_NAME, type Trade } from './data'
+import { ITEMS, ITEM_NAME, TRADES, TRADE_NAME, type SiteId, type Trade } from './data'
 import { Building } from './Building'
 import { calendar } from './events'
 import { comingSoon, eventSheet } from './Calendar'
@@ -17,11 +17,11 @@ interface Todo { key: string; tone: 'people' | 'stock' | 'roll' | 'cash' | 'site
 export function todoList(state: ops.State): Todo[] {
   const list: Todo[] = ops.decisions(state).map((d) => {
     if (d.kind === 'cash') return { key: 'cash', tone: 'cash', flag: d.day, big: ops.rupees(d.short), text: 'Cash short', sub: 'Bills due first', art: <CashArt />, to: { kind: 'cash' } }
-    const s = ops.site(d.site)
+    const s = ops.site(state, d.site)
     if (d.kind === 'gap') return { key: d.site + d.trade, tone: 'people', flag: s.name, big: `${d.short} short`, text: cap(TRADE_NAME[d.trade][d.short === 1 ? 0 : 1]), sub: s.today, art: <WorkerArt trade={d.trade} />, to: { kind: 'place', place: d.site } }
     return { key: d.site + d.item, tone: 'stock', flag: s.name, big: d.item === 'blocks' ? d.short.toLocaleString('en-IN') : ops.qty(d.short, d.item), text: `${ITEM_NAME[d.item]} short`, sub: `Truck ${cap(ops.stockAt(state, d.site, d.item)!.truck)}`, art: <ItemArt item={d.item} />, to: { kind: 'stock', site: d.site, item: d.item } }
   })
-  const unsent: Todo[] = SITES.filter((s) => !ops.hasReported(state, s.id)).map((s) => ({
+  const unsent: Todo[] = ops.sites(state).filter((s) => !ops.hasReported(state, s.id)).map((s) => ({
     key: `${s.id}-roll`, tone: 'roll', flag: s.name, big: `${ops.everyone(state).filter((w) => ops.whereIs(state, w) === s.id).length} to mark`, text: 'Attendance', sub: 'Not sent yet', art: <ClipboardArt />, to: { kind: 'attendance', site: s.id },
   }))
   return [...list, ...unsent]
@@ -30,7 +30,7 @@ export function todoList(state: ops.State): Todo[] {
 /** Good-to-know tiles that fill the grid when there are fewer than six problems. */
 function calmList(state: ops.State): Todo[] {
   const { lowest } = ops.cashbook(state)
-  const slow = SITES.map((s) => ({ s, p: ops.project(state, s.id) })).sort((a, b) => b.p.behind - a.p.behind)[0]
+  const slow = ops.sites(state).map((s) => ({ s, p: ops.project(state, s.id) })).sort((a, b) => b.p.behind - a.p.behind)[0]
   const next = calendar(state).find((e) => e.kind === 'truck')!
   const loads = calendar(state).filter((e) => e.kind === 'truck' && e.date === next.date).length
   const free = ops.headcount(state, 'camp')
@@ -70,6 +70,7 @@ export function Today({ showWorkers, showCalendar }: { showWorkers: (f: WorkerFi
     ['plus', 'Report', { kind: 'report' }], ['roll', 'Attendance', { kind: 'who' }], ['rupee', 'Expense', { kind: 'expense' }],
     ['truck', 'Late truck', { kind: 'late' }], ['calendar', 'Calendar', null],
   ]
+  const sites = ops.sites(state), running = sites.filter((s) => !ops.stopped(state, s.id)).length
   const all = ops.everyone(state)
   const inNow = (t: Trade) => all.filter((w) => w.trade === t && ops.isIn(state, w)).length
 
@@ -116,8 +117,8 @@ export function Today({ showWorkers, showCalendar }: { showWorkers: (f: WorkerFi
           </section>
 
           <section>
-            <h2>{SITES.length} sites running</h2>
-            <ul className="feed">{SITES.map((s) => <li key={s.id}><SiteCard id={s.id} /></li>)}</ul>
+            <h2>{running === sites.length ? running : `${running} of ${sites.length}`} sites running</h2>
+            <ul className="feed">{sites.map((s) => <li key={s.id}><SiteCard id={s.id} /></li>)}</ul>
           </section>
           <p className="soft end-note">Sample contractor data.</p>
         </>
@@ -126,25 +127,27 @@ export function Today({ showWorkers, showCalendar }: { showWorkers: (f: WorkerFi
   )
 }
 
-function SiteCard({ id }: { id: (typeof SITES)[number]['id'] }) {
+function SiteCard({ id }: { id: SiteId }) {
   const { state, open } = useApp()
-  const s = ops.site(id)
+  const s = ops.site(state, id)
   const p = ops.project(state, id)
   const trouble = ops.siteDecisions(state, id)
   const first = trouble[0]
   const reported = ops.hasReported(state, id)
+  const stop = ops.stopped(state, id)
   const heavy = p.spentPct - p.done > 5
   return (
     <button className="sitecard" onClick={() => open({ kind: 'place', place: id })}>
       <span className="photo">
         <SitePicture site={id} />
         {first ? <span className="ribbon">{first.kind === 'gap' ? `${ops.count(first.short, first.trade)} short` : `${ITEM_NAME[first.item]} running out`}{trouble.length > 1 && <small>and {trouble.length - 1} more</small>}</span>
-          : !reported && <span className="ribbon wait">Attendance not sent</span>}
+          : !reported ? <span className="ribbon wait">Attendance not sent</span>
+            : stop && <span className="ribbon wait">Stopped, {stop.why.toLowerCase()}</span>}
         <span className="count">{ops.headcount(state, id)} {reported ? 'in' : 'expected'}</span>
       </span>
       <span className="info">
         <span className="title"><strong>{s.name}</strong><b className={p.behind > 3 ? 'slow' : ''}>{p.done}%<span> built</span></b></span>
-        <span className="sub"><span>{s.today}</span><span>{ops.rupees(ops.wagesAt(state, id))} wages</span></span>
+        <span className="sub"><span>{ops.workToday(state, id)}</span><span>{ops.rupees(ops.wagesAt(state, id))} wages</span></span>
         <span className={`foot ${heavy ? 'bad' : ''}`}>{p.spentPct}% of budget spent{p.behind > 0 ? `, ${p.behind}% behind plan` : p.behind < 0 ? `, ${-p.behind}% ahead of plan` : ', on plan'}</span>
       </span>
     </button>
@@ -154,8 +157,9 @@ function SiteCard({ id }: { id: (typeof SITES)[number]['id'] }) {
 function Results({ text }: { text: string }) {
   const { state, open } = useApp()
   const people = ops.everyone(state).filter((w) => w.name.toLowerCase().includes(text) || TRADE_NAME[w.trade].some((n) => n.startsWith(text)))
-  const sites = SITES.filter((s) => `${s.name} ${s.project} ${s.today}`.toLowerCase().includes(text))
-  const stock = ITEMS.filter((i) => ITEM_NAME[i].toLowerCase().includes(text)).flatMap((item) => SITES.filter((s) => s.stock[item]).map((s) => ({ s, item })))
+  const all = ops.sites(state)
+  const sites = all.filter((s) => `${s.name} ${s.project} ${s.today}`.toLowerCase().includes(text))
+  const stock = ITEMS.filter((i) => ITEM_NAME[i].toLowerCase().includes(text)).flatMap((item) => all.filter((s) => s.stock[item]).map((s) => ({ s, item })))
   if (!people.length && !sites.length && !stock.length) return <p className="empty">Nothing found. Try a name, a trade, a site or a material.</p>
   return (
     <div className="results">
@@ -167,7 +171,7 @@ function Results({ text }: { text: string }) {
       ))}</ul></section>}
       {people.length > 0 && <section><h2>Workers <span>{people.length}</span></h2><ul className="list">{people.slice(0, 30).map((w) => {
         const at = ops.whereIs(state, w)
-        return <li key={w.id}><button onClick={() => open({ kind: 'person', id: w.id })}><Face worker={w} trade={w.trade} /><span className="main"><b>{w.name}</b><span>{cap(TRADE_NAME[w.trade][0])}, {at === 'camp' ? 'labour camp' : ops.site(at).name}</span></span>{!ops.isIn(state, w) && <span className="end"><em className="bad">Absent</em></span>}</button></li>
+        return <li key={w.id}><button onClick={() => open({ kind: 'person', id: w.id })}><Face worker={w} trade={w.trade} /><span className="main"><b>{w.name}</b><span>{cap(TRADE_NAME[w.trade][0])}, {at === 'camp' ? 'labour camp' : ops.site(state, at).name}</span></span>{!ops.isIn(state, w) && <span className="end"><em className="bad">Absent</em></span>}</button></li>
       })}</ul></section>}
     </div>
   )

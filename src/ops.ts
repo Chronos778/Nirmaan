@@ -1,7 +1,7 @@
 import { addDays, daysBetween, shortDate } from './dates'
 import {
   CAMP, CASH, DAY_RATE, ITEMS, ITEM_NAME, ITEM_UNIT, NOW, RULES, SITES, STAKES, TODAY, TRADES, TRADE_NAME, WORKERS,
-  type Item, type PlaceId, type Site, type SiteId, type Trade, type Worker,
+  type Item, type Payment, type PlaceId, type Site, type SiteId, type Trade, type Worker,
 } from './data'
 
 /*
@@ -20,24 +20,54 @@ export interface Action {
   need?: { site: SiteId; trade: Trade; more: number }
   delivery?: { site: SiteId; item: Item; days: number }
   used?: { site: SiteId; item: Item; qty: number }
+  bought?: { site: SiteId; item: Item; qty: number }
   payment?: { id: string; days: number }
+  bill?: Payment
   expense?: { site: SiteId; kind: string; amount: number }
   event?: { date: string; title: string; site?: SiteId }
   progress?: { site: SiteId; done: number }
+  /** Working days stopped, counting today. Zero means work has started again. */
+  stop?: { site: SiteId; why: string; days: number }
   hired?: Worker[]
+  opened?: Site
 }
-export type State = Action[]
+export type State = readonly Action[]
+/** A saved change: who made it and when, and what no longer applied by the time it arrived. */
+export interface Entry extends Action { id: string; by: string; at: number; lost?: string }
+/** Two phones can add things at the same moment, so a running number would clash. */
+const newId = () => Date.now() * 1000 + Math.floor(Math.random() * 1000)
 const add = (state: State, label: string, part: Partial<Action>): State => [...state, { label, moves: [], transfers: [], ...part }]
+
+/**
+ * Works something out once per list and remembers it. Every screen asks who is where hundreds of times, which took a slow
+ * phone seconds by the end of a busy day. Safe only because a list is never changed in place: a change makes a new one.
+ */
+function once<T>(work: (state: State) => T) {
+  const known = new WeakMap<State, T>()
+  return (state: State): T => {
+    if (!known.has(state)) known.set(state, work(state))
+    return known.get(state)!
+  }
+}
 
 // Words and numbers
 
-export const site = (id: SiteId): Site => SITES.find((s) => s.id === id)!
-export const placeName = (id: PlaceId) => (id === 'camp' ? CAMP.at : site(id).name)
-const railMin = (id: PlaceId) => (id === 'camp' ? CAMP.railMin : site(id).railMin)
+/** Every site along the line, south to north, with any that started today. */
+export const sites: (state: State) => readonly Site[] = once((state) =>
+  [...SITES, ...state.flatMap((a) => a.opened ?? [])].sort((a, b) => a.railMin - b.railMin))
+export const site = (state: State, id: SiteId): Site => sites(state).find((s) => s.id === id)!
+/** Left to right on screen. The camp sits next to Palghar, where it is. */
+export function places(state: State): PlaceId[] {
+  const all = sites(state), ids: PlaceId[] = all.map((s) => s.id)
+  ids.splice(all.filter((s) => s.railMin <= CAMP.railMin).length, 0, 'camp')
+  return ids
+}
+export const placeName = (state: State, id: PlaceId) => (id === 'camp' ? CAMP.at : site(state, id).name)
+const railMin = (state: State, id: PlaceId) => (id === 'camp' ? CAMP.railMin : site(state, id).railMin)
 export const count = (n: number, t: Trade) => `${n} ${TRADE_NAME[t][n === 1 ? 0 : 1]}`
 export const qty = (n: number, item: Item) => `${n.toLocaleString('en-IN')} ${ITEM_UNIT[item][n === 1 ? 0 : 1]}`
 export const rupees = (n: number) => `${n < 0 ? '−' : ''}₹${Math.abs(Math.round(n)).toLocaleString('en-IN')}`
-export const crore = (n: number) => (n >= 1e7 ? `₹${(n / 1e7).toFixed(2)} cr` : `₹${(n / 1e5).toFixed(1)} lakh`)
+export const crore = (n: number) => (n >= 1e7 ? `₹${(n / 1e7).toFixed(2)} cr` : n >= 1e5 ? `₹${(n / 1e5).toFixed(1)} lakh` : rupees(n))
 export const clock = (min: number) =>
   `${((Math.floor(min / 60) + 11) % 12) + 1}:${String(min % 60).padStart(2, '0')} ${min < 720 ? 'am' : 'pm'}`
 export const listOf = (items: string[]) =>
@@ -45,43 +75,65 @@ export const listOf = (items: string[]) =>
 const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 /** Working day n from today (Saturday). 1 is Monday. */
 export const workday = (n: number) => (n <= 0 ? 'today' : n <= 6 ? WEEK[n - 1] : `${WEEK[(n - 1) % 6]} after next`)
-/** Calendar day n from Saturday 26 December 2026. */
+/** Working days from today as calendar days. Today is Saturday and Sunday is off. */
+export const calendarDays = (n: number) => n + Math.ceil(n / 6)
+/** Calendar day n from Saturday 26 December 2026. After a week it names the month, so "Sat 9" can't mean two days. */
 export const dateLabel = (n: number) => {
   if (n === 0) return 'Today'
   const d = new Date(2026, 11, 26 + n)
-  return `${d.toLocaleDateString('en-GB', { weekday: 'short' })} ${d.getDate()}`
+  return `${d.toLocaleDateString('en-GB', { weekday: 'short' })} ${d.getDate()}${n > 7 ? ` ${d.toLocaleDateString('en-GB', { month: 'short' })}` : ''}`
 }
 
 // People
 
-export const everyone = (state: State): Worker[] => [...WORKERS, ...state.flatMap((a) => a.hired ?? [])]
+export const everyone: (state: State) => readonly Worker[] = once((state) => [...WORKERS, ...state.flatMap((a) => a.hired ?? [])])
+/** Each worker's last move and last attendance mark today. */
+const latest = once((state) => {
+  const moves = new Map<number, Move>(), marks = new Map<number, boolean>()
+  for (const a of state) {
+    for (const m of a.moves) moves.set(m.workerId, m)
+    for (const m of a.marks ?? []) marks.set(m.workerId, m.present)
+  }
+  return { moves, marks }
+})
 export const person = (state: State, id: number) => everyone(state).find((w) => w.id === id)!
 export const firstName = (state: State, id: number) => person(state, id).name.split(' ')[0]
-export const moveFor = (state: State, id: number) => state.flatMap((a) => a.moves).findLast((m) => m.workerId === id)
+export const moveFor = (state: State, id: number) => latest(state).moves.get(id)
 export const whereIs = (state: State, w: Worker): PlaceId => moveFor(state, w.id)?.to ?? w.place
-export const isIn = (state: State, w: Worker) =>
-  state.flatMap((a) => a.marks ?? []).findLast((m) => m.workerId === w.id)?.present ?? w.present
+const roleOf = (state: State, w: Worker): Trade => moveFor(state, w.id)?.as ?? w.trade
+export const isIn = (state: State, w: Worker) => latest(state).marks.get(w.id) ?? w.present
 export const hasReported = (state: State, id: SiteId) =>
-  site(id).attendance !== null || state.some((a) => a.reported === id)
+  site(state, id).attendance !== null || state.some((a) => a.reported === id)
+/** Why and for how long a site is stopped, or null while work goes on. */
+export function stopped(state: State, id: PlaceId) {
+  const stop = state.findLast((a) => a.stop?.site === id)?.stop
+  return stop?.days ? stop : null
+}
+export const workToday = (state: State, id: SiteId) => {
+  const stop = stopped(state, id)
+  return stop ? `Stopped, ${stop.why.toLowerCase()}` : site(state, id).today
+}
 
 export interface Placed { worker: Worker; as: Trade; move?: Move }
 
+const crews = once((state) => {
+  const out: Record<string, Placed[]> = {}
+  for (const worker of everyone(state)) {
+    if (!isIn(state, worker)) continue
+    const p = { worker, move: moveFor(state, worker.id), as: roleOf(state, worker) };
+    (out[`${whereIs(state, worker)}:${p.as}`] ??= []).push(p)
+  }
+  return out
+})
 /** Everyone working at a place in a trade today, after moves and attendance. */
-export function crewAt(state: State, place: PlaceId, trade: Trade): Placed[] {
-  return everyone(state).filter((w) => isIn(state, w))
-    .map((worker) => {
-      const move = moveFor(state, worker.id)
-      return { worker, move, place: move?.to ?? worker.place, as: move?.as ?? worker.trade }
-    })
-    .filter((p) => p.place === place && p.as === trade)
-}
+export const crewAt = (state: State, place: PlaceId, trade: Trade): readonly Placed[] => crews(state)[`${place}:${trade}`] ?? []
 export const headcount = (state: State, p: PlaceId) => TRADES.reduce((n, t) => n + crewAt(state, p, t).length, 0)
 
-export interface Cell { need: number; crew: Placed[]; short: number; spare: number }
+export interface Cell { need: number; crew: readonly Placed[]; short: number; spare: number }
 export function cell(state: State, place: PlaceId, trade: Trade): Cell {
   const crew = crewAt(state, place, trade)
   const more = state.reduce((n, a) => n + (a.need?.site === place && a.need.trade === trade ? a.need.more : 0), 0)
-  const need = place === 'camp' ? 0 : Math.max(0, site(place).need[trade] + more)
+  const need = place === 'camp' || stopped(state, place) ? 0 : Math.max(0, site(state, place).need[trade] + more)
   return { need, crew, short: Math.max(0, need - crew.length), spare: Math.max(0, crew.length - need) }
 }
 
@@ -94,37 +146,42 @@ export interface Candidate { worker: Worker; from: PlaceId; move: Move; leavesSh
 
 function planMove(state: State, worker: Worker, to: SiteId, as: Trade): Move {
   const from = whereIs(state, worker)
-  const minutes = Math.abs(railMin(from) - railMin(to))
+  const minutes = Math.abs(railMin(state, from) - railMin(state, to))
   const travel = from === to ? 0 : minutes <= 30 ? RULES.travelShort : RULES.travelLong
+  // Someone already sent today finishes that trip first, and keeps the best rate it gave them.
+  const start = moveFor(state, worker.id)?.arrives ?? NOW
+  const earlier = state.flatMap((a) => a.moves).filter((m) => m.workerId === worker.id)
+  const rate = Math.max(DAY_RATE[worker.trade], ...earlier.map((m) => DAY_RATE[m.as]))
   return {
     workerId: worker.id, from, to, as,
-    arrives: from === to ? NOW : NOW + RULES.getReadyMin + minutes,
-    cost: travel + Math.max(0, DAY_RATE[as] - DAY_RATE[worker.trade]),
+    arrives: from === to ? start : start + RULES.getReadyMin + minutes,
+    cost: travel + Math.max(0, DAY_RATE[as] - rate),
   }
 }
 
 export function withMoves(state: State, to: SiteId, as: Trade, ids: number[]): State {
   if (!ids.length) return state
-  return add(state, `${listOf(ids.map((id) => firstName(state, id)))} to ${site(to).name}`, {
+  return add(state, `${listOf(ids.map((id) => firstName(state, id)))} to ${site(state, to).name}`, {
     moves: ids.map((id) => planMove(state, person(state, id), to, as)),
   })
 }
 
 export const canMove = (state: State, w: Worker) =>
-  isIn(state, w) && !moveFor(state, w.id) && (w.place === 'camp' || hasReported(state, w.place))
+  isIn(state, w) && (!!moveFor(state, w.id) || w.place === 'camp' || hasReported(state, w.place))
 
 /**
  * People who could cover a gap, best first: nobody left short, then own trade, then nearest, then cheapest.
- * Leaves out sites that have not reported, and anyone already moved today.
+ * Leaves out sites that have not reported.
  */
 export function candidates(state: State, to: SiteId, trade: Trade, chosen: number[]): Candidate[] {
   return everyone(state).filter((w) =>
-    canMove(state, w) && (w.trade === trade || w.also === trade) && !(w.place === to && w.trade === trade))
+    canMove(state, w) && (w.trade === trade || w.also === trade) && !(whereIs(state, w) === to && roleOf(state, w) === trade))
     .map((worker) => {
+      const from = whereIs(state, worker)
       const after = withMoves(state, to, trade, chosen.includes(worker.id) ? chosen : [...chosen, worker.id])
       return {
-        worker, from: worker.place, move: planMove(state, worker, to, trade),
-        leavesShort: cell(after, worker.place, worker.trade).short,
+        worker, from, move: planMove(state, worker, to, trade),
+        leavesShort: cell(after, from, roleOf(state, worker)).short,
         secondSkill: worker.trade !== trade,
       }
     })
@@ -136,11 +193,12 @@ export function candidates(state: State, to: SiteId, trade: Trade, chosen: numbe
       a.worker.id - b.worker.id)
 }
 
-/** Fill the gap one person at a time, never by opening a gap elsewhere. */
+/** Fill the gap one person at a time, never by opening a gap elsewhere or with someone who gets there too late. */
 export function suggest(state: State, to: SiteId, trade: Trade): number[] {
   const picked: number[] = []
   for (let left = cell(state, to, trade).short; left > 0; left--) {
-    const best = candidates(state, to, trade, picked).find((c) => !picked.includes(c.worker.id) && !c.leavesShort)
+    const best = candidates(state, to, trade, picked)
+      .find((c) => !picked.includes(c.worker.id) && !c.leavesShort && c.move.arrives <= stakes(state, to, trade).by)
     if (!best) break
     picked.push(best.worker.id)
   }
@@ -150,6 +208,7 @@ export function suggest(state: State, to: SiteId, trade: Trade): number[] {
 /** What would happen if this one person went to that site. */
 export function tryMove(state: State, workerId: number, to: SiteId) {
   const worker = person(state, workerId)
+  const from = whereIs(state, worker), was = roleOf(state, worker)
   const wanted = (t: Trade) => cell(state, to, t).short > 0
   const as = worker.also && wanted(worker.also) && !wanted(worker.trade) ? worker.also : worker.trade
   const after = withMoves(state, to, as, [workerId])
@@ -157,32 +216,37 @@ export function tryMove(state: State, workerId: number, to: SiteId) {
   return {
     after, move, as,
     fills: wanted(as),
-    late: wanted(as) && move.arrives > stakes(to, as).by,
-    leavesShort: Math.max(0, cell(after, worker.place, worker.trade).short - cell(state, worker.place, worker.trade).short),
+    late: wanted(as) && move.arrives > stakes(state, to, as).by,
+    leavesShort: Math.max(0, cell(after, from, was).short - cell(state, from, was).short),
   }
 }
 
-export const stakes = (s: SiteId, t: Trade) =>
-  STAKES[`${s}:${t}`] ?? { by: 24 * 60, risk: `${site(s).today} will go slower.`, cost: 0 }
+export const stakes = (state: State, s: SiteId, t: Trade) =>
+  STAKES[`${s}:${t}`] ?? { by: 24 * 60, risk: `${site(state, s).today} will go slower.`, cost: 0 }
 
 // Stock
 
 export function stockAt(state: State, id: SiteId, item: Item) {
-  const base = site(id).stock[item]
+  const base = site(state, id).stock[item]
   if (!base) return null
+  const stop = stopped(state, id)
   let { have, days } = base
-  let today = base.perDay
+  let today = stop ? 0 : base.perDay
   for (const a of state) {
     for (const t of a.transfers) if (t.item === item) have += (t.to === id ? t.qty : 0) - (t.from === id ? t.qty : 0)
     if (a.delivery?.site === id && a.delivery.item === item) days += a.delivery.days
     if (a.used?.site === id && a.used.item === item) today = a.used.qty
+    if (a.bought?.site === id && a.bought.item === item) have += a.bought.qty
   }
-  const wanted = today + base.perDay * (days - 1)
+  days = Math.max(0, days)
+  // Days after today when a stopped site uses nothing.
+  const idle = Math.max(0, (stop?.days ?? 0) - 1)
+  const wanted = today + base.perDay * Math.max(0, days - 1 - idle)
   return {
     have, days, today, perDay: base.perDay,
     truck: workday(days),
     /** Working days the stock lasts, counting today as the first. */
-    lasts: have <= today ? have / Math.max(1, today) : 1 + (have - today) / base.perDay,
+    lasts: have < today ? have / today : 1 + idle + (have - today) / base.perDay,
     short: Math.max(0, wanted - have),
     extra: Math.max(0, have - wanted),
   }
@@ -191,13 +255,17 @@ export function stockAt(state: State, id: SiteId, item: Item) {
 /** Nearest site that can give this much and still last until its own truck. */
 export function stockSource(state: State, to: SiteId, item: Item) {
   const short = stockAt(state, to, item)?.short ?? 0
-  return SITES.filter((s) => s.id !== to && hasReported(state, s.id) && (stockAt(state, s.id, item)?.extra ?? 0) >= short)
-    .sort((a, b) => Math.abs(a.railMin - site(to).railMin) - Math.abs(b.railMin - site(to).railMin))[0]
+  return sites(state).filter((s) => s.id !== to && hasReported(state, s.id) && (stockAt(state, s.id, item)?.extra ?? 0) >= short)
+    .sort((a, b) => Math.abs(a.railMin - railMin(state, to)) - Math.abs(b.railMin - railMin(state, to)))[0]
 }
 
+const load = (n: number, item: Item) => `${qty(n, item)}${item === 'cement' ? ' of cement' : item === 'steel' ? ' of steel' : ''}`
 export const withStock = (state: State, from: SiteId, to: SiteId, item: Item, n: number) =>
-  add(state, `${qty(n, item)}${item === 'cement' ? ' of cement' : item === 'steel' ? ' of steel' : ''} to ${site(to).name}`,
-    { transfers: [{ item, from, to, qty: n, cost: RULES.tempoTrip }] })
+  add(state, `${load(n, item)} to ${site(state, to).name}`, { transfers: [{ item, from, to, qty: n, cost: RULES.tempoTrip }] })
+/** New material at a site. What was paid for it on the spot leaves the bank today. */
+export const withBought = (state: State, id: SiteId, item: Item, n: number, amount: number) =>
+  add(state, `${load(n, item)} arrived at ${site(state, id).name}`,
+    { bought: { site: id, item, qty: n }, ...(amount ? { expense: { site: id, kind: 'Material', amount } } : {}) })
 
 // Things that get reported
 
@@ -206,58 +274,83 @@ export function withAttendance(state: State, id: SiteId, present: Record<number,
   const marks = crew.filter((w) => (present[w.id] ?? isIn(state, w)) !== isIn(state, w))
     .map((w) => ({ workerId: w.id, present: present[w.id] }))
   const here = crew.filter((w) => present[w.id] ?? isIn(state, w)).length
-  return add(state, `${site(id).name} attendance, ${here} of ${crew.length} in`, { marks, reported: id })
+  return add(state, `${site(state, id).name} attendance, ${here} of ${crew.length} in`, { marks, reported: id })
 }
 export const withMark = (state: State, id: number, present: boolean) =>
   add(state, `${person(state, id).name} marked ${present ? 'in' : 'absent'}`, { marks: [{ workerId: id, present }] })
 export const withNeed = (state: State, id: SiteId, trade: Trade, more: number) =>
-  add(state, `${site(id).name} needs ${count(Math.abs(more), trade).replace(' ', more > 0 ? ' more ' : ' fewer ')}`, { need: { site: id, trade, more } })
+  add(state, `${site(state, id).name} needs ${count(Math.abs(more), trade).replace(' ', more > 0 ? ' more ' : ' fewer ')}`, { need: { site: id, trade, more } })
+const dayCount = (n: number) => `${Math.abs(n)} day${Math.abs(n) === 1 ? '' : 's'}`
+/** Moves a truck later, or earlier when the days are below zero. */
 export const withDelay = (state: State, id: SiteId, item: Item, days: number) =>
-  add(state, `${ITEM_NAME[item]} for ${site(id).name} ${days} day${days === 1 ? '' : 's'} late`, { delivery: { site: id, item, days } })
+  add(state, `${ITEM_NAME[item]} for ${site(state, id).name} ${dayCount(days)} ${days < 0 ? 'early' : 'late'}`, { delivery: { site: id, item, days } })
 export const withUse = (state: State, id: SiteId, item: Item, n: number) =>
-  add(state, `${site(id).name} used ${qty(n, item)} today`, { used: { site: id, item, qty: n } })
+  add(state, `${site(state, id).name} used ${qty(n, item)} today`, { used: { site: id, item, qty: n } })
+/** Moves a payment later, or earlier when the days are below zero. */
 export const withLatePayment = (state: State, id: string, days: number) =>
-  add(state, `${CASH.coming.find((c) => c.id === id)!.what} moved ${days} day${days === 1 ? '' : 's'} later`, { payment: { id, days } })
+  add(state, `${payments(state).find((c) => c.id === id)!.what} moved ${dayCount(days)} ${days < 0 ? 'earlier' : 'later'}`, { payment: { id, days } })
+/** Money nobody planned for: out when the amount is below zero, in when it is above. */
+export const withBill = (state: State, what: string, amount: number, inDays: number, id?: SiteId) =>
+  add(state, `${what}, ${rupees(Math.abs(amount))} ${amount < 0 ? 'to pay' : 'coming in'} ${dateLabel(inDays).replace('Today', 'today')}`,
+    { bill: { id: `bill${newId()}`, what, amount, inDays, site: id } })
+export const withStop = (state: State, id: SiteId, why: string, days: number) =>
+  add(state, `${site(state, id).name} ${days ? `stopped for ${dayCount(days)}, ${why.toLowerCase()}` : 'started again'}`, { stop: { site: id, why, days } })
+export function withSite(state: State, s: Pick<Site, 'name' | 'kind' | 'project' | 'railMin' | 'stop' | 'need' | 'finish' | 'budget' | 'stock'>): State {
+  const opened: Site = {
+    ...s, id: `site${newId()}`, marathi: '', today: 'Setting up', attendance: { by: '', at: '' },
+    workDone: 0, planned: 0, stages: [], spent: 0, received: 0,
+  }
+  return add(state, `New site, ${s.name}`, { opened })
+}
 export const withExpense = (state: State, id: SiteId, kind: string, amount: number) =>
-  add(state, `${kind} for ${site(id).name}, ${rupees(amount)}`, { expense: { site: id, kind, amount } })
+  add(state, `${kind} for ${site(state, id).name}, ${rupees(amount)}`, { expense: { site: id, kind, amount } })
 export const withEvent = (state: State, date: string, title: string, id?: SiteId) =>
   add(state, `${title}, ${shortDate(date)}`, { event: { date, title, site: id } })
 export const withProgress = (state: State, id: SiteId, done: number) =>
-  add(state, `${site(id).name} is ${done}% built`, { progress: { site: id, done } })
-export function withHire(state: State, name: string, trade: Trade, place: PlaceId): State {
-  const id = Math.max(...everyone(state).map((w) => w.id)) + 1
-  return add(state, `${name} joined as ${TRADE_NAME[trade][0]}`, { hired: [{ id, name, trade, place, present: true, daysThisWeek: 1 }] })
-}
+  add(state, `${site(state, id).name} is ${done}% built`, { progress: { site: id, done } })
+export const withHire = (state: State, name: string, trade: Trade, place: PlaceId): State =>
+  add(state, `${name} joined as ${TRADE_NAME[trade][0]}`, { hired: [{ id: newId(), name, trade, place, present: true, daysThisWeek: 1 }] })
 
 // Projects
 
 export function project(state: State, id: SiteId) {
-  const s = site(id)
+  const s = site(state, id)
   const done = state.findLast((a) => a.progress?.site === id)?.progress!.done ?? s.workDone
-  const spent = s.spent + state.reduce((n, a) => n
-    + (a.expense?.site === id ? a.expense.amount : 0)
-    + [...a.moves, ...a.transfers].reduce((m, x) => m + (x.to === id ? x.cost : 0), 0), 0)
+  const own = payments(state).filter((p) => p.site === id)
+  // The records run to last night. A day's pay belongs to the site where each person works today, at their own rate:
+  // the extra for covering a better-paid trade is already in the cost of the move.
+  const today = TRADES.flatMap((t) => crewAt(state, id, t)).reduce((n, p) => n + DAY_RATE[p.worker.trade], 0)
+    + own.reduce((n, p) => n + Math.max(0, -p.amount), 0)
+    + state.reduce((n, a) => n
+      + (a.expense?.site === id ? a.expense.amount : 0)
+      + [...a.moves, ...a.transfers].reduce((m, x) => m + (x.to === id ? x.cost : 0), 0), 0)
+  const spent = s.spent + today
   const spentPct = Math.round((spent / s.budget) * 100)
+  const received = s.received + own.reduce((n, p) => n + (p.inDays === 0 ? Math.max(0, p.amount) : 0), 0)
   return {
-    done, spent, spentPct,
+    done, spent, spentPct, received,
+    /** Wages, travel, trips, expenses and bills added since last night. */
+    today,
     behind: s.planned - done,
     /** Where the money ends up if the rest costs the same per percent as the work so far. */
     overBudget: done > 0 ? (spent / done) * 100 - s.budget : 0,
     /** Our own money in the project until the client pays. */
-    ownMoney: Math.max(0, spent - s.received),
+    ownMoney: Math.max(0, spent - received),
   }
 }
 
 /**
  * When a project will really finish. The plan gives the pace so far: if 52% was planned by today with
- * 186 days left, the other 52% took about 201 days. The rest is assumed to go at the pace actually achieved.
+ * 186 days left, the other 52% took about 201 days. The rest is assumed to go at the pace actually achieved,
+ * and days lost to a stop are added. A site that started today has no pace yet, so it keeps its planned date.
  */
 export function finishDate(state: State, id: SiteId) {
-  const s = site(id)
+  const s = site(state, id)
   const { done } = project(state, id)
   const left = daysBetween(TODAY, s.finish)
   const elapsed = (left / (100 - s.planned)) * s.planned
-  const likely = done >= 100 ? TODAY : done > 0 ? addDays(TODAY, Math.round((elapsed / done) * (100 - done))) : null
+  const lost = stopped(state, id)?.days ?? 0
+  const likely = done >= 100 ? TODAY : done > 0 ? addDays(TODAY, lost + (s.planned ? Math.round((elapsed / done) * (100 - done)) : left)) : null
   return { planned: s.finish, likely, late: likely ? daysBetween(s.finish, likely) : null, finished: done >= 100 }
 }
 
@@ -269,33 +362,49 @@ export { daysWorked }
 export const weeklyWages = (state: State) => everyone(state).reduce((sum, w) => sum + weekPay(state, w), 0)
 export const actionCost = (a: Action) => [...a.moves, ...a.transfers].reduce((n, x) => n + x.cost, 0) + (a.expense?.amount ?? 0)
 
+/** Money due in or out, from the records and added today, on the dates it is expected now. */
+export const payments = (state: State): Payment[] => [...CASH.coming, ...state.flatMap((a) => a.bill ?? [])].map((c) => ({
+  ...c, inDays: Math.max(0, c.inDays + state.reduce((n, a) => n + (a.payment?.id === c.id ? a.payment.days : 0), 0)),
+}))
+
 export interface CashRow { id: string; inDays: number; day: string; what: string; amount: number; balance: number }
+/**
+ * Every payment in date order with the cash left after it. The forecast runs to the last payment on the list, or to next
+ * Saturday if that is later, and counts every payday on the way: bills being covered means little if wages are not.
+ */
 export function cashbook(state: State) {
   const moved = state.reduce((n, a) => n + actionCost(a) - (a.expense?.amount ?? 0), 0)
   const spent = state.reduce((n, a) => n + (a.expense?.amount ?? 0), 0)
+  const due = payments(state)
+  const week = everyone(state).reduce((n, w) => n + DAY_RATE[w.trade], 0) * RULES.workWeek
+  const paydays = Math.floor(Math.max(7, ...due.map((c) => c.inDays)) / 7)
   const lines = [
     { id: 'wages', inDays: 0, what: "This week's wages", amount: -weeklyWages(state) },
     ...(moved ? [{ id: 'moves', inDays: 0, what: 'Travel and extra pay', amount: -moved }] : []),
     ...(spent ? [{ id: 'spent', inDays: 0, what: 'Site expenses', amount: -spent }] : []),
-    ...CASH.coming.map((c) => ({ ...c, inDays: c.inDays + state.reduce((n, a) => n + (a.payment?.id === c.id ? a.payment.days : 0), 0) })),
-  ].sort((a, b) => a.inDays - b.inDays)
+    ...Array.from({ length: paydays }, (_, i) => ({ id: `wages${i + 1}`, inDays: 7 * (i + 1), what: i ? 'Weekly wages' : "Next week's wages", amount: -week })),
+    ...due,
+    // On the same day money goes out before it comes in, so nothing leans on a client paying by the morning.
+  ].sort((a, b) => a.inDays - b.inDays || Math.sign(a.amount) - Math.sign(b.amount))
   let balance = CASH.bank
   const rows: CashRow[] = lines.map((l) => ({ ...l, day: dateLabel(l.inDays), balance: (balance += l.amount) }))
-  return { rows, lowest: rows.reduce((a, b) => (b.balance < a.balance ? b : a)) }
+  // `first` is the first payment there isn't enough for. The lowest point can come weeks later.
+  return { rows, lowest: rows.reduce((a, b) => (b.balance < a.balance ? b : a)), first: rows.find((r) => r.balance < 0) }
 }
 
 /** Cash left once everything due today is paid. The one figure every screen shows. */
 export const cashToday = (state: State) => cashbook(state).rows.filter((r) => r.inDays === 0).at(-1)!.balance
 
-/** The smallest bill we could ask to pay after the next money comes in, if that keeps cash above zero. */
+/** The smallest bill we could ask to pay after the next money comes in, if that gets us there without running out. Wages can't wait. */
 export function billToDelay(state: State) {
-  const { rows } = cashbook(state)
-  const income = rows.find((r) => r.amount > 0)
+  const { rows, first } = cashbook(state)
+  const income = first && rows.find((r) => r.amount > 0 && r.inDays >= first.inDays)
   if (!income) return null
-  return rows.filter((r) => r.amount < 0 && r.inDays > 0 && r.inDays <= income.inDays)
+  const bills = new Set(payments(state).map((p) => p.id))
+  return rows.filter((r) => bills.has(r.id) && r.amount < 0 && r.inDays > 0 && r.inDays <= income.inDays)
     .sort((a, b) => b.amount - a.amount)
     .map((bill) => ({ bill, until: income.inDays + 1, after: withLatePayment(state, bill.id, income.inDays + 1 - bill.inDays) }))
-    .find((o) => cashbook(o.after).lowest.balance >= 0) ?? null
+    .find((o) => (cashbook(o.after).first?.inDays ?? Infinity) > o.until) ?? null
 }
 
 // What needs deciding
@@ -306,19 +415,19 @@ export type SiteDecision =
 export type Decision = SiteDecision | { kind: 'cash'; short: number; day: string }
 
 export function siteDecisions(state: State, only?: SiteId): SiteDecision[] {
-  const sites = SITES.filter((s) => !only || s.id === only)
-  const gaps = sites.flatMap((s) => TRADES.map((trade) => ({
-    kind: 'gap' as const, site: s.id, trade, short: cell(state, s.id, trade).short, cost: stakes(s.id, trade).cost,
+  const list = sites(state).filter((s) => !only || s.id === only)
+  const gaps = list.flatMap((s) => TRADES.map((trade) => ({
+    kind: 'gap' as const, site: s.id, trade, short: cell(state, s.id, trade).short, cost: stakes(state, s.id, trade).cost,
   }))).filter((g) => g.short > 0).sort((a, b) => b.cost - a.cost)
-  const stock = sites.flatMap((s) => ITEMS.map((item) => ({
+  const stock = list.flatMap((s) => ITEMS.map((item) => ({
     kind: 'stock' as const, site: s.id, item, short: stockAt(state, s.id, item)?.short ?? 0,
   }))).filter((c) => c.short > 0)
   return [...gaps, ...stock]
 }
 export function decisions(state: State): Decision[] {
-  const { lowest } = cashbook(state)
+  const { first } = cashbook(state)
   return [
-    ...(lowest.balance < 0 ? [{ kind: 'cash' as const, short: -lowest.balance, day: lowest.day }] : []),
+    ...(first ? [{ kind: 'cash' as const, short: -first.balance, day: first.day }] : []),
     ...siteDecisions(state),
   ]
 }
@@ -343,26 +452,37 @@ export function fixAll(state: State, id: SiteId) {
     ...(moves.length ? [`${moves.length} ${moves.length === 1 ? 'worker' : 'workers'}`] : []),
     ...(transfers.length ? [`${transfers.length} ${transfers.length === 1 ? 'load' : 'loads'}`] : []),
   ]
-  const after = add(state, `${listOf(parts)} to ${site(id).name}`, { moves, transfers })
+  const after = add(state, `${listOf(parts)} to ${site(state, id).name}`, { moves, transfers })
   return { after, what: listOf(parts), steps: steps.length, cost: actionCost(after.at(-1)!), left: siteDecisions(after, id).length }
 }
 
 /** Plain list of what else changes between two states. Shown before anything is confirmed. */
 export function consequences(before: State, after: State): { text: string; bad: boolean }[] {
   const out: { text: string; bad: boolean }[] = []
-  for (const s of SITES) {
+  for (const s of sites(after)) {
+    // A site that starts with this change has nothing to compare with.
+    const old = sites(before).some((x) => x.id === s.id)
+    const stop = stopped(after, s.id)
+    if (stop && stop.days !== stopped(before, s.id)?.days) {
+      out.push({ text: `${s.name} stops for ${dayCount(stop.days)}. Its ${headcount(after, s.id)} people are paid for today and free to send`, bad: true })
+    }
     for (const t of TRADES) {
-      const a = cell(before, s.id, t).short, b = cell(after, s.id, t).short
-      if (b > a) out.push({ text: `${s.name} will be ${count(b, t)} short. ${stakes(s.id, t).risk}`, bad: true })
-      if (b < a) out.push({ text: b ? `${s.name} is still ${count(b, t)} short` : `${s.name} has all its ${TRADE_NAME[t][1]}`, bad: b > 0 })
+      const a = old ? cell(before, s.id, t).short : 0, b = cell(after, s.id, t).short
+      if (b > a) out.push({ text: `${s.name} will be ${count(b, t)} short. ${stakes(after, s.id, t).risk}`, bad: true })
+      if (b < a && !stop) out.push({ text: b ? `${s.name} is still ${count(b, t)} short` : `${s.name} has all its ${TRADE_NAME[t][1]}`, bad: b > 0 })
     }
     for (const i of ITEMS) {
-      const a = stockAt(before, s.id, i), b = stockAt(after, s.id, i)
-      if (!a || !b) continue
+      const b = stockAt(after, s.id, i)
+      if (!b) continue
+      const a = { short: old ? stockAt(before, s.id, i)!.short : 0 }
       if (b.short > a.short) out.push({ text: `${s.name} runs out of ${i} before ${b.truck}, ${qty(b.short, i)} short`, bad: true })
       if (b.short < a.short) out.push({ text: b.short ? `${s.name} is still ${qty(b.short, i)} short` : `${s.name} has enough ${i} until ${b.truck}`, bad: b.short > 0 })
     }
+    if (!old) continue
     const p = project(before, s.id), q = project(after, s.id)
+    if (q.today !== p.today) {
+      out.push({ text: `${s.name} costs ${rupees(Math.abs(q.today - p.today))} ${q.today > p.today ? 'more' : 'less'}`, bad: false })
+    }
     if (q.spentPct !== p.spentPct || q.done !== p.done) {
       out.push({ text: `${s.name} is ${q.done}% built with ${q.spentPct}% of the budget spent`, bad: q.spentPct - q.done > 5 })
     }
@@ -373,12 +493,11 @@ export function consequences(before: State, after: State): { text: string; bad: 
         : { text: `${s.name} has no finish date without progress`, bad: true })
     }
   }
-  const a = cashbook(before).lowest, b = cashbook(after).lowest
-  if (a.balance !== b.balance || a.day !== b.day) {
-    out.push({
-      text: b.balance < 0 ? `Cash runs out: ${rupees(-b.balance)} short on ${b.day}` : `Lowest cash becomes ${rupees(b.balance)}, ${b.day}`,
-      bad: b.balance < 0,
-    })
+  const cash = (s: State) => {
+    const { first, lowest } = cashbook(s)
+    if (!first) return `Lowest cash becomes ${rupees(lowest.balance)}, ${lowest.day}`
+    return `Cash runs out: ${rupees(-first.balance)} short on ${first.day}${lowest === first ? '' : `, ${rupees(-lowest.balance)} by ${lowest.day}`}`
   }
+  if (cash(before) !== cash(after)) out.push({ text: cash(after), bad: !!cashbook(after).first })
   return out
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { SITES, TODAY } from './data'
+import { TODAY } from './data'
 import { calendar, chartScale, groupOf, monthRange, withTrucksGrouped, type CalEvent, type Group } from './events'
 import { addDays, addMonths, dayName, longDate, monthGrid, monthName, monthShort, shortDate, weekday } from './dates'
 import { Icon } from './Icon'
@@ -100,7 +100,7 @@ export function EventRow({ e }: { e: CalEvent }) {
 function Projects({ events }: { events: CalEvent[] }) {
   const { state, open } = useApp()
   const { months, at } = chartScale(events)
-  const rows = SITES.map((s) => ({ s, f: ops.finishDate(state, s.id), p: ops.project(state, s.id) })).sort((a, b) => a.f.planned.localeCompare(b.f.planned))
+  const rows = ops.sites(state).map((s) => ({ s, f: ops.finishDate(state, s.id), p: ops.project(state, s.id) })).sort((a, b) => a.f.planned.localeCompare(b.f.planned))
   const late = rows.filter((r) => (r.f.late ?? 0) > 0).length
   return (
     <>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PLACES, SITES, TRADES, TRADE_NAME, type PlaceId, type Trade, type Worker } from './data'
+import { TRADES, TRADE_NAME, type PlaceId, type Trade, type Worker } from './data'
 import { Hat } from './Hat'
 import { Icon } from './Icon'
 import * as ops from './ops'
@@ -18,7 +18,7 @@ export function Workers({ start = null }: { start?: WorkerFilter }) {
   const has = (w: Worker, t: Trade) => w.trade === t || w.also === t
   const text = find.trim().toLowerCase()
   const shown = all.filter((w) => (only !== 'free' || (ops.isIn(state, w) && ops.whereIs(state, w) === 'camp')) && (only !== 'absent' || !ops.isIn(state, w)) && (!trade || has(w, trade)) && (!text || w.name.toLowerCase().includes(text)))
-  const waiting = SITES.filter((s) => !ops.hasReported(state, s.id))
+  const waiting = ops.sites(state).filter((s) => !ops.hasReported(state, s.id))
   const sure = all.filter((w) => ops.isIn(state, w) && (w.place === 'camp' || ops.hasReported(state, w.place))).length
 
   return (
@@ -48,7 +48,7 @@ export function Workers({ start = null }: { start?: WorkerFilter }) {
         {only && <button className="filter" onClick={() => setOnly(null)}>{only === 'free' ? 'Free today' : 'Absent today'}<Icon name="close" /></button>}
         {!shown.length && <p className="empty">Nobody matches. Clear the name or the filter.</p>}
         <div className="roll">
-          {PLACES.map((p) => <Group key={p} place={p} list={shown.filter((w) => ops.whereIs(state, w) === p)} />)}
+          {ops.places(state).map((p) => <Group key={p} place={p} list={shown.filter((w) => ops.whereIs(state, w) === p)} />)}
         </div>
       </div>
     </>
@@ -61,7 +61,7 @@ function Group({ place, list }: { place: PlaceId; list: Worker[] }) {
   return (
     <section>
       <header>
-        <h2>{place === 'camp' ? 'Labour camp' : ops.site(place).name} <span>{list.length}</span></h2>
+        <h2>{place === 'camp' ? 'Labour camp' : ops.site(state, place).name} <span>{list.length}</span></h2>
         {place !== 'camp' && <button className="textbtn" onClick={() => open({ kind: 'attendance', site: place })}>Attendance</button>}
       </header>
       <ul className="list">

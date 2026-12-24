@@ -1,4 +1,4 @@
-import { CASH, HOLIDAYS, ITEMS, SITES, TODAY, type Item, type SiteId } from './data'
+import { HOLIDAYS, ITEMS, TODAY, type Item, type SiteId } from './data'
 import { addDays, addMonths, daysBetween, shortDate, weekday } from './dates'
 import * as ops from './ops'
 
@@ -23,7 +23,7 @@ export const groupOf = (k: EventKind) => (Object.keys(GROUPS) as Group[]).find((
 /** Every important date, worked out from the same records as the other screens. */
 export function calendar(state: ops.State): CalEvent[] {
   const out: CalEvent[] = []
-  for (const s of SITES) {
+  for (const s of ops.sites(state)) {
     for (const [date, what] of s.stages) out.push({ key: `${s.id}${date}`, date, kind: 'stage', title: what, sub: s.name, site: s.id })
     const f = ops.finishDate(state, s.id)
     out.push({
@@ -31,22 +31,21 @@ export function calendar(state: ops.State): CalEvent[] {
       sub: f.finished ? 'Finished' : f.late === null ? s.project : f.late > 0 ? `${s.project}. Heading for ${shortDate(f.likely!, true)}` : `${s.project}. On time`,
     })
     if (f.likely && f.late! > 0) out.push({ key: `${s.id}-late`, date: f.likely, kind: 'late', title: `${s.name} likely to finish`, sub: `${f.late} days after handover date`, site: s.id })
+    const stop = ops.stopped(state, s.id)
+    if (stop) out.push({ key: `${s.id}-restart`, date: addDays(TODAY, ops.calendarDays(stop.days)), kind: 'stage', title: 'Work starts again', sub: `${s.name}, after ${stop.why.toLowerCase()}`, site: s.id })
     for (const item of ITEMS) {
       const k = ops.stockAt(state, s.id, item)
-      // Working days to calendar days: today is Saturday and Sunday is off.
-      if (k) out.push({ key: `${s.id}-${item}`, date: addDays(TODAY, k.days + Math.ceil(k.days / 6)), kind: 'truck', title: `${item[0].toUpperCase()}${item.slice(1)} truck`, sub: s.name, site: s.id, item })
+      if (k) out.push({ key: `${s.id}-${item}`, date: addDays(TODAY, ops.calendarDays(k.days)), kind: 'truck', title: `${item[0].toUpperCase()}${item.slice(1)} truck`, sub: s.name, site: s.id, item })
     }
   }
-  for (const r of ops.cashbook(state).rows) {
-    if (r.id === 'wages') out.push({ key: 'wages', date: TODAY, kind: 'wages', title: 'Weekly wages', sub: ops.rupees(r.amount) })
-    if (CASH.coming.some((c) => c.id === r.id)) {
-      out.push({ key: r.id, date: addDays(TODAY, r.inDays), kind: r.amount > 0 ? 'income' : 'bill', title: r.what, sub: `${r.amount > 0 ? '+' : ''}${ops.rupees(r.amount)}`, payment: r.id })
-    }
+  out.push({ key: 'wages', date: TODAY, kind: 'wages', title: 'Weekly wages', sub: ops.rupees(-ops.weeklyWages(state)) })
+  for (const p of ops.payments(state)) {
+    out.push({ key: p.id, date: addDays(TODAY, p.inDays), kind: p.amount > 0 ? 'income' : 'bill', title: p.what, sub: `${p.amount > 0 ? '+' : ''}${ops.rupees(p.amount)}`, payment: p.id })
   }
   const end = `${lastMonth(out)}-28`
   for (let d = addDays(TODAY, 7); d <= end; d = addDays(d, 7)) out.push({ key: `wages${d}`, date: d, kind: 'wages', title: 'Weekly wages', sub: 'Every Saturday' })
   for (const [date, name] of HOLIDAYS) out.push({ key: date, date, kind: 'holiday', title: name, sub: weekday(date) === 6 ? 'Holiday, on a Sunday' : 'Holiday' })
-  state.forEach((a, i) => { if (a.event) out.push({ key: `note${i}`, date: a.event.date, kind: 'note', title: a.event.title, sub: a.event.site ? ops.site(a.event.site).name : 'Your date', site: a.event.site }) })
+  state.forEach((a, i) => { if (a.event) out.push({ key: `note${i}`, date: a.event.date, kind: 'note', title: a.event.title, sub: a.event.site ? ops.site(state, a.event.site).name : 'Your date', site: a.event.site }) })
   const order: EventKind[] = ['holiday', 'finish', 'late', 'stage', 'note', 'wages', 'bill', 'income', 'truck']
   return out.sort((a, b) => a.date.localeCompare(b.date) || order.indexOf(a.kind) - order.indexOf(b.kind))
 }

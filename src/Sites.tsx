@@ -1,20 +1,22 @@
-import { SITES } from './data'
 import * as ops from './ops'
 import { Building } from './Building'
+import { Icon } from './Icon'
 import { Plate, useApp } from './shared'
 
 export function Sites() {
   const { state, open } = useApp()
-  const late = SITES.filter((s) => ops.project(state, s.id).behind > 3)
+  const sites = ops.sites(state)
+  const late = sites.filter((s) => ops.project(state, s.id).behind > 3)
   return (
     <>
       <div className="band">
-        <p className="figure"><b>{SITES.length - late.length}</b><span>of {SITES.length} sites<br />on schedule</span></p>
+        <p className="figure"><b>{sites.length - late.length}</b><span>of {sites.length} sites<br />on schedule</span></p>
+        <button className="onsea" onClick={() => open({ kind: 'start' })}><Icon name="plus" />Site</button>
       </div>
       <div className="paper">
         <p className="hint">Solid is built. The line shows how high the spending has reached.</p>
         <ul className="projects">
-          {SITES.map((s) => {
+          {sites.map((s) => {
             const p = ops.project(state, s.id)
             const heavy = p.spentPct - p.done > 5
             return (

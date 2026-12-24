@@ -10,7 +10,7 @@ import { useApp } from './shared'
 /** The site's own photo if there is one, otherwise the drawing. */
 export function SitePicture({ site }: { site: SiteId }) {
   const { state } = useApp()
-  const s = ops.site(site)
+  const s = ops.site(state, site)
   const cover = useCover(ofSite(site)) ?? s.photo
   const [broken, setBroken] = useState<string | null>(null)
   if (cover && cover !== broken) return <img className="scene real" src={cover} alt={`${s.name} site`} onError={() => setBroken(cover)} />
@@ -33,7 +33,7 @@ export type PhotoOf = { site: SiteId } | { worker: number }
 export function PhotoSheet({ of: about }: { of: PhotoOf }) {
   const { state } = useApp()
   const worker = 'worker' in about ? ops.person(state, about.worker) : null
-  const name = worker ? worker.name : ops.site((about as { site: SiteId }).site).name
+  const name = worker ? worker.name : ops.site(state, (about as { site: SiteId }).site).name
   const key = worker ? ofWorker(worker) : ofSite((about as { site: SiteId }).site)
   const photos = usePhotos(key)
   const cover = useCover(key)
