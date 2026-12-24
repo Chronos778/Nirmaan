@@ -1,6 +1,5 @@
-import { useId, type ReactNode } from 'react'
-import { type Item, type Site, type Trade } from './data'
-import { DRAWING } from './Building'
+import { useId } from 'react'
+import { type Item, type Trade } from './data'
 import { Helmet, Person } from './People'
 
 /* Pictures for the home screen. All drawn here, so they load with the app and work offline. */
@@ -103,70 +102,3 @@ export const CashArt = () => (
     <circle cx="51" cy="51" r="12" fill="#fff" opacity=".9" /><path d="M46 45h10M46 49.500h10M46 45h4a4.500 4.500 0 0 1 0 9h-4l7 5" fill="none" stroke="#24734a" strokeWidth="2.200" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 )
-
-// Site scenes, 360 by 180, ground at 152
-
-const Palm = ({ x, s = 1 }: { x: number; s?: number }) => (
-  <g transform={`translate(${x} 152) scale(${s})`}>
-    <path d="M-2 0C0-22 1-40 6-58l4 1C6-40 5-22 4 0Z" fill="#8a6a4a" />
-    {[-165, -130, -95, -55, -20, 15].map((a) => <path key={a} d="M0 0c10-9 24-9 34 2C24-1 12 2 0 0Z" fill={a % 2 ? '#3f8a55' : '#54a267'} transform={`translate(8 -58) rotate(${a})`} />)}
-  </g>
-)
-const Crane = ({ x }: { x: number }) => (
-  <g stroke="#e0a100" fill="none" strokeWidth="2.600" strokeLinejoin="round">
-    <path d={`M${x} 152V22M${x + 9} 152V22`} />
-    {Array.from({ length: 9 }, (_, i) => <path key={i} strokeWidth="1.600" d={`M${x} ${152 - i * 14}l9-14`} />)}
-    <path d={`M${x - 122} 22H${x + 42}M${x - 122} 22l126-12 38 12`} /><path d={`M${x - 92} 22v24`} stroke="#59625e" strokeWidth="1.500" />
-    <path d={`M${x + 26} 22h14v11h-14Z`} fill="#59625e" stroke="none" />
-  </g>
-)
-const Mixer = ({ x }: { x: number }) => (
-  <g transform={`translate(${x} 0)`}>
-    <path d="M6 150l10-20M34 150l-10-20" stroke="#59625e" strokeWidth="3.500" /><circle cx="8" cy="148" r="6" fill="#2c3533" />
-    <path d="M4 112l22-10 14 22-14 12-18-4Z" fill="#e8772e" /><path d="M4 112l22-10 3 5-22 11Z" fill="#c65c18" />
-  </g>
-)
-const Pile = ({ x }: { x: number }) => (
-  <g>{[[0, 0], [15, 0], [30, 0], [7, -10], [22, -10], [15, -20]].map(([a, b], i) => <path key={i} d={`M${x + a} ${142 + b}h14v9h-14Z`} fill={i % 2 ? '#c9794f' : '#b9683f'} />)}</g>
-)
-const Lorry = ({ x }: { x: number }) => (
-  <g transform={`translate(${x} 118)`}>
-    <path d="M0 4h40v24H0Z" fill="#ffcf24" /><path d="M42 10h13l9 10v8H42Z" fill="#2f7fb0" /><path d="M46 13h8l5 7H46Z" fill="#d9edf7" />
-    <circle cx="12" cy="30" r="6" fill="#2c3533" /><circle cx="52" cy="30" r="6" fill="#2c3533" />
-  </g>
-)
-
-const SCENE: Record<Site['kind'], { sky: [string, string]; hill: string; ground: string; back?: ReactNode; front: ReactNode; x: number }> = {
-  flats: { sky: ['#8fcbe8', '#e3f3f7'], hill: '#a9cdb0', ground: '#d9b98c', back: <Crane x={268} />, front: <><Palm x={42} s={1.150} /><Palm x={76} s={.8} /><Mixer x={300} /></>, x: 104 },
-  school: { sky: ['#ffd9a0', '#fff1d6'], hill: '#c3cf9a', ground: '#cfa678', front: <><Palm x={36} /><Pile x={288} /></>, x: 100 },
-  office: { sky: ['#a9c3ef', '#e9effb'], hill: '#9fbfb9', ground: '#c9c3b2', front: <><Lorry x={272} /><Palm x={48} s={.95} /></>, x: 104 },
-  shed: { sky: ['#f6b7a0', '#fde9dc'], hill: '#c6b9a4', ground: '#c79a72', front: <><Pile x={40} /><Mixer x={292} /></>, x: 104 },
-  clinic: { sky: ['#8ed6cc', '#e2f5f0'], hill: '#8fc4a0', ground: '#bfd19c', front: <><Palm x={44} s={1.100} /><Palm x={312} s={1.200} /><Palm x={286} s={.75} /></>, x: 106 },
-}
-
-/** A site as it stands today. The finished part is solid, the rest is a white outline. */
-export function Scene({ kind, done }: { kind: Site['kind']; done: number }) {
-  const id = useId()
-  const s = SCENE[kind]
-  const { top, art } = DRAWING[kind]
-  const line = 110 - (110 - top) * Math.min(1, done / 100)
-  return (
-    <svg className="scene" viewBox="0 0 360 180" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <defs>
-        <linearGradient id={`${id}s`} x1="0" y1="0" x2="0" y2="1"><stop stopColor={s.sky[0]} /><stop offset=".85" stopColor={s.sky[1]} /></linearGradient>
-        <clipPath id={`${id}c`}><rect x="-10" y={line} width="150" height="130" /></clipPath>
-      </defs>
-      <path d="M-200 -60h760v240h-760Z" fill={`url(#${id}s)`} />
-      <circle cx="318" cy="44" r="17" fill="#fff" opacity=".75" />
-      <path d="M-200 152V120c60-20 110-34 170-20s80 14 140-6 120-22 180 0 90 14 270 6v52Z" fill={s.hill} />
-      <path d="M-200 151h760v40h-760Z" fill={s.ground} />
-      {s.back}
-      <g transform={`translate(${s.x} 20) scale(1.200)`}>
-        <path d="M4 110c18 5 98 5 114 0l8 5H-2Z" opacity=".16" />
-        <g className="plan">{art}</g>
-        <g className="solid" clipPath={`url(#${id}c)`}>{art}</g>
-      </g>
-      {s.front}
-    </svg>
-  )
-}

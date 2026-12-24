@@ -70,15 +70,6 @@ button:disabled { cursor: default; }
 .north text { fill: var(--on-dark-2); font-size: 17px; font-weight: var(--w-strong); }
 
 /* Buildings */
-.building { display: block; width: 100%; height: auto; overflow: visible; }
-.building .plan * { fill: none; stroke: var(--plan); stroke-width: 0.900; stroke-dasharray: 2.500 2.500; }
-.building .solid .wall { fill: var(--wall); }
-.building .solid .slab { fill: none; stroke: var(--ink); stroke-width: 1.600; stroke-linecap: round; }
-.building .solid .win { fill: var(--glass); }
-.building .solid .cross { fill: var(--alert); }
-.building .ground { stroke: var(--ink); stroke-width: 2.500; stroke-linecap: round; }
-.building .level { fill: var(--ink); stroke: var(--ink); stroke-width: 1.400; stroke-linejoin: round; }
-.building .level.too { stroke: var(--alert); fill: var(--alert); }
 
 /* Rows used on every screen: a hairline that starts at the text, no boxes */
 .list li { position: relative; }

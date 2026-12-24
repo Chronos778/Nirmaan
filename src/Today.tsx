@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react'
 import { ITEMS, ITEM_NAME, TRADES, TRADE_NAME, type SiteId, type Trade } from './data'
-import { Building } from './Building'
 import { calendar } from './events'
 import { comingSoon, eventSheet } from './Calendar'
 import { dayName } from './dates'
@@ -36,7 +35,7 @@ function calmList(state: ops.State): Todo[] {
   const free = ops.headcount(state, 'camp')
   return [
     ...(lowest.balance >= 0 ? [{ key: 'cash', tone: 'cash' as const, flag: lowest.day, big: ops.rupees(lowest.balance), text: 'Lowest cash', sub: 'After wages and bills', art: <CashArt />, to: { kind: 'cash' } as Sheet }] : []),
-    ...(slow.p.behind > 0 ? [{ key: 'slow', tone: 'site' as const, flag: slow.s.name, big: `${slow.p.behind}%`, text: 'Behind plan', sub: slow.s.project, art: <Building kind={slow.s.kind} done={slow.p.done} spent={0} />, to: { kind: 'progress', site: slow.s.id } as Sheet }] : []),
+    ...(slow.p.behind > 0 ? [{ key: 'slow', tone: 'site' as const, flag: slow.s.name, big: `${slow.p.behind}%`, text: 'Behind plan', sub: slow.s.project, art: <SitePicture site={slow.s.id} />, to: { kind: 'progress', site: slow.s.id } as Sheet }] : []),
     { key: 'truck', tone: 'stock', flag: `${dayName(next.date)} ${Number(next.date.slice(8))}`, big: `${loads} ${loads === 1 ? 'truck' : 'trucks'}`, text: 'Next delivery', sub: '', art: <TruckArt />, to: { kind: 'stock', site: next.site!, item: next.item! } },
     { key: 'free', tone: 'roll', flag: 'Camp', big: `${free} free`, text: 'Can be sent', sub: '', art: <PairPortrait />, to: { kind: 'place', place: 'camp' } },
     { key: 'wages', tone: 'cash', flag: 'Today', big: `₹${(ops.weeklyWages(state) / 1e5).toFixed(2)} L`, text: 'Wages due', sub: '', art: <CashArt />, to: { kind: 'cash' } },

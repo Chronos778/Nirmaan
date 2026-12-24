@@ -4,7 +4,6 @@ import {
   type Item, type PlaceId, type Site, type SiteId, type Trade, type Worker,
 } from './data'
 import { ClipboardArt, ItemArt, Portrait } from './Art'
-import { Building } from './Building'
 import { calendar } from './events'
 import { addDays, daysBetween, longDate, shortDate } from './dates'
 import { Hat } from './Hat'
@@ -16,7 +15,7 @@ import { Face, PhotoSheet, SitePicture } from './SitePhotos'
 import { LAST_DATE } from './settle'
 import { setWho } from './store'
 import { TodoSheet } from './Today'
-import { cap, Confirm, hour, Pick, Plate, SitePick, Stepper, TradePick, useApp, type Sheet } from './shared'
+import { Bars, cap, Confirm, hour, Pick, Plate, SitePick, Stepper, TradePick, useApp, type Sheet } from './shared'
 
 export function SheetBody({ sheet }: { sheet: Sheet }) {
   const { state } = useApp()
@@ -665,7 +664,7 @@ function Progress({ site }: { site: SiteId }) {
   return (
     <>
       <h2>{s.name} progress</h2>
-      <div className="grow"><Building kind={s.kind} done={done} spent={p.spentPct} /></div>
+      <div className="soft"><Bars done={done} spent={p.spentPct} /></div>
       <Stepper label="Built" value={done} set={setDone} min={0} max={100} unit="%" />
       <p className="soft">Planned by now: {s.planned}%.</p>
       <Handover site={site} preview={done !== p.done ? ops.withProgress(state, site, done) : state} />

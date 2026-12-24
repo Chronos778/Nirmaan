@@ -31,7 +31,7 @@ npm run dev
 - `src/store.ts`: this device's copy of the list, what it still has to send, and its connection to the server.
 - `src/settle.ts`: checks every change that arrives and settles clashes, the same way on every screen.
 - `src/events.ts` and `src/Calendar.tsx`: every important date, worked out from the records.
-- `src/photos.ts` and `src/SitePhotos.tsx`: real site photos, saved in the browser. To ship a photo with the app instead, put it in `public/sites` and set `photo` on the site in `src/data.ts`.
+- `src/photos.ts` and `src/SitePhotos.tsx`: real site photos, saved in the browser. To ship a photo with the app instead, put it in `public/sites` and set `photo` on the site in `src/data.ts`. Until a site has its own photo it shows a sample from the same folder, picked by kind of building. Those samples are AI-generated, not real sites.
 - `src/geo.ts`: the coast and railway for the office map, from OpenStreetMap contributors (ODbL).
 - `src/People.tsx` and `src/Art.tsx`: the workers and other pictures, drawn in code so they work offline.
 

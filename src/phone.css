@@ -60,8 +60,8 @@
 .tile.cash { background: linear-gradient(160deg, #e2f4e8, #bfe3cb); color: #185236; }
 .tile.cash .art { right: 4px; bottom: 4px; width: 60px; height: 48px; }
 .tile.site { background: linear-gradient(160deg, #ece8f8, #d3caef); color: #3f2f74; }
-.tile.site .art { right: 2px; bottom: 3px; width: 62px; height: 54px; }
-.tile.site .level { display: none; }
+.tile.site .art { right: 8px; bottom: 8px; width: 72px; height: 50px; }
+.tile.site .scene { height: 100%; aspect-ratio: auto; border-radius: 10px; }
 /* The costliest problem is the loud one. */
 .tile.loud { background: radial-gradient(46px 52px at 74% 76%, rgb(255 214 190 / 0.6), transparent), linear-gradient(150deg, #d8452b, #a9260f); color: var(--on-dark); }
 .tile:active, .sitecard:active, .rounds button:active, .shortcuts button:active { transform: scale(0.98); }
@@ -98,11 +98,6 @@
 .sitecard { display: block; width: 100%; overflow: hidden; border-radius: 20px; background: var(--surface); box-shadow: 0 0 0 1px var(--hairline), 0 6px 20px rgb(23 33 31 / 0.09); }
 .photo { position: relative; display: block; }
 .scene { display: block; width: 100%; aspect-ratio: 2.050 / 1; }
-.scene .plan * { fill: rgb(255 255 255 / 0.28); stroke: #fff; stroke-width: 1; stroke-dasharray: 3 2; }
-.scene .solid .wall { fill: #e6d3b4; }
-.scene .solid .slab { fill: none; stroke: #6d5844; stroke-width: 1.800; stroke-linecap: round; }
-.scene .solid .win { fill: #2d6484; }
-.scene .solid .cross { fill: var(--alert); }
 .ribbon { position: absolute; left: 0; bottom: 12px; padding: 7px 13px 4px var(--s3); border-radius: 0 10px 10px 0; background: var(--alert); color: var(--on-dark); font-size: var(--t2); font-weight: var(--w-title); line-height: 1.15; }
 .ribbon small { display: block; font-size: var(--t1); font-weight: var(--w-text); }
 .ribbon.wait { background: var(--act); }
@@ -190,14 +185,14 @@
 .roll h2 span { margin-left: 4px; font-weight: var(--w-text); color: var(--ink-2); }
 
 /* Sites */
-.hint + .projects { margin-top: var(--s5); }
 .projects li + li { margin-top: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--hairline); }
-.projects button { display: grid; grid-template-columns: 45% 1fr; gap: var(--s5); align-items: end; width: 100%; }
-.facts { display: grid; gap: 2px; justify-items: start; font-size: var(--t2); line-height: 1.25; color: var(--ink-2); }
+.projects button { display: grid; grid-template-columns: 44% 1fr; gap: var(--s4); width: 100%; }
+.pic { position: relative; overflow: hidden; min-height: 150px; border-radius: 16px; }
+.pic .scene { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; object-fit: cover; }
+.facts { display: grid; align-content: center; gap: 4px; justify-items: start; font-size: var(--t2); line-height: 1.25; color: var(--ink-2); }
 .facts .bad { color: var(--alert); }
-.two { display: flex; gap: var(--s5); margin: 7px 0 3px; }
-.two b { display: block; font-size: var(--t5); line-height: 1; font-weight: var(--w-title); color: var(--ink); }
-.two .bad b { color: inherit; }
+.facts strong { margin-top: 5px; color: var(--ink); }
+.facts .built { width: 100%; }
 .warnline { margin-top: var(--s3); color: var(--alert); font-size: var(--t2); font-weight: var(--w-strong); }
 
 /* Stock */
@@ -537,7 +532,6 @@ img.scene { object-fit: cover; background: var(--surface-3); }
 .stepper button:disabled { background: var(--surface-2); color: var(--edge); }
 .stepper output { padding-inline: 8px; white-space: nowrap; text-align: center; font-size: var(--t5); font-weight: var(--w-title); }
 .stepper + .soft { font-size: var(--t2); }
-.grow { width: 70%; margin: var(--s2) auto 0; }
 .confirm { margin-top: var(--s6); }
 .confirm h3 { font-size: var(--t2); font-weight: var(--w-text); color: var(--ink-2); }
 .confirm li { position: relative; padding: 6px 0 4px 26px; line-height: 1.3; }

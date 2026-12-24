@@ -154,3 +154,11 @@ export function Confirm({ next, quiet, children }: { next: ops.State | null; qui
     </div>
   )
 }
+
+/** How much is built against how much of the budget is spent. Red when spending is well ahead. */
+export const Bars = ({ done, spent }: { done: number; spent: number }) => (
+  <>
+    <span className="built"><span>Built</span><i><u style={{ width: `${Math.min(100, done)}%` }} /></i><b>{done}%</b></span>
+    <span className={`built spent ${spent - done > 5 ? 'too' : ''}`}><span>Spent</span><i><u style={{ width: `${Math.min(100, spent)}%` }} /></i><b>{spent}%</b></span>
+  </>
+)

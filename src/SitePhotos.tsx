@@ -1,20 +1,19 @@
 import { useState } from 'react'
 import { WORKER_PHOTOS, type SiteId, type Trade, type Worker } from './data'
-import { Scene } from './Art'
 import { Hat } from './Hat'
 import { Icon } from './Icon'
 import * as ops from './ops'
 import { addPhotos, makeCover, ofSite, ofWorker, removePhoto, useCover, usePhotos } from './photos'
 import { useApp } from './shared'
 
-/** The site's own photo if there is one, otherwise the drawing. */
+/** The site's own photo if there is one, otherwise a sample photo of that kind of building, or of an empty plot when work has just begun. */
 export function SitePicture({ site }: { site: SiteId }) {
   const { state } = useApp()
   const s = ops.site(state, site)
   const cover = useCover(ofSite(site)) ?? s.photo
   const [broken, setBroken] = useState<string | null>(null)
-  if (cover && cover !== broken) return <img className="scene real" src={cover} alt={`${s.name} site`} onError={() => setBroken(cover)} />
-  return <Scene kind={s.kind} done={ops.project(state, site).done} />
+  if (cover && cover !== broken) return <img className="scene" src={cover} alt={`${s.name} site`} onError={() => setBroken(cover)} />
+  return <img className="scene" src={`/sites/${ops.project(state, site).done < 5 ? 'plot' : s.kind}.jpg`} alt="" />
 }
 
 /** A worker's own photo with their trade's helmet in the corner, otherwise just the helmet. */
@@ -89,7 +88,7 @@ export function PhotoSheet({ of: about }: { of: PhotoOf }) {
     <>
       <h2>{name} photos</h2>
       {buttons}
-      <p role="status" className={problem ? 'bad photostatus' : 'soft photostatus'}>{busy ? 'Adding…' : problem ?? (photos.length ? 'The cover shows on the home screen.' : 'No photos yet. Until you add one, the app shows a drawing.')}</p>
+      <p role="status" className={problem ? 'bad photostatus' : 'soft photostatus'}>{busy ? 'Adding…' : problem ?? (photos.length ? 'The cover shows on the home screen.' : 'No photos yet. Until you add one, the app shows a sample photo.')}</p>
       {photos.length > 0 && (
         <ul className="photogrid">
           {photos.map((p) => (

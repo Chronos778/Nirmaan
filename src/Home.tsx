@@ -3,7 +3,7 @@ import { ITEM_NAME, TRADES, TRADE_NAME, type PlaceId, type SiteId, type Trade, t
 import * as ops from './ops'
 import { Hat } from './Hat'
 import { LineMap } from './LineMap'
-import { useApp } from './shared'
+import { Bars, useApp } from './shared'
 import { Tray } from './Tray'
 
 const Trades = (t: Trade) => TRADE_NAME[t][1][0].toUpperCase() + TRADE_NAME[t][1].slice(1)
@@ -187,14 +187,12 @@ function Foot({ site, state }: { site?: SiteId; state: ops.State }) {
   if (!site) return <div className="foot"><p className="fact"><span>Paid to wait</span><b>{ops.rupees(ops.wagesAt(state, 'camp'))}</b></p></div>
   const cement = ops.stockAt(state, site, 'cement')
   const { done, spentPct: money, today } = ops.project(state, site)
-  const over = money - done > 5
   return (
     <div className="foot">
       <p className="fact"><span>Wages today</span><b>{ops.rupees(ops.wagesAt(state, site))}</b></p>
       <p className="fact"><span>All costs today</span><b>{ops.rupees(today)}</b></p>
       {cement && <p className="fact"><span>Cement</span><b className={cement.short ? 'bad' : ''}>{ops.qty(cement.have, 'cement')}</b></p>}
-      <div className="built"><span>Built</span><i><u style={{ width: `${done}%` }} /></i><b>{done}%</b></div>
-      <div className={`built spent ${over ? 'too' : ''}`}><span>Spent</span><i><u style={{ width: `${money}%` }} /></i><b>{money}%</b></div>
+      <Bars done={done} spent={money} />
     </div>
   )
 }
