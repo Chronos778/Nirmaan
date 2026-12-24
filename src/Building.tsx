@@ -7,7 +7,7 @@ const windows = (x0: number, y0: number, cols: number, rows: number, dx: number,
   ))
 
 /** Each project drawn front-on. `top` is the height the drawing starts at, so percent maps to real height. */
-const DRAWING: Record<Site['kind'], { top: number; art: ReactNode }> = {
+export const DRAWING: Record<Site['kind'], { top: number; art: ReactNode }> = {
   flats: { top: 6, art: <><path className="wall" d="M28 6h64v104H28Z" />{[20, 35, 50, 65, 80, 95].map((y) => <path key={y} className="slab" d={`M24 ${y}h72`} />)}{windows(34, 9, 4, 6, 14.500, 15, 8, 8)}</> },
   office: { top: 22, art: <><path className="wall" d="M22 22h76v88H22Z" />{[39.600, 57.200, 74.800, 92.400].map((y) => <path key={y} className="slab" d={`M22 ${y}h76`} />)}{windows(28, 26, 1, 5, 0, 17.600, 64, 9)}</> },
   school: { top: 50, art: <><path className="wall" d="M6 50h108v60H6Z" /><path className="slab" d="M3 80h114" />{windows(13, 57, 6, 1, 16.500, 0, 10, 14)}{windows(13, 88, 2, 1, 16.500, 0, 10, 14)}{windows(79, 88, 2, 1, 16.500, 0, 10, 14)}<path className="win" d="M52 88h16v22H52Z" /></> },

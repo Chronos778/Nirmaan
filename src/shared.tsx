@@ -20,6 +20,7 @@ export type Sheet =
   | { kind: 'who' }
   | { kind: 'report' }
   | { kind: 'cash' }
+  | { kind: 'todo' }
 
 interface AppValue {
   state: ops.State

@@ -5,14 +5,18 @@ import { Icon } from './Icon'
 import * as ops from './ops'
 import { cap, hour, useApp } from './shared'
 
-export function Workers() {
+/** A trade, or one of the two groups the home screen links to. */
+export type WorkerFilter = Trade | 'free' | 'absent' | null
+
+export function Workers({ start = null }: { start?: WorkerFilter }) {
   const { state, open } = useApp()
   const [find, setFind] = useState('')
-  const [trade, setTrade] = useState<Trade | null>(null)
+  const [only, setOnly] = useState<'free' | 'absent' | null>(start === 'free' || start === 'absent' ? start : null)
+  const [trade, setTrade] = useState<Trade | null>(start === 'free' || start === 'absent' ? null : start)
   const all = ops.everyone(state)
   const has = (w: Worker, t: Trade) => w.trade === t || w.also === t
   const text = find.trim().toLowerCase()
-  const shown = all.filter((w) => (!trade || has(w, trade)) && (!text || w.name.toLowerCase().includes(text)))
+  const shown = all.filter((w) => (only !== 'free' || (ops.isIn(state, w) && ops.whereIs(state, w) === 'camp')) && (only !== 'absent' || !ops.isIn(state, w)) && (!trade || has(w, trade)) && (!text || w.name.toLowerCase().includes(text)))
   const waiting = SITES.filter((s) => !ops.hasReported(state, s.id))
   const sure = all.filter((w) => ops.isIn(state, w) && (w.place === 'camp' || ops.hasReported(state, w.place))).length
 
@@ -40,7 +44,8 @@ export function Workers() {
             </button>
           ))}
         </div>
-        {!shown.length && <p className="empty">Nobody matches. Clear the name or the trade.</p>}
+        {only && <button className="filter" onClick={() => setOnly(null)}>{only === 'free' ? 'Free today' : 'Absent today'}<Icon name="close" /></button>}
+        {!shown.length && <p className="empty">Nobody matches. Clear the name or the filter.</p>}
         <div className="roll">
           {PLACES.map((p) => <Group key={p} place={p} list={shown.filter((w) => ops.whereIs(state, w) === p)} />)}
         </div>

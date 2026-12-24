@@ -1,4 +1,7 @@
 /* Wide office view */
+.office { --band: var(--on-dark); --band-2: var(--on-dark-2); --band-well: var(--well); --band-act: var(--on-dark); --segment: var(--well); }
+.office .segment { color: var(--on-dark); }
+.office .band { padding: var(--s3) var(--s5) var(--s5); }
 .office .top { position: relative; z-index: 2; display: flex; align-items: center; gap: var(--s8); height: 57px; padding: 0 var(--s6); background: var(--sea); color: var(--on-dark); }
 @media (min-width: 1361px) { .office.on-today .top { background: none; } }
 .office .brand { font-size: 23px; font-weight: var(--w-title); font-stretch: 116%; letter-spacing: -0.02em; }

@@ -11,6 +11,7 @@
   --surface-2: #f3f5ee;
   --surface-3: #e7ebde;
   --hairline: #e4e8dc;
+  --line: #d3d9cf;
   --edge: #87918b;
 
   /* Text */
@@ -31,6 +32,7 @@
   --alert-wash: #fdeee9;
   --alert-soft: #efb9ab;
   --fine: #24734a;
+  --fine-wash: #e5f4ea;
 
   /* Map and drawings */
   --sea: #1d6a99;

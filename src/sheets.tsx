@@ -8,6 +8,7 @@ import { Hat } from './Hat'
 import { Icon } from './Icon'
 import { CashAlert, CashSteps } from './Money'
 import * as ops from './ops'
+import { TodoSheet } from './Today'
 import { cap, Confirm, hour, Pick, Plate, SitePick, Stepper, TradePick, useApp, type Sheet } from './shared'
 
 export function SheetBody({ sheet }: { sheet: Sheet }) {
@@ -23,6 +24,7 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
     case 'late': return <Late />
     case 'payment': return <Payment id={sheet.id} />
     case 'hire': return <Hire />
+    case 'todo': return <TodoSheet />
     case 'report': return <Report />
     case 'cash': return <><h2>Cash coming up</h2><CashAlert /><CashSteps /></>
   }
