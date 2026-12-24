@@ -146,7 +146,7 @@
 .hatrow button { display: grid; justify-items: center; padding: 9px 1px 6px; border-radius: var(--r-card); font-size: var(--t1); line-height: 1.2; color: var(--ink-2); }
 .hatrow .hat { width: 36px; height: 24px; }
 .hatrow b { margin-top: 5px; font-size: var(--t3); color: var(--ink); }
-.hatrow span { font-stretch: 84%; }
+.hatrow span { font-stretch: 80%; white-space: nowrap; }
 .hatrow [aria-pressed='true'] { background: var(--act-wash); color: var(--act); }
 .hatrow [aria-pressed='true'] b { color: var(--act); }
 .roll section { padding-top: var(--s5); }
@@ -310,6 +310,7 @@
 .confirm .btn { margin-top: var(--s4); }
 
 @media (max-width: 345px) {
+  .hatrow span { font-stretch: 75%; font-size: 12px; }
   .tile { height: 126px; }
   .tile b { font-size: var(--t4); }
   .tile .art { width: 66px; height: 66px; }

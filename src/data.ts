@@ -90,7 +90,7 @@ export const SITES: Site[] = [
     stock: { cement: { have: 40, perDay: 35, days: 2 }, steel: { have: 900, perDay: 200, days: 3 }, blocks: { have: 2600, perDay: 700, days: 3 } },
   },
   {
-    id: 'palghar', name: 'Palghar', marathi: 'पालघर', project: 'Office building', today: 'Stair plaster, pipes', railMin: 36,
+    id: 'palghar', name: 'Palghar', marathi: 'पालघर', project: 'Office building', today: 'Stair plaster', railMin: 36,
     need: need(6, 1, 1, 2, 3, 6), attendance: { by: 'Imran Shaikh', at: '8:05' },
     kind: 'office', workDone: 78, planned: 80, due: 'February 2027',
     budget: 16000000, spent: 12320000, received: 12800000,
