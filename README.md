@@ -20,7 +20,7 @@ npm run dev
 - `src/ops.ts`: every rule and calculation. Each change is one entry in a list, and headcount, stock, wages and cash are worked out from the records plus that list.
 - `src/store.ts`: keeps today's changes in the browser. A shared server would replace only this file.
 - `src/geo.ts`: the coast and railway for the office map, from OpenStreetMap contributors (ODbL).
-- `src/Art.tsx`: the pictures on the home screen, drawn in code so they work offline.
+- `src/People.tsx` and `src/Art.tsx`: the workers and other pictures, drawn in code so they work offline.
 
 ## Assumptions
 

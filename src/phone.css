@@ -39,19 +39,19 @@
 .flag { margin-left: calc(var(--s3) * -1); padding: 6px 13px 3px var(--s3); border-radius: 0 0 14px 0; background: var(--place); color: var(--ink); font-size: var(--t1); font-weight: var(--w-title); line-height: 1.2; }
 .tile b { margin-top: 9px; font-size: 22px; line-height: 1.1; font-weight: var(--w-title); letter-spacing: -0.01em; white-space: nowrap; }
 .tile strong { font-size: var(--t2); }
-.tile small { max-width: 56%; margin-top: 5px; font-size: var(--t1); line-height: 1.2; opacity: 0.86; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.tile .art { position: absolute; right: -4px; bottom: 0; width: 84px; height: 84px; }
+.tile small { max-width: 50%; margin-top: 5px; font-size: var(--t1); line-height: 1.2; opacity: 0.86; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.tile .art { position: absolute; right: -11px; bottom: 0; width: 53%; max-width: 104px; aspect-ratio: 200 / 194; }
 .art svg { display: block; width: 100%; height: 100%; }
 .tile.people { background: linear-gradient(160deg, #fde4dc, #f8c5b7); color: #7c1d0c; }
 .tile.stock { background: linear-gradient(160deg, #fdf0d2, #f6d998); color: #5e4207; }
-.tile.stock .art { right: 6px; bottom: 5px; width: 74px; height: 67px; }
+.tile.stock .art { right: 6px; bottom: 5px; width: 80px; height: 72px; aspect-ratio: auto; }
 .tile.roll { background: linear-gradient(160deg, #e0eefa, #bddaf0); color: #12456b; }
-.tile.roll .art { right: 6px; bottom: -8px; width: 68px; height: 77px; }
+.tile.roll .art { right: 6px; bottom: -8px; width: 68px; height: 77px; aspect-ratio: auto; }
 .tile.cash { background: linear-gradient(160deg, #e2f4e8, #bfe3cb); color: #185236; }
-.tile.cash .art { right: 5px; bottom: 5px; width: 78px; height: 62px; }
+.tile.cash .art { right: 5px; bottom: 5px; width: 78px; height: 62px; aspect-ratio: auto; }
 /* The costliest problem is the loud one. */
-.tiles li:first-child .tile.people { background: linear-gradient(150deg, #d8452b, #ad2811); color: var(--on-dark); }
-.tiles li:first-child .tile.people small { opacity: 1; }
+.tile.loud { background: radial-gradient(70px 80px at 84% 62%, rgb(255 214 190 / 0.62), transparent), linear-gradient(150deg, #d8452b, #a9260f); color: var(--on-dark); }
+.tile.loud small { opacity: 1; }
 .tile:active, .sitecard:active, .rounds button:active { transform: scale(0.98); }
 
 .rounds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 4px; margin: var(--s3) -4px 0; }
@@ -82,7 +82,7 @@
 .info .foot.bad { color: var(--alert); }
 .end-note { padding-top: var(--s5); font-size: var(--t1); text-align: center; }
 .mini { flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding: 5px; overflow: hidden; border-radius: 14px; background: #fbd8cd; }
-.mini svg { width: 38px; height: 38px; }
+.mini svg { width: 42px; height: 42px; }
 .mini.stock { background: #fbe9c0; } .mini.roll { background: #d3e6f6; } .mini.cash { background: #d3ecdb; }
 .list li:has(.mini) + li::before { left: 64px; }
 .filter { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: var(--s3); padding: 2px 10px 0 var(--s4); border-radius: var(--r-full); background: var(--act); color: var(--on-dark); font-size: var(--t2); font-weight: var(--w-strong); }
@@ -313,10 +313,9 @@
   .hatrow span { font-stretch: 75%; font-size: 12px; }
   .tile { height: 126px; }
   .tile b { font-size: var(--t4); }
-  .tile .art { width: 66px; height: 66px; }
-  .tile.stock .art { width: 62px; height: 56px; }
-  .tile.roll .art { width: 48px; height: 54px; bottom: -4px; }
-  .tile.cash .art { width: 60px; height: 48px; }
+  .tile.stock .art { width: 62px; height: 56px; aspect-ratio: auto; }
+  .tile.roll .art { width: 48px; height: 54px; bottom: -4px; aspect-ratio: auto; }
+  .tile.cash .art { width: 60px; height: 48px; aspect-ratio: auto; }
 }
 /* On a laptop the app sits as a phone-sized sheet, not a stretched column. */
 @media (min-width: 620px) {

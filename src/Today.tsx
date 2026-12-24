@@ -12,7 +12,7 @@ interface Todo { key: string; tone: 'people' | 'stock' | 'roll' | 'cash'; flag: 
 /** Everything waiting for a decision, most costly first. */
 export function todoList(state: ops.State): Todo[] {
   const list: Todo[] = ops.decisions(state).map((d) => {
-    if (d.kind === 'cash') return { key: 'cash', tone: 'cash', flag: d.day, big: ops.rupees(d.short), text: 'cash short', sub: 'Bills come before income', art: <CashArt />, to: { kind: 'cash' } }
+    if (d.kind === 'cash') return { key: 'cash', tone: 'cash', flag: d.day, big: ops.rupees(d.short), text: 'Cash short', sub: 'Bills due first', art: <CashArt />, to: { kind: 'cash' } }
     const s = ops.site(d.site)
     if (d.kind === 'gap') return { key: d.site + d.trade, tone: 'people', flag: s.name, big: `${d.short} short`, text: cap(TRADE_NAME[d.trade][d.short === 1 ? 0 : 1]), sub: s.today, art: <WorkerArt trade={d.trade} />, to: { kind: 'place', place: d.site } }
     return { key: d.site + d.item, tone: 'stock', flag: s.name, big: ops.qty(d.short, d.item), text: `${ITEM_NAME[d.item]} short`, sub: `Truck ${cap(ops.stockAt(state, d.site, d.item)!.truck)}`, art: <ItemArt item={d.item} />, to: { kind: 'stock', site: d.site, item: d.item } }
@@ -54,9 +54,9 @@ export function Today({ showWorkers }: { showWorkers: (f: WorkerFilter) => void 
               {todo.length > 4 && <button className="textbtn" onClick={() => open({ kind: 'todo' })}>See all</button>}
             </header>
             <ul className="tiles">
-              {tiles.map((t) => (
+              {tiles.map((t, i) => (
                 <li key={t.key}>
-                  <button className={`tile ${t.tone}`} onClick={() => open(t.to)}>
+                  <button className={`tile ${t.tone} ${i === 0 && todo.length > 0 && t.tone !== 'roll' ? 'loud' : ''}`} onClick={() => open(t.to)}>
                     <span className="flag">{t.flag}</span>
                     <b>{t.big}</b><strong>{t.text}</strong><small>{t.sub}</small>
                     <span className="art">{t.art}</span>

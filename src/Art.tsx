@@ -1,52 +1,19 @@
 import { useId, type ReactNode } from 'react'
 import { type Item, type Site, type Trade } from './data'
 import { DRAWING } from './Building'
-import { HatShape } from './Hat'
+import { Helmet, Person } from './People'
 
 /* Pictures for the home screen. All drawn here, so they load with the app and work offline. */
 
-const SKIN = ['#a9714b', '#8a5636', '#c08a5f', '#7a4a2e']
 const DISC: Record<Trade, string> = {
   mason: '#e3e8ec', bar: '#fbdcd3', carpenter: '#d5ecd9', electrician: '#d6e4fa', plumber: '#ecdfd1', helper: '#fdeebd',
 }
-const LOOK: Record<Trade, { skin: number; shirt: string; vest: string; face: 'moustache' | 'plain' | 'beard' | 'woman' }> = {
-  mason: { skin: 1, shirt: '#51708a', vest: '#ff8b2b', face: 'moustache' },
-  bar: { skin: 0, shirt: '#3f4f59', vest: '#d9e021', face: 'beard' },
-  carpenter: { skin: 2, shirt: '#8a5a3c', vest: '#ff8b2b', face: 'plain' },
-  electrician: { skin: 0, shirt: '#33557f', vest: '#d9e021', face: 'moustache' },
-  plumber: { skin: 3, shirt: '#5e7f78', vest: '#ff8b2b', face: 'plain' },
-  helper: { skin: 2, shirt: '#b2486a', vest: '#d9e021', face: 'woman' },
-}
-
-/** Head and shoulders in an 80 by 80 box. */
-export function Bust({ trade }: { trade: Trade }) {
-  const { skin, shirt, vest, face } = LOOK[trade]
-  const tone = SKIN[skin]
-  return (
-    <g>
-      {face === 'woman' && <path d="M24 34c-3 12-2 20 2 26h28c4-6 5-14 2-26Z" fill="#2a1d18" />}
-      <path d="M7 82c0-17 12-25 33-25s33 8 33 25Z" fill={shirt} />
-      <path d="M33 46h14v11c0 5-3 8-7 8s-7-3-7-8Z" fill={tone} />
-      <path d="M33 51c4 4 10 4 14 0v4c-4 4-10 4-14 0Z" opacity=".22" />
-      <path d="M17 82V60.500l12-3.200L40 72l11-14.700 12 3.200V82Z" fill={vest} />
-      <path d="M17 73h15.500l4 5H17ZM63 73H47.500l-4 5H63Z" fill="#fbf8e6" />
-      <ellipse cx="40" cy="37" rx="13.500" ry="15.500" fill={tone} />
-      {face === 'beard' && <path d="M27 39c0 10 5 14.500 13 14.500S53 49 53 39c-2 5-5 6-13 6s-11-1-13-6Z" fill="#2a1d18" />}
-      <circle cx="34.500" cy="37.500" r="1.700" fill="#1d1513" /><circle cx="45.500" cy="37.500" r="1.700" fill="#1d1513" />
-      {face === 'moustache' && <path d="M32.500 45.500c2-3 5.500-3 7.500-1.200 2-1.800 5.500-1.800 7.500 1.200-3 1.400-5.500 1-7.500-.3-2 1.300-4.500 1.700-7.500.3Z" fill="#2a1d18" />}
-      {face !== 'moustache' && <path d="M35.500 45.500c2.500 2.200 6.500 2.200 9 0" fill="none" stroke={face === 'beard' ? '#f0d9c8' : '#5b2f20'} strokeWidth="1.700" strokeLinecap="round" />}
-      {face === 'woman' && <circle cx="40" cy="33.800" r="1.200" fill="#bf3018" />}
-      <g transform="translate(18.800 7.500) scale(1.180)"><HatShape trade={trade} /></g>
-    </g>
-  )
-}
-
 export function Portrait({ trade }: { trade: Trade }) {
   const id = useId()
   return (
     <svg className="portrait" viewBox="0 0 80 80" aria-hidden="true">
       <clipPath id={id}><circle cx="40" cy="40" r="40" /></clipPath>
-      <g clipPath={`url(#${id})`}><path d="M0 0h80v80H0Z" fill={DISC[trade]} /><Bust trade={trade} /></g>
+      <g clipPath={`url(#${id})`}><path d="M0 0h80v80H0Z" fill={DISC[trade]} /><g transform="translate(-8.500 -1.500) scale(.485)"><Person trade={trade} /></g></g>
     </svg>
   )
 }
@@ -59,7 +26,7 @@ export function PairPortrait() {
       <clipPath id={id}><circle cx="40" cy="40" r="40" /></clipPath>
       <g clipPath={`url(#${id})`}>
         <path d="M0 0h80v80H0Z" fill="#cfe5f1" />
-        <g transform="translate(27 16) scale(.8)"><Bust trade="helper" /></g><g transform="translate(-6 16) scale(.8)"><Bust trade="mason" /></g>
+        <g transform="translate(20 6) scale(.400)"><Person trade="carpenter" /></g><g transform="translate(-18 11) scale(.400)"><Person trade="helper" /></g>
       </g>
     </svg>
   )
@@ -71,25 +38,29 @@ export const HookPortrait = () => (
     <circle cx="40" cy="40" r="40" fill="#e9ebe4" />
     <path d="M14 26h52" stroke="#a8815a" strokeWidth="7" strokeLinecap="round" />
     <path d="M40 26v7" stroke="#59625e" strokeWidth="3.500" strokeLinecap="round" />
-    <g transform="translate(17.500 31) scale(1.250)" opacity=".85"><HatShape trade="mason" /></g>
+    <g transform="translate(8 25) scale(.320)"><Helmet trade="mason" /></g>
   </svg>
 )
 
 // Tile pictures, each in a 100 by 90 box standing on its bottom edge
 
-export const WorkerArt = ({ trade }: { trade: Trade }) => <svg viewBox="0 0 80 80" aria-hidden="true"><Bust trade={trade} /></svg>
+export const WorkerArt = ({ trade }: { trade: Trade }) => <svg viewBox="0 6 200 194" aria-hidden="true"><Person trade={trade} /></svg>
 
 const Sack = ({ x, y, dark }: { x: number; y: number; dark?: boolean }) => (
   <g transform={`translate(${x} ${y})`}>
-    <path d="M3 2c14-3 29-3 43 0 3 7 3 15 0 22-14 3-29 3-43 0C0 17 0 9 3 2Z" fill={dark ? '#b9ad97' : '#d8cdb8'} />
-    <path d="M3 2c2 7 2 15 0 22M46 2c-2 7-2 15 0 22" fill="none" stroke="#8f836c" strokeWidth="1.500" />
-    <path d="M15 8h19v10H15Z" fill="#2f7f5b" /><path d="M18 13h13" stroke="#fff" strokeWidth="2" />
+    <path d="M3 2.500C7 .5 12 1.500 17 .8c10-1 20-.8 29 1.700 4 6 4 16 .5 22.500-6 2-12 1.200-18 1.700-9 .6-17 .3-25-1.700C-.5 18.500-.5 9 3 2.500Z" fill={dark ? '#c4b496' : '#dccdb0'} />
+    <path d="M3.500 25c8 2 16 2.300 25 1.700 6-.5 12 .3 18-1.700 1.500-2.500 2.300-5.500 2.600-8.700C40 21 14 22 .6 16.500 1 19.700 2 22.700 3.500 25Z" fill="#6d5a3a" opacity=".3" />
+    <path d="M4 4c8-2 30-2 41 0" fill="none" stroke="#fff" strokeWidth="1.600" strokeLinecap="round" opacity=".55" />
+    <path d="M6 2c-2.500 7-2.500 16 0 23M43.500 2c2.500 7 2.500 16 0 23" fill="none" stroke="#7b6a4b" strokeWidth="1.300" strokeDasharray="2 1.500" />
+    <path d="M8 8c2 3 2 8 .5 12M41.500 7c-2 3-2 8-.5 12" fill="none" stroke="#8a7753" strokeWidth="1" strokeLinecap="round" opacity=".7" />
+    <path d="M13 6.500h24v14H13Z" fill="#1f7350" /><path d="M13 6.500h24v4.500H13Z" fill="#d6402b" />
+    <text x="25" y="17.800" textAnchor="middle" fontSize="6.200" fontWeight="800" fill="#fff" letterSpacing=".2">50 kg</text><path d="M17 8.800h16" stroke="#fff" strokeWidth="1.500" opacity=".9" />
   </g>
 )
 export function ItemArt({ item }: { item: Item }) {
   return (
     <svg viewBox="0 0 100 90" aria-hidden="true">
-      {item === 'cement' && <><Sack x={0} y={63} dark /><Sack x={50} y={63} /><Sack x={25} y={37} /></>}
+      {item === 'cement' && <><ellipse cx="50" cy="88.500" rx="50" ry="2.500" fill="#4d3a10" opacity=".25" /><Sack x={0} y={63} dark /><Sack x={50} y={63} /><Sack x={25} y={37} /></>}
       {item === 'steel' && [0, 1, 2, 3, 4, 5, 6].map((i) => (
         <g key={i}><path d={`M${4 + i * 3} ${84 - i * 7}L${88 + i} ${52 - i * 7}`} stroke={i % 2 ? '#8a5340' : '#a7644c'} strokeWidth="6" strokeLinecap="round" /><circle cx={4 + i * 3} cy={84 - i * 7} r="3" fill="#d99a80" /></g>
       ))}
@@ -101,9 +72,19 @@ export function ItemArt({ item }: { item: Item }) {
 }
 export const ClipboardArt = () => (
   <svg viewBox="0 0 80 90" aria-hidden="true">
-    <rect x="8" y="10" width="62" height="78" rx="7" fill="#a8703f" /><rect x="14" y="18" width="50" height="66" rx="3" fill="#fff" />
-    <rect x="26" y="4" width="26" height="14" rx="5" fill="#59625e" />
-    {[31, 47, 63].map((y, i) => <g key={y}><circle cx="24" cy={y} r="5" fill={i < 2 ? '#2f8f5b' : '#e2e5de'} />{i < 2 && <path d={`M21.500 ${y}l2 2 3.500-4`} fill="none" stroke="#fff" strokeWidth="1.800" />}<path d={`M34 ${y}h${i === 1 ? 17 : 23}`} stroke="#b9c1bc" strokeWidth="4" strokeLinecap="round" /></g>)}
+    <rect x="7" y="10" width="62" height="82" rx="6" fill="#94602f" /><rect x="7" y="10" width="59" height="82" rx="6" fill="#b87d47" />
+    <path d="M10 30c0-9 1-14 3-17M63 88V20" fill="none" stroke="#fff" strokeWidth="1.200" opacity=".3" />
+    <path d="M14 19h45v71H14Z" fill="#5f3d1c" opacity=".35" /><path d="M13 17h45v73H13Z" fill="#fff" /><path d="M58 17v73h-5c2-24 2-48 0-73Z" fill="#dfe5e8" />
+    <path d="M22 9h27l4 8v5H18v-5Z" fill="#7d898f" /><path d="M22 9h27l1.500 3h-30Z" fill="#c9d2d6" /><circle cx="35.500" cy="8" r="5.500" fill="#939fa5" /><circle cx="35.500" cy="8" r="2.300" fill="#4d575c" /><path d="M18 20h35v2H18Z" fill="#4d575c" />
+    <path d="M18 28h22" stroke="#1a6694" strokeWidth="3" strokeLinecap="round" />
+    {[38, 50, 62, 74].map((y, i) => (
+      <g key={y}>
+        <rect x="17" y={y - 4} width="8" height="8" rx="1.800" fill={i < 3 ? '#24895a' : '#fff'} stroke={i < 3 ? '#24895a' : '#9aa5a0'} strokeWidth="1.200" />
+        {i < 3 && <path d={`M18.800 ${y}l1.900 2 3.200-4`} fill="none" stroke="#fff" strokeWidth="1.600" strokeLinecap="round" strokeLinejoin="round" />}
+        <path d={`M29 ${y - 1.500}h${[20, 16, 22, 14][i]}`} stroke="#6f7c78" strokeWidth="1.800" strokeLinecap="round" /><path d={`M29 ${y + 2.500}h${[12, 14, 10, 9][i]}`} stroke="#c3ccc8" strokeWidth="1.500" strokeLinecap="round" />
+      </g>
+    ))}
+    <g transform="rotate(24 62 60)"><path d="M59 26h7v42h-7Z" fill="#1d5f8c" /><path d="M59 26h2.300v42H59Z" fill="#5fa3cd" /><path d="M59 24c0-3 7-3 7 0v5h-7Z" fill="#123f5e" /><path d="M59 68h7l-3.500 9Z" fill="#e7c79a" /><path d="M61.500 74h2l-1 3Z" fill="#17211f" /></g>
   </svg>
 )
 export const CashArt = () => (
