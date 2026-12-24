@@ -20,6 +20,7 @@ export type Sheet =
   | { kind: 'buy'; site?: SiteId; item?: Item }
   | { kind: 'stop'; site?: SiteId }
   | { kind: 'start' }
+  | { kind: 'spot'; site: SiteId }
   | { kind: 'hire' }
   | { kind: 'who' }
   | { kind: 'report' }

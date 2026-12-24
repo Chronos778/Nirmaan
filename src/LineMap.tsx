@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PlaceId, Trade } from './data'
-import { HIGHWAY, ISLANDS, RAIL, RIVERS, SEA, SMALL_STATIONS, STATION } from './geo'
+import { HIGHWAY, ISLANDS, RAIL, RIVERS, SEA, SMALL_STATIONS } from './geo'
 import * as ops from './ops'
 import { HatShape } from './Hat'
+import { stationAt } from './spot'
 
 const VIEW = { x: 40, y: 8, w: 1484, h: 470 }
 const FLOOR = VIEW.y + VIEW.h
 /** Where each place sits, and how high its name goes. A second site at a station stands beside the first, and a name that would run into another moves up a line. */
 export function pins(state: ops.State) {
   const spot = new Map<PlaceId, { x: number; y: number; name: number }>()
-  const at = (name: string) => STATION[name.toLowerCase()] ?? SMALL_STATIONS.find(([n]) => n === name)!.slice(1) as [number, number]
   const used: Record<number, number> = {}
   const names: { x: number; y: number; half: number }[] = []
   // Sites from the records go first, so it's the new one that moves.
   for (const s of [...ops.sites(state)].sort((a, b) => Number(!!a.stop) - Number(!!b.stop))) {
-    const [x0, y] = at(s.stop ?? s.id)
+    const [x0, y] = stationAt(s.stop ?? s.id)
     const n = used[x0] ?? 0, x = x0 + n * 28
     used[x0] = n + 1
     const name = { x, y: -20, half: s.name.length * 5.5 + 5 }
@@ -22,7 +22,7 @@ export function pins(state: ops.State) {
     names.push({ ...name, y: y + name.y })
     spot.set(s.id, { x, y, name: name.y })
   }
-  const [x, y] = at('palghar')
+  const [x, y] = stationAt('palghar')
   spot.set('camp', { x, y, name: 0 })
   return spot
 }
@@ -57,7 +57,7 @@ export function LineMap({ state, route, trip }: Props) {
       }
     }
     setAt(Object.fromEntries(places.map((p) => [p, best[p].len])))
-  }, [places.join()])
+  }, [places.map((p) => spot.get(p)!.x).join(), places.join()])
 
   const lit = route && at[route.from] !== undefined && at[route.to] !== undefined
     ? [at[route.from]!, at[route.to]!].sort((a, b) => a - b) : null

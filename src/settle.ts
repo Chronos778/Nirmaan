@@ -1,6 +1,7 @@
 import { ITEMS, KIND_NAME, STOPS, TODAY, TRADES } from './data'
 import { addDays } from './dates'
 import * as ops from './ops'
+import { validSpot } from './spot'
 
 /*
  * The list of changes comes from several phones over the site wifi, so nothing in it is taken on trust: one wrong value
@@ -23,6 +24,8 @@ const place: Check = (v, s) => v === 'camp' || site(v, s)
 const workerId: Check = (v, s) => !!ops.person(s, v)
 const item = oneOf(ITEMS), trade = oneOf(TRADES)
 const rupees = num(0, 1e10), qty = num(0, 1e6), days = num(-60, 60)
+/** Comes only with the records, never from a phone. */
+const never: Check = (v) => v === undefined
 const stock = maybe(shape({ have: qty, perDay: num(1, 1e6), days: num(0, 60) }))
 
 const valid = shape({
@@ -41,10 +44,12 @@ const valid = shape({
   event: maybe(shape({ date, title: text, site: maybe(site) })),
   progress: maybe(shape({ site, done: num(0, 100) })),
   stop: maybe(shape({ site, why: text, days: num(0, 60) })),
-  hired: maybe(each(shape({ id: num(1, Number.MAX_SAFE_INTEGER), name: text, trade, place, present: yesNo, daysThisWeek: num(0, 7) }))),
+  spot: maybe(shape({ site, at: validSpot })),
+  hired: maybe(each(shape({ id: num(1, Number.MAX_SAFE_INTEGER), name: text, trade, place, present: yesNo, daysThisWeek: num(0, 7), past: never }))),
   opened: maybe(shape({
     id: (v) => /^site\d+$/.test(v), name: text, marathi: text, project: text, today: text, stop: oneOf(STOPS.map(([name]) => name)), kind: oneOf(Object.keys(KIND_NAME)),
     railMin: num(0, 500), workDone: num(0, 100), planned: num(0, 99), finish: date, budget: num(1, 1e12), spent: rupees, received: rupees,
+    spot: maybe(validSpot), started: never, history: never, photo: never,
     stages: each(each(text)), attendance: shape({ by: text, at: text }),
     need: shape(Object.fromEntries(TRADES.map((t) => [t, num(0, 500)]))), stock: shape(Object.fromEntries(ITEMS.map((i) => [i, stock]))),
   })),

@@ -441,6 +441,9 @@ img.scene { object-fit: cover; background: var(--surface-3); }
 .fixrow .btn { flex: none; padding-inline: 13px; white-space: nowrap; }
 .fixes > .btn.go { margin-top: 10px; }
 .otherlist { padding: 0 12px 6px; }
+.chooseworker { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--t2); margin-top: 10px; }
+.chooseworker span { font-size: var(--t1); color: var(--ink-2); }
+.otherlist .came { margin-top: 2px; font-size: 14px; }
 .otherlist .why { margin: 0 0 4px; font-size: var(--t2); line-height: 1.35; color: var(--ink-2); }
 
 .crewlist { margin-top: 4px; }
@@ -565,7 +568,89 @@ img.scene { object-fit: cover; background: var(--surface-3); }
 .thencrew b { align-self: end; font-size: var(--t3); }
 .thencrew span { align-self: start; color: var(--ink-2); }
 
+/* Where a site is: the ground around its station, with the site's own sign planted on the spot */
+.sitefields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+.sitefields select { width: 100%; height: 48px; padding-inline: 12px 6px; border-radius: 14px; font: inherit; color: var(--ink); border: 1px solid var(--edge); background: var(--surface); }
+.location header h3 { font-size: var(--t4); line-height: 1.2; font-weight: var(--w-title); }
+.location header { display: flex; justify-content: space-between; align-items: center; }
+.location header .textbtn { margin-block: -10px; }
+.sitemap { position: relative; overflow: hidden; margin-top: 10px; border-radius: var(--r-card); background: var(--land); font-size: var(--t1); line-height: 1.2; }
+.sitemap.picking { cursor: crosshair; }
+.sitemap .nomap { display: grid; align-content: center; height: 100%; text-align: center; padding-inline: var(--s5); font-size: var(--t2); }
+.sitemap .provider, .sitemap:has(.livemap.on) .basic { display: none; }
+.sitemap:has(.livemap.on) .provider { display: inline; }
+.sitemap > svg { display: block; width: 100%; height: 100%; }
+.sitemap > svg path { vector-effect: non-scaling-stroke; }
+.sitemap .shallow { stroke-width: 9; }
+.sitemap .river { stroke-width: 3; }
+.sitemap .lane { fill: none; stroke: var(--surface); stroke-width: 2; opacity: 0.8; }
+.sitemap .road-edge { stroke-width: 5.5; }
+.sitemap .road { stroke-width: 3.8; }
+.sitemap .road-edge.main { stroke-width: 8; }
+.sitemap .road.main { stroke-width: 6; }
+.sitemap .rail { stroke-width: 4; }
+.sitemap .sleepers { stroke-width: 2; stroke-dasharray: 7 7; }
+.anchor { position: absolute; }
+.stationdot { position: absolute; width: 14px; height: 14px; margin: -7px; border: 3px solid var(--ink); border-radius: 50%; background: var(--surface); }
+.stationdot b { position: absolute; left: 13px; top: -5px; white-space: nowrap; text-shadow: 0 0 3px var(--surface), 0 0 3px var(--surface), 0 0 3px var(--surface), 0 0 6px var(--surface); }
+.stationdot.left b { left: auto; right: 13px; }
+.pin { position: absolute; display: grid; justify-items: center; width: max-content; transform: translate(-50%, -100%); pointer-events: none; }
+.pin .plate, .pin .plate:not(:has([lang])) { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 2px solid var(--surface); border-radius: 9px; box-shadow: var(--lift); font-size: var(--t2); }
+.pin::before { content: ''; position: absolute; bottom: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--surface); }
+.pin::after { content: ''; width: 3px; height: 15px; background: var(--ink); }
+.sitemap small { position: absolute; right: 0; bottom: 0; border-start-start-radius: 6px; background: rgb(255 255 255 / 0.93); padding: 3px 10px 2px 6px; font-size: 11px; color: var(--ink-2); }
+.sitemap a { color: inherit; text-decoration: none; }
+/* The live map, over the drawn one once it has loaded */
+.livemap { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
+.livemap > div { position: absolute; inset: 0; font: inherit; }
+.livemap.on { visibility: visible; }
+.picking .livemap.on { pointer-events: auto; }
+.picking .livemap .maplibregl-canvas-container { cursor: crosshair; }
+.livemap .maplibregl-ctrl-group button { width: 40px; height: 40px; }
+.spotline { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-top: 12px; line-height: 1.25; }
+.spotline .btn { flex: none; gap: 7px; padding-inline: 17px 20px; text-decoration: none; }
+.spotline .icon { width: 20px; height: 20px; margin-top: -2px; }
+.spothint { display: flex; gap: 6px; min-height: 22px; margin-top: 10px; font-size: var(--t2); line-height: 1.3; }
+.spothint .icon { width: 18px; height: 18px; }
+.spothint:not(.bad) .icon { color: var(--act); }
+.location .field input { height: 46px; }
+.location .field input[aria-invalid=true] { border-color: var(--alert); }
+
+/* Attendance on past projects */
+.came b { color: var(--ink); }
+.came { display: block; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.pastwork summary small { margin-left: 8px; font-weight: var(--w-text); font-size: var(--t1); color: var(--ink-2); }
+.pastwork li .main { font-size: 14px; }
+.pastwork li .main b { font-size: 16px; }
+.pastwork { margin-top: var(--s4); border-radius: var(--r-card); background: var(--surface-2); font-size: var(--t2); line-height: 1.25; color: var(--ink-2); }
+.pastwork .jobcount { white-space: nowrap; }
+.pastwork summary { display: flex; align-items: center; gap: 14px; padding: 11px 14px 11px 12px; border-radius: inherit; list-style: none; cursor: pointer; }
+.pastwork summary::-webkit-details-marker { display: none; }
+.pastwork summary:hover { background: var(--surface-3); }
+.pastwork .main { flex: 1; }
+.pastwork .main b { display: block; font-size: var(--t3); color: var(--ink); }
+.pastwork .icon { width: 20px; color: var(--act); transition: transform 0.15s; }
+.pastwork[open] summary { border-radius: var(--r-card) var(--r-card) 0 0; }
+.pastwork[open] .icon { transform: rotate(90deg); }
+.ring { flex: none; width: 54px; height: 54px; }
+.ring circle { fill: none; stroke: var(--line); stroke-width: 5; }
+.ring circle + circle { stroke: var(--sea); stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; }
+.ring text { font-size: 14px; font-weight: var(--w-title); fill: var(--ink); text-anchor: middle; }
+.pastwork li { display: flex; align-items: center; gap: 14px; margin: 0 14px 0 12px; padding: 9px 0 8px; border-top: 1px solid var(--line); }
+.pastwork img { flex: none; width: 54px; height: 42px; border-radius: 9px; object-fit: cover; }
+.pastwork .end { text-align: right; font-size: var(--t1); white-space: nowrap; }
+.pastwork .end b { display: block; font-size: var(--t3); color: var(--ink); }
+.pastwork > p { padding: 2px 14px 12px 12px; font-size: var(--t1); }
+
 @media (max-width: 365px) {
+  .sitefields select { padding-inline: 6px 0; font-size: 16px; }
+  .otherlist .list li > button { gap: 10px; }
+  .otherlist .list .hat { width: 34px; }
+  .pastwork summary .main { font-size: var(--t1); }
+  .pastwork li, .pastwork summary { gap: 9px; }
+  .pastwork img { width: 40px; height: 40px; }
+  .pastwork li .main { font-size: var(--t1); }
   .thencrew { grid-template-columns: 1fr 1fr; }
   .ptop:has(.logo) { column-gap: 8px; }
   .logo { width: 36px; height: 36px; }

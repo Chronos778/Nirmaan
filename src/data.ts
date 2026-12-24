@@ -49,6 +49,9 @@ export type PlaceId = SiteId | 'camp'
 /** One past month: percent built and rupees spent by its end, and the usual crew on a day. */
 export interface Month { month: string; built: number; spent: number; crew: Record<Trade, number>; what: string; photo?: string }
 
+/** Latitude and longitude, in the order Google Maps shows them. */
+export type Spot = [lat: number, lng: number]
+
 export interface Site {
   id: SiteId
   name: string
@@ -60,6 +63,9 @@ export interface Site {
   railMin: number
   /** Nearest station, from STOPS, for a site that isn't named after its own. */
   stop?: string
+  /** Exactly where it is. Left out until someone sets it. */
+  spot?: Spot
+  sampleSpot?: boolean
   need: Record<Trade, number>
   /** Who sent this morning's attendance, or null if nothing has arrived. */
   attendance: { by: string; at: string } | null
@@ -90,7 +96,7 @@ const need = (mason: number, bar: number, carpenter: number, electrician: number
 // In order along the Virar to Dahanu Road line.
 export const SITES: Site[] = [
   {
-    id: 'virar', name: 'Virar', marathi: 'विरार', project: 'Flats, second floor', today: 'Slab pour at 2\u00a0pm', railMin: 0,
+    id: 'virar', name: 'Virar', marathi: 'विरार', project: 'Flats, second floor', today: 'Slab pour at 2\u00a0pm', railMin: 0, sampleSpot: true, spot: [19.45844, 72.79784],
     need: need(5, 8, 6, 1, 1, 8), attendance: { by: 'Ganesh Patil', at: '8:12' },
     kind: 'flats', workDone: 46, planned: 52, finish: '2027-06-30', started: '2026-06-08',
     history: [
@@ -106,7 +112,7 @@ export const SITES: Site[] = [
     stock: { cement: { have: 140, perDay: 45, days: 2 }, steel: { have: 5200, perDay: 1400, days: 3 }, blocks: { have: 1800, perDay: 450, days: 2 } },
   },
   {
-    id: 'saphale', name: 'Saphale', marathi: 'सफाळे', project: 'ZP school, first floor', today: 'Block walls', railMin: 20,
+    id: 'saphale', name: 'Saphale', marathi: 'सफाळे', project: 'ZP school, first floor', today: 'Block walls', railMin: 20, sampleSpot: true, spot: [19.57371, 72.81118],
     need: need(6, 2, 2, 1, 1, 7), attendance: { by: 'Sunita Raut', at: '8:20' },
     kind: 'school', workDone: 61, planned: 60, finish: '2027-04-15', started: '2026-07-13',
     history: [
@@ -121,7 +127,7 @@ export const SITES: Site[] = [
     stock: { cement: { have: 40, perDay: 35, days: 2 }, steel: { have: 900, perDay: 200, days: 3 }, blocks: { have: 2600, perDay: 700, days: 3 } },
   },
   {
-    id: 'palghar', name: 'Palghar', marathi: 'पालघर', project: 'Office building', today: 'Stair plaster', railMin: 36,
+    id: 'palghar', name: 'Palghar', marathi: 'पालघर', project: 'Office building', today: 'Stair plaster', railMin: 36, sampleSpot: true, spot: [19.70352, 72.78118],
     need: need(6, 1, 1, 2, 3, 6), attendance: { by: 'Imran Shaikh', at: '8:05' },
     kind: 'office', workDone: 78, planned: 80, finish: '2027-02-20', started: '2026-05-15',
     history: [
@@ -138,7 +144,7 @@ export const SITES: Site[] = [
     stock: { cement: { have: 90, perDay: 25, days: 3 }, steel: { have: 400, perDay: 60, days: 4 }, blocks: { have: 500, perDay: 80, days: 5 } },
   },
   {
-    id: 'boisar', name: 'Boisar', marathi: 'बोईसर', project: 'MIDC factory shed', today: 'Footings F9 to F14', railMin: 48,
+    id: 'boisar', name: 'Boisar', marathi: 'बोईसर', project: 'MIDC factory shed', today: 'Footings F9 to F14', railMin: 48, sampleSpot: true, spot: [19.7906, 72.73933],
     need: need(3, 5, 4, 0, 0, 6), attendance: { by: 'Prakash Sahu', at: '8:31' },
     kind: 'shed', workDone: 22, planned: 20, finish: '2027-09-30', started: '2026-10-17',
     history: [
@@ -150,7 +156,7 @@ export const SITES: Site[] = [
     stock: { cement: { have: 180, perDay: 20, days: 5 }, steel: { have: 6800, perDay: 1100, days: 4 } },
   },
   {
-    id: 'dahanu', name: 'Dahanu', marathi: 'डहाणू', project: 'Health centre', today: 'Wiring, fittings', railMin: 72,
+    id: 'dahanu', name: 'Dahanu', marathi: 'डहाणू', project: 'Health centre', today: 'Wiring, fittings', railMin: 72, sampleSpot: true, spot: [19.98889, 72.72821],
     need: need(2, 0, 1, 3, 2, 4), attendance: null,
     kind: 'clinic', workDone: 90, planned: 97, finish: '2027-01-09', started: '2025-10-01',
     history: [
@@ -198,6 +204,9 @@ export const STAKES: Record<string, { by: number; risk: string; cost: number }> 
   },
 }
 
+/** A finished project someone worked on: the days the site was open, and how many of those they came. */
+export interface Past { name: string; kind: Site['kind']; from: string; to: string; days: number; came: number }
+
 export interface Worker {
   id: number
   name: string
@@ -206,6 +215,9 @@ export interface Worker {
   place: PlaceId
   present: boolean
   daysThisWeek: number
+  /** Latest first. Left out for someone new. */
+  past?: Past[]
+  samplePast?: boolean
 }
 
 const crew: [PlaceId, Trade, string][] = [
@@ -248,6 +260,18 @@ const SECOND_SKILL: Record<string, Trade> = {
   'Hari Swain': 'plumber',
 }
 
+/** Finished projects, latest first, two going on at a time. */
+const DONE: Omit<Past, 'came'>[][] = [
+  [{ name: 'Vasai Road flats', kind: 'flats', from: '2025-06', to: '2026-04', days: 262 }, { name: 'Vangaon health centre', kind: 'clinic', from: '2025-06', to: '2026-02', days: 205 }],
+  [{ name: 'Naigaon offices', kind: 'office', from: '2024-08', to: '2025-05', days: 238 }, { name: 'Kelve Road school', kind: 'school', from: '2024-08', to: '2025-05', days: 226 }],
+  [{ name: 'Nalasopara flats', kind: 'flats', from: '2023-10', to: '2024-07', days: 241 }, { name: 'Umroli godown', kind: 'shed', from: '2023-12', to: '2024-07', days: 198 }],
+]
+/** Made-up attendance on them. Put the organiser's here instead, or leave `past` out and the app says there is no record. */
+const pastOf = (id: number) => DONE.flatMap((two, i): Past[] => {
+  const p = two[((id * 7 + i * 3) % 5) >> 1]
+  return p ? [{ ...p, came: Math.round(p.days * (0.98 - ((id * 37 + i * 11) % 13 + (id % 7 === 4 ? 13 : 0)) / 100)) }] : []
+})
+
 let nextId = 1
 export const WORKERS: Worker[] = crew.flatMap(([place, trade, names]) =>
   names.split(', ').map((raw) => {
@@ -256,7 +280,7 @@ export const WORKERS: Worker[] = crew.flatMap(([place, trade, names]) =>
     const id = nextId++
     // Six-day week, Monday to Saturday. About one in nine missed a day.
     const daysThisWeek = 6 - (id % 9 === 0 ? 1 : 0) - (present ? 0 : 1)
-    return { id, name, trade, also: SECOND_SKILL[name], place, present, daysThisWeek }
+    return { id, name, trade, also: SECOND_SKILL[name], place, present, daysThisWeek, past: pastOf(id), samplePast: true }
   }),
 )
 

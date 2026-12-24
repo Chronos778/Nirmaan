@@ -32,7 +32,8 @@ npm run dev
 - `src/settle.ts`: checks every change that arrives and settles clashes, the same way on every screen.
 - `src/events.ts` and `src/Calendar.tsx`: every important date, worked out from the records.
 - `src/photos.ts` and `src/SitePhotos.tsx`: real site photos, saved in the browser. To ship a photo with the app instead, put it in `public/sites` and set `photo` on the site in `src/data.ts`. Until a site has its own photo it shows a sample from the same folder, picked by kind of building. Those samples are AI-generated, not real sites.
-- `src/geo.ts`: the coast and railway for the office map, from OpenStreetMap contributors (ODbL).
+- `src/geo.ts`: the coast, railway and main roads for the maps, from OpenStreetMap contributors (ODbL).
+- `src/SiteMap.tsx`: the map in New site and on each site page. MapLibre loads [OpenFreeMap](https://openfreemap.org/) street tiles on demand. If street tiles or WebGL are unavailable, the app can still place a pin using the local roads in `src/geo.ts`. Directions opens Google Maps with the saved coordinates.
 - `src/People.tsx` and `src/Art.tsx`: the workers and other pictures, drawn in code so they work offline.
 
 ## Assumptions
@@ -47,5 +48,9 @@ npm run dev
 - A stopped site needs nobody and uses no material. Its people are still paid and can be sent elsewhere, and its finish moves by the days lost.
 - A new site starts with no people and no material.
 - A site's timeline takes past months from the records and draws the plan as a straight line from the start to today. Coming stages slip or gain in step with the likely finish, at the cost per percent so far. The sample months and their photos are made up.
+- A new site can start without a pin. Tap the map, enter latitude and longitude, or paste a full Google Maps URL containing coordinates. Short links need to be expanded in Maps first. Pins sync through the same changes list as other updates.
+- Station distances are approximate straight lines. Within 25 km of the line a pin sets the closest listed station for new trips. Farther away, the existing station stays in use and the app flags the estimate. The office overview shows the rail stops. The local map has detailed roads only near the nine stations.
+- Replace the made-up site pins in `spot` and remove `sampleSpot` when loading real coordinates.
+- Worker attendance divides total days attended by total working days across finished projects. It never changes suggestions. Replace `pastOf(id)` with actual project records and remove `samplePast` when loading real data. Omit `past` for a worker without a record.
 - A project's likely finish assumes the rest goes at the pace achieved so far, compared with its plan.
 - Stock is short when it runs out before the next truck. Sunday is off.

@@ -1,7 +1,8 @@
+import { nearLine, nearestStation } from './spot'
 import { addDays, addMonths, daysBetween, shortDate } from './dates'
 import {
-  CAMP, CASH, DAY_RATE, ITEMS, ITEM_NAME, ITEM_UNIT, NOW, RULES, SITES, STAKES, TODAY, TRADES, TRADE_NAME, WORKERS,
-  type Item, type Month, type Payment, type PlaceId, type Site, type SiteId, type Trade, type Worker,
+  CAMP, CASH, DAY_RATE, ITEMS, ITEM_NAME, ITEM_UNIT, NOW, RULES, SITES, STAKES, STOPS, TODAY, TRADES, TRADE_NAME, WORKERS,
+  type Item, type Month, type Payment, type PlaceId, type Site, type SiteId, type Spot, type Trade, type Worker,
 } from './data'
 
 /*
@@ -28,6 +29,8 @@ export interface Action {
   progress?: { site: SiteId; done: number }
   /** Working days stopped, counting today. Zero means work has started again. */
   stop?: { site: SiteId; why: string; days: number }
+  /** Where a site is, set or corrected today. */
+  spot?: { site: SiteId; at: Spot }
   hired?: Worker[]
   opened?: Site
 }
@@ -53,8 +56,19 @@ function once<T>(work: (state: State) => T) {
 // Words and numbers
 
 /** Every site along the line, south to north, with any that started today. */
-export const sites: (state: State) => readonly Site[] = once((state) =>
-  [...SITES, ...state.flatMap((a) => a.opened ?? [])].sort((a, b) => a.railMin - b.railMin))
+export const sites: (state: State) => readonly Site[] = once((state) => {
+  const pins = new Map<SiteId, Spot>()
+  for (const a of state) if (a.spot) pins.set(a.spot.site, a.spot.at)
+  // Derive the station and travel time from the latest pin. Undo restores the previous route too.
+  return [...SITES, ...state.flatMap((a) => a.opened ?? [])].map((s) => {
+    const spot = pins.get(s.id)
+    if (!spot) return s
+    const moved = { ...s, spot, sampleSpot: false }
+    const stop = nearestStation(spot)
+    if (!nearLine(spot, stop) || stop === (s.stop ?? s.name)) return moved
+    return { ...moved, stop, railMin: STOPS.find(([name]) => name === stop)![1] }
+  }).sort((a, b) => a.railMin - b.railMin)
+})
 export const site = (state: State, id: SiteId): Site => sites(state).find((s) => s.id === id)!
 /** Left to right on screen. The camp sits next to Palghar, where it is. */
 export function places(state: State): PlaceId[] {
@@ -109,9 +123,17 @@ export function stopped(state: State, id: PlaceId) {
   const stop = state.findLast((a) => a.stop?.site === id)?.stop
   return stop?.days ? stop : null
 }
+/** Exactly where a site is, or undefined until someone sets it. */
+export const spotOf = (state: State, id: SiteId) => site(state, id)?.spot
 export const workToday = (state: State, id: SiteId) => {
   const stop = stopped(state, id)
   return stop ? `Stopped, ${stop.why.toLowerCase()}` : site(state, id).today
+}
+
+/** How often someone came, over all their finished projects. Shown beside them, never used to pick who goes. */
+export function record(w: Worker) {
+  const past = w.past ?? [], days = past.reduce((n, p) => n + p.days, 0), came = past.reduce((n, p) => n + p.came, 0)
+  return days ? { days, came, pct: Math.round((came / days) * 100) } : null
 }
 
 export interface Placed { worker: Worker; as: Trade; move?: Move }
@@ -295,13 +317,15 @@ export const withBill = (state: State, what: string, amount: number, inDays: num
     { bill: { id: `bill${newId()}`, what, amount, inDays, site: id } })
 export const withStop = (state: State, id: SiteId, why: string, days: number) =>
   add(state, `${site(state, id).name} ${days ? `stopped for ${dayCount(days)}, ${why.toLowerCase()}` : 'started again'}`, { stop: { site: id, why, days } })
-export function withSite(state: State, s: Pick<Site, 'name' | 'kind' | 'project' | 'railMin' | 'stop' | 'need' | 'finish' | 'budget' | 'stock'>): State {
+export function withSite(state: State, s: Pick<Site, 'name' | 'kind' | 'project' | 'railMin' | 'stop' | 'spot' | 'need' | 'finish' | 'budget' | 'stock'>): State {
   const opened: Site = {
     ...s, id: `site${newId()}`, marathi: '', today: 'Setting up', attendance: { by: '', at: '' },
     workDone: 0, planned: 0, stages: [], spent: 0, received: 0,
   }
   return add(state, `New site, ${s.name}`, { opened })
 }
+export const withSpot = (state: State, id: SiteId, at: Spot) =>
+  add(state, `${site(state, id).name} location set`, { spot: { site: id, at } })
 export const withExpense = (state: State, id: SiteId, kind: string, amount: number) =>
   add(state, `${kind} for ${site(state, id).name}, ${rupees(amount)}`, { expense: { site: id, kind, amount } })
 export const withEvent = (state: State, date: string, title: string, id?: SiteId) =>

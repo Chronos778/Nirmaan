@@ -14,6 +14,8 @@ const PATHS = {
   roll: 'M9 6h11M9 12h11M9 18h6M4 6l1 1 1.500-2M4 12l1 1 1.500-2M4 18l1 1 1.500-2',
   rise: 'M4 20h16M7 20v-5M12 20V10M17 20V4',
   rupee: 'M7 4.500h10M7 9h10M7 4.500h3.500a4.500 4.500 0 0 1 0 9H7l7 6.500',
+  pin: 'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
+  go: 'M20.5 3.5 3.5 10.5l7 3 3 7Z',
 } as const
 export type IconName = keyof typeof PATHS
 export const Icon = ({ name }: { name: IconName }) => (

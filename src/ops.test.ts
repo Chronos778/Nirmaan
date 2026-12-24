@@ -5,6 +5,7 @@ import { addDays, addMonths, daysBetween, monthGrid, weekday } from './dates'
 import { pins } from './LineMap'
 import * as ops from './ops'
 import { settle } from './settle'
+import { fromStation, nearestStation, readSpot } from './spot'
 
 const total = (s: ops.State) => ops.places(s).reduce((n, p) => n + ops.headcount(s, p), 0)
 const id = (n: string) => WORKERS.find((w) => w.name === n)!.id
@@ -277,7 +278,9 @@ test('a change this app could not have written never reaches a calculation', () 
     { ...base, bill: { id: 'b', what: 'b', amount: -1, inDays: 1e9 } }, { ...base, event: { date: '9999-01-01', title: 'x' } },
     { ...base, moves: [{ workerId: 9999, from: 'camp', to: 'virar', as: 'bar', arrives: 600, cost: 0 }] }, { ...base, opened: { id: 'site1' } },
     { ...base, delivery: { site: 'virar', item: 'gold', days: 1 } }, { ...base, label: { evil: true } }, { ...base, moves: undefined },
-    { ...base, opened: { ...umroli([])[0].opened, stop: 'Nowhere' } },
+    { ...base, opened: { ...umroli([])[0].opened, stop: 'Nowhere' } }, { ...base, opened: { ...umroli([])[0].opened, history: 5 } },
+    { ...base, spot: { site: 'virar', at: [72.8, 19.46] } }, { ...base, opened: { ...umroli([])[0].opened, spot: ['bad', 72.8] } },
+    { ...base, spot: { site: 'virar', at: [19.46] } }, { ...base, spot: { site: 'virar', at: [192.8, 19.46] } }, { ...base, hired: [{ ...WORKERS[0], id: 9999, past: 5 }] },
   ] as unknown as ops.Entry[]
   const s = settle(bad)
   expect(s).toHaveLength(bad.length - 1)
@@ -304,6 +307,7 @@ test('everything the app writes is accepted when it comes back', () => {
   s = ops.withEvent(s, '2027-01-12', 'Client visit')
   s = ops.withProgress(s, 'virar', 50)
   s = ops.withStop(s, 'virar', 'No power', 2)
+  s = ops.withSpot(s, at, [19.76, 72.75])
   const sent = JSON.parse(JSON.stringify(s.map((a, i) => ({ ...a, id: `${i}`, by: 'x', at: i }))))
   expect(settle(sent).filter((a) => a.lost)).toEqual([])
   expect(ops.cashbook(settle(sent))).toEqual(ops.cashbook(s))
@@ -405,6 +409,65 @@ test('the timeline follows what is reported and copes with new and finished site
   const id = opened[0].opened!.id
   expect(ops.timeline(opened, id).map((p) => p.when)).toEqual(['now'])
   expect(ops.timeline(ops.withProgress(opened, id, 10), id).at(-1)).toMatchObject({ what: 'Handover', built: 100 })
+})
+
+test('a real place lands where it belongs on the close-up map', () => {
+  // Stations as OpenStreetMap has them.
+  const known = { Virar: [19.45531, 72.81182], Saphale: [19.57713, 72.82188], Palghar: [19.69789, 72.77189], Boisar: [19.79849, 72.76145], Vangaon: [19.88299, 72.76317], Dahanu: [19.99152, 72.74341] } as const
+  for (const [name, [lat, lng]] of Object.entries(known)) expect(fromStation([lat, lng], name).text).toBe(`At ${name} station`)
+  expect(fromStation([19.69789, 72.77189], 'Boisar').text).toBe('11.2 km south of Boisar station')
+  for (const s of SITES) { expect(fromStation(s.spot!, s.name).km).toBeLessThan(5); expect(nearestStation(s.spot!)).toBe(s.name) }
+})
+
+test('a spot is read from whatever people paste out of Google Maps', () => {
+  for (const t of ['19.45844, 72.79784', ' (19.458440, 72.797840) ', 'https://www.google.com/maps/@19.45844,72.79784,17z', 'https://maps.google.com/?q=19.45844%2C72.79784&z=17',
+    'https://www.google.com/maps/place/Site/@19.4,72.7,14z/data=!4m6!3m5!8m2!3d19.45844!4d72.79784!16s']) expect(readSpot(t), t).toEqual({ spot: [19.45844, 72.79784] })
+  expect(readSpot(' ')).toEqual({})
+  expect(readSpot('https://maps.app.goo.gl/AbC123').problem).toContain('short link')
+  expect(readSpot('near the temple').problem).toContain('two numbers')
+  expect(readSpot('72.79784, 19.45844').problem).toContain('Check the numbers')
+})
+
+test('the last spot set for a site is the one that counts', () => {
+  expect(ops.spotOf([], 'virar')).toEqual(SITES[0].spot)
+  expect(ops.spotOf(ops.withSpot(ops.withSpot([], 'virar', [19.46, 72.8]), 'virar', [19.47, 72.81]), 'virar')).toEqual([19.47, 72.81])
+  const opened = umroli([]), id = opened[0].opened!.id
+  expect(ops.spotOf(opened, id)).toBeUndefined()
+  expect(ops.spotOf(ops.withSpot(opened, id, [19.76, 72.75]), id)).toEqual([19.76, 72.75])
+})
+
+test('a pin on a new site travels with it, and its later edits disappear if the site is undone', () => {
+  const state = ops.withSite([], { ...umroli([])[0].opened!, spot: [19.76, 72.75] })
+  const id = state[0].opened!.id
+  const sent = ops.withSpot(state, id, [19.46, 72.8]).map((a, i) => ({ ...a, id: String(i), by: 'Office', at: i }))
+  expect(ops.spotOf(settle(sent), id)).toEqual([19.46, 72.8])
+  expect(ops.spotOf(settle(sent.slice(0, 1)), id)).toEqual([19.76, 72.75])
+  const undone = settle(sent.slice(1))
+  expect(undone[0].lost).toContain('no longer here')
+  expect(ops.sites(undone)).toEqual(SITES)
+})
+
+test('moving a pin to another station updates the railway and undo restores it', () => {
+  const opened = umroli([]), id = opened[0].opened!.id
+  const changed = ops.withSpot(opened, id, [19.46, 72.8])
+  expect(ops.site(changed, id)).toMatchObject({ stop: 'Virar', railMin: 0, spot: [19.46, 72.8] })
+  expect(pins(changed).get(id)!.x).toBeLessThan(pins(changed).get('saphale')!.x)
+  expect(ops.site(changed.slice(0, -1), id)).toMatchObject({ stop: 'Umroli', railMin: 42 })
+  expect(ops.spotOf(opened, id)).toBeUndefined()
+})
+
+test('pins accept whole numbers and directions links without guessing from stray text', () => {
+  expect(readSpot('20, 73').spot).toEqual([20, 73])
+  expect(readSpot('https://www.google.com/maps/dir/?api=1&origin=19.4,72.6&destination=19.46%2C72.8').spot).toEqual([19.46, 72.8])
+  for (const t of ['119.46, 72.8', '19.46, 272.8', '19.4,72.8 garbage', '19.4,72.8,5', '19,']) expect(readSpot(t).problem).toBeTruthy()
+})
+
+test('an attendance record adds up over all past projects, and a new worker has none', () => {
+  const job = { name: 'x', kind: 'flats', from: '2025-01', to: '2025-06' } as const
+  expect(ops.record({ ...WORKERS[0], past: [{ ...job, days: 100, came: 90 }, { ...job, days: 300, came: 210 }] })).toEqual({ days: 400, came: 300, pct: 75 })
+  expect(ops.record(ops.everyone(ops.withHire([], 'New Person', 'mason', 'camp')).at(-1)!)).toBe(null)
+  expect(ops.record({ ...WORKERS[0], past: [] })).toBeNull()
+  for (const p of WORKERS.flatMap((w) => w.past!)) expect(p.days > 0 && p.came >= 0 && p.came <= p.days && p.from < p.to && p.to < TODAY).toBe(true)
 })
 
 test('fix all sends nobody twice, opens no new gap and undoes in one step', () => {

@@ -10,7 +10,7 @@ interface Props {
 /** Always at the bottom: the person you picked up, or the cash that is left. */
 export function Tray({ state, worker, send, hover, close, undo, money }: Props) {
   if (worker) {
-    const at = ops.whereIs(state, worker)
+    const at = ops.whereIs(state, worker), past = ops.record(worker)
     return (
       <div className="tray" role="dialog" aria-label={`Send ${worker.name}`}>
         <div className="who">
@@ -18,6 +18,7 @@ export function Tray({ state, worker, send, hover, close, undo, money }: Props) 
           <div>
             <strong>{worker.name}</strong>
             <span>{TRADE_NAME[worker.trade][0]}{worker.also && `, also ${TRADE_NAME[worker.also][0]}`}</span>
+            {past && <span className="came">{past.pct}% past attendance{worker.samplePast && ' (sample)'}</span>}
           </div>
         </div>
         <div className="sendto">

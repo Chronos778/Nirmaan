@@ -1,0 +1,73 @@
+import { Map as Live, Marker, NavigationControl } from 'maplibre-gl'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import type { Spot } from './data'
+
+const lngLat = ([lat, lng]: Spot): [number, number] => [lng, lat]
+
+interface Props {
+  centre: Spot
+  spot?: Spot
+  pick?: (spot: Spot) => void
+  pin: ReactNode
+}
+
+/** Keep the basic map usable while street tiles load, and if the connection or WebGL fails. */
+export default function LiveMap({ centre, spot, pick, pin }: Props) {
+  const box = useRef<HTMLDivElement>(null), tap = useRef(pick)
+  const [map, setMap] = useState<Live | null>(null)
+  useEffect(() => { tap.current = pick })
+
+  useEffect(() => {
+    let live: Live
+    try {
+      live = new Live({
+        container: box.current!, style: 'https://tiles.openfreemap.org/styles/bright',
+        center: lngLat(spot ?? centre), zoom: spot ? 14.1 : 13.1,
+        interactive: !!pick, attributionControl: false, scrollZoom: false,
+        dragRotate: false, pitchWithRotate: false, touchPitch: false, doubleClickZoom: false,
+      })
+    } catch { return }
+    let failed = false
+    const fallback = () => { failed = true; setMap(null) }
+    live.on('error', fallback)
+    live.on('webglcontextlost', fallback)
+    live.once('load', () => { if (!failed) setMap(live) })
+    if (pick) {
+      live.touchZoomRotate.disableRotation()
+      live.addControl(new NavigationControl({ showCompass: false }))
+      live.on('click', ({ lngLat }) => tap.current?.([+lngLat.lat.toFixed(5), +lngLat.wrap().lng.toFixed(5)]))
+    }
+    return () => { failed = true; live.remove() }
+  }, [])
+
+  // Preserve pan and zoom when dropping a pin. Bring it back into view after a paste or a tap near the edge.
+  useEffect(() => {
+    if (!map) return
+    const center = lngLat(spot ?? centre)
+    const { x, y } = map.project(center)
+    const { clientWidth: w, clientHeight: h } = map.getContainer()
+    if (!spot) map.jumpTo({ center, zoom: 13.1 })
+    else if (!tap.current || !map.getBounds().contains(center)) map.jumpTo({ center, zoom: 14.1 })
+    else if (x < 96 || x > w - 96 || y < 55 || y > h - 24) map.easeTo({ center, duration: 220 })
+  }, [map, centre.join(), spot?.join()])
+
+  return (
+    <div className={map ? 'livemap on' : 'livemap'} inert={!map || !pick}>
+      <div ref={box} />
+      {map && spot && <Mark map={map} at={spot}>{pin}</Mark>}
+    </div>
+  )
+}
+
+function Mark({ map, at, children }: { map: Live; at: Spot; children: ReactNode }) {
+  const [el] = useState(() => document.createElement('div'))
+  useEffect(() => {
+    const mark = new Marker({ element: el }).setLngLat(lngLat(at)).addTo(map)
+    el.setAttribute('role', 'presentation')
+    el.removeAttribute('aria-label')
+    return () => { mark.remove() }
+  }, [map, at.join()])
+  return createPortal(children, el)
+}

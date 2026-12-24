@@ -12,6 +12,8 @@ export const shortDate = (date: string, year = false) => say(date, { day: 'numer
 export const longDate = (date: string) => `${say(date, { weekday: 'long' })} ${say(date, { day: 'numeric', month: 'long' })}`
 export const dayName = (date: string) => say(date, { weekday: 'short' })
 export const monthName = (month: string) => say(`${month}-01`, { month: 'long', year: 'numeric' })
+/** Jun 2025 */
+export const monthYear = (month: string) => say(`${month}-01`, { month: 'short', year: 'numeric' })
 export const monthShort = (month: string) => say(`${month}-01`, { month: 'short' })
 export const addMonths = (month: string, n: number) => {
   const [y, m] = month.split('-').map(Number)

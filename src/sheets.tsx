@@ -5,7 +5,7 @@ import {
 } from './data'
 import { ClipboardArt, ItemArt, Portrait } from './Art'
 import { calendar } from './events'
-import { addDays, daysBetween, longDate, shortDate } from './dates'
+import { addDays, daysBetween, longDate, monthYear, shortDate } from './dates'
 import { Hat } from './Hat'
 import { Icon } from './Icon'
 import { CashAlert, CashSteps } from './Money'
@@ -13,6 +13,8 @@ import * as ops from './ops'
 import { ofSite, ofWorker, usePhotos } from './photos'
 import { Face, PhotoSheet, SitePicture } from './SitePhotos'
 import { LAST_DATE } from './settle'
+import { Location, SpotPick, SpotSheet } from './SiteMap'
+import { nearLine, nearestStation, readSpot } from './spot'
 import { setWho } from './store'
 import { PointFacts, PointPicture, Slider } from './Timeline'
 import { TodoSheet } from './Today'
@@ -41,6 +43,7 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
     case 'buy': return <Buy site={sheet.site} item={sheet.item} />
     case 'stop': return <Stop site={sheet.site} />
     case 'start': return <Start />
+    case 'spot': return <SpotSheet key={sheet.site} site={sheet.site} />
     case 'hire': return <Hire />
     case 'todo': return <TodoSheet />
     case 'photos': return <PhotoSheet key={JSON.stringify(sheet.of)} of={sheet.of} />
@@ -94,6 +97,7 @@ function Place({ place }: { place: PlaceId }) {
         <button onClick={() => open({ kind: 'date' })}><i><Icon name="calendar" /></i>Add date</button>
         <button onClick={() => open({ kind: 'stop', site: place })}><i><Icon name="pause" /></i>Stop work</button>
       </div>
+      <Location site={place} />
       <section className="part">
         <h3>Crew</h3>
         <ul className="crewlist">{TRADES.map((t) => <CrewRow key={t} place={place} trade={t} />)}</ul>
@@ -268,13 +272,17 @@ function GapRow({ site, trade, short }: { site: SiteId; trade: Trade; short: num
       </div>
       {others && (
         <div className="otherlist">
-          {best.length > 0 && <p className="why">{best.map((c) => `${c.worker.name.split(' ')[0]} is ${c.from === 'camp' ? 'free at the camp' : `spare at ${ops.placeName(state, c.from)}`}${c.secondSkill ? ` and also works as a ${TRADE_NAME[trade][0]}` : ''}.`).join(' ')} People no site needs come first, then their own trade, then the nearest.</p>}
+          <p className="why">
+            {best.map((c) => `${c.worker.name.split(' ')[0]} is ${c.from === 'camp' ? 'free at the camp' : `spare at ${ops.placeName(state, c.from)}`}${c.secondSkill ? ` and also works as a ${TRADE_NAME[trade][0]}` : ''}.`).join(' ')}
+            {best.length > 0 && ' We prioritise availability, then trade and travel time.'}
+          </p>
+          <div className="chooseworker"><strong>Tap to send</strong><span>{people.some((c) => c.worker.samplePast) ? 'Sample attendance' : 'Past attendance'}</span></div>
           <ul className="list">
             {people.slice(0, 8).map((c) => (
               <li key={c.worker.id}>
                 <button onClick={() => act(ops.withMoves(state, site, trade, [c.worker.id]))}>
                   <Face worker={c.worker} trade={c.worker.trade} />
-                  <span className="main"><b>{c.worker.name}</b><span className={c.leavesShort ? 'bad' : ''}>{c.leavesShort ? `Leaves ${ops.placeName(state, c.from)} short` : `Free at ${c.from === 'camp' ? 'the camp' : ops.placeName(state, c.from)}`}</span></span>
+                  <span className="main"><b>{c.worker.name}</b><span className={c.leavesShort ? 'bad' : ''}>{c.leavesShort ? `Leaves ${ops.placeName(state, c.from)} short` : `Free at ${c.from === 'camp' ? 'the camp' : ops.placeName(state, c.from)}`}</span><Came worker={c.worker} kind={ops.site(state, site).kind} /></span>
                   <span className="end">{hour(c.move.arrives)}<em>{ops.rupees(c.move.cost)}</em></span>
                 </button>
               </li>
@@ -327,6 +335,7 @@ function Person({ id }: { id: number }) {
         <div><dt>Days this week</dt><dd>{ops.daysWorked(state, w)}</dd></div>
         <div><dt>Due today</dt><dd>{ops.rupees(ops.weekPay(state, w))}</dd></div>
       </dl>
+      <PastWork worker={w} />
       {move && <p className="note">Sent to {ops.site(state, move.to).name}, there by {ops.clock(move.arrives)}.</p>}
       {!here && <p className="note bad">Absent today.</p>}
       {here && !move && !free && <p className="note">{ops.placeName(state, at)} hasn't sent attendance, so {ops.firstName(state, id)} can't be moved yet.</p>}
@@ -351,6 +360,38 @@ function Person({ id }: { id: number }) {
 }
 
 // Attendance
+
+/** How often they came before, and how many jobs like this one they've done. */
+function Came({ worker, kind }: { worker: Worker; kind: Site['kind'] }) {
+  const r = ops.record(worker), like = worker.past?.filter((p) => p.kind === kind).length
+  if (!r) return <span className="came">No attendance history</span>
+  return <span className="came"><b>{r.pct}%</b> attendance{like ? ` · ${like} similar ${like === 1 ? 'job' : 'jobs'}` : ''}</span>
+}
+
+/** Attendance on finished projects: the total first, each project when opened. */
+function PastWork({ worker }: { worker: Worker }) {
+  const r = ops.record(worker), past = worker.past ?? []
+  if (!r) return <p className="note soft">No attendance recorded on previous projects.</p>
+  return (
+    <details className="pastwork">
+      <summary>
+        <svg className="ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" /><circle cx="24" cy="24" r="21" pathLength="100" strokeDasharray={`${r.pct} 100`} /><text x="24" y="29">{r.pct}%</text></svg>
+        <span className="main"><b>Attendance{worker.samplePast && <small>Sample</small>}</b><span className="sr-only">{r.pct}%. </span>{r.came} of {r.days} days · <span className="jobcount">{past.length} {past.length === 1 ? 'project' : 'projects'}</span></span>
+        <Icon name="next" />
+      </summary>
+      <ul>
+        {past.map((p) => (
+          <li key={p.name + p.from}>
+            <img src={`/sites/${p.kind}.jpg`} alt="" />
+            <span className="main"><b>{p.name}</b>{monthYear(p.from)} – {monthYear(p.to)}</span>
+            <span className="end"><b>{Math.round((p.came / p.days) * 100)}%</b>{p.came} of {p.days}</span>
+          </li>
+        ))}
+      </ul>
+      <p>Only working days on completed projects count.</p>
+    </details>
+  )
+}
 
 function Who() {
   const { state, open } = useApp()
@@ -602,6 +643,7 @@ function Start() {
   const [name, setName] = useState('')
   const [kind, setKind] = useState<Site['kind']>('flats')
   const [stop, setStop] = useState('Boisar')
+  const [where, setWhere] = useState('')
   const [budget, setBudget] = useState(0)
   const [finish, setFinish] = useState(addDays(TODAY, 182))
   const [need, setNeed] = useState(() => Object.fromEntries(TRADES.map((t) => [t, 0])) as Record<Trade, number>)
@@ -609,18 +651,34 @@ function Start() {
   const [truck, setTruck] = useState(2)
   const title = name.trim()
   const used = ITEMS.filter((i) => use[i])
+  const { spot, problem } = readSpot(where)
   const missing = title.length < 2 ? 'Enter a name first' : ops.sites(state).some((s) => s.name.toLowerCase() === title.toLowerCase()) ? 'That name is already used'
-    : !budget ? 'Enter the budget first' : !(finish > TODAY && finish <= LAST_DATE) ? 'Pick a later handover date' : null
+    : problem ? 'Check the location first' : !budget ? 'Enter the budget first' : !(finish > TODAY && finish <= LAST_DATE) ? 'Pick a later handover date' : null
   const next = missing ? null : ops.withSite(state, {
-    name: title, kind, project: KIND_NAME[kind], stop, railMin: STOPS.find(([n]) => n === stop)![1], need, budget, finish,
+    name: title, kind, project: KIND_NAME[kind], stop, spot, railMin: STOPS.find(([n]) => n === stop)![1], need, budget, finish,
     stock: Object.fromEntries(used.map((i) => [i, { have: 0, perDay: use[i], days: truck }])),
   })
   return (
     <>
       <h2>New site</h2>
       <label className="field"><span>Name</span><input id="site-name" value={name} maxLength={24} placeholder="Umroli flats" onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
-      <Pick label="What is being built" value={kind} set={setKind} options={Object.entries(KIND_NAME) as [Site['kind'], string][]} />
-      <Pick label="Nearest station" value={stop} set={setStop} options={STOPS.map(([n]) => [n, n])} />
+      <div className="sitefields">
+        <label className="field"><span>Building type</span>
+          <select value={kind} onChange={(e) => setKind(e.target.value as Site['kind'])}>
+            {Object.entries(KIND_NAME).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+          </select>
+        </label>
+        <label className="field"><span>Nearest station</span>
+          <select value={stop} onChange={(e) => { setStop(e.target.value); if (!spot || nearLine(spot)) setWhere('') }}>
+            {STOPS.map(([n]) => <option key={n}>{n}</option>)}
+          </select>
+        </label>
+      </div>
+      <SpotPick optional station={stop} sign={<span className="plate">{title || 'New site'}</span>} text={where} set={(t) => {
+        setWhere(t)
+        const point = readSpot(t).spot
+        if (point && nearLine(point)) setStop(nearestStation(point))
+      }} />
       <Digits big id="site-budget" label="Budget in rupees" value={budget} set={setBudget} />
       <label className="field"><span>Handover date</span><input id="site-finish" type="date" min={addDays(TODAY, 1)} max={LAST_DATE} value={finish} onChange={(e) => setFinish(e.target.value)} /></label>
       <section className="part steppers">
