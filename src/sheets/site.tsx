@@ -23,7 +23,7 @@ export function Place({ place }: { place: PlaceId }) {
   if (at !== now) {
     return (
       <>
-        <div className="banner"><PointPicture site={place} point={points[at]} /></div>
+        <div className="banner"><PointPicture key={points[at].date} site={place} point={points[at]} /></div>
         <h2 className="where"><Plate site={place} /></h2>
         {slider}
         <PointFacts site={place} point={points[at]} />

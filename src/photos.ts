@@ -8,11 +8,27 @@ import { companyId, onPhotos } from './store'
  * stops working after some hours. Each photo is shrunk before it is sent, which also drops the hidden details a phone
  * adds, such as the exact location.
  */
-export interface Photo { id: string; of: string; at: number; coverAt: number; url: string; path: string }
+export interface Photo {
+  id: string; of: string; at: number; coverAt: number; url: string; path: string
+  /** The month it shows, such as '2026-08': the one it was added to on the timeline, else when it was added. */
+  month: string
+  /** Added to an earlier month. It only stands for the site today if someone chose it as cover. */
+  past: boolean
+  by?: string
+}
 
 export const ofSite = (id: SiteId) => `site:${id}`
 /** The name is part of the key: if an added worker is undone, the next one can reuse the number but not the face. */
 export const ofWorker = (w: Worker) => `worker:${w.id}:${w.name}`.slice(0, 160)
+
+/**
+ * A photo of an earlier month is kept as 'site:<id>@2026-08'. The database lets a supervisor add only for a subject that
+ * is exactly one of their sites, so it takes these from the office alone.
+ */
+export function readSubject(subject: string): { of: string; month?: string } {
+  const [, of, month] = /^(site:.+)@(\d{4}-\d\d)$/.exec(subject) ?? []
+  return of ? { of, month } : { of: subject }
+}
 
 const LONGEST = 1600, LINK_HOURS = 12
 let list: Photo[] = []
@@ -27,7 +43,10 @@ const publish = (next: Photo[]) => { list = next; listeners.forEach((l) => l()) 
 
 async function load() {
   asked = true
-  const { data, error } = await cloud.from('photos').select('id, subject, path, at, cover_at').order('at', { ascending: false }).limit(1000)
+  const [{ data, error }, team] = await Promise.all([
+    cloud.from('photos').select('id, subject, path, at, cover_at, added_by').order('at', { ascending: false }).limit(1000),
+    cloud.from('members').select('user_id, name'),
+  ])
   if (error) { asked = false; return }
   const old = data.map((p) => p.path as string).filter((p) => (links.get(p)?.until ?? 0) < Date.now())
   for (let i = 0; i < old.length; i += 200) {
@@ -36,7 +55,11 @@ async function load() {
   }
   publish(data.flatMap((p) => {
     const link = links.get(p.path)
-    return link ? [{ id: p.id, of: p.subject, at: Date.parse(p.at), coverAt: Date.parse(p.cover_at), url: link.url, path: p.path }] : []
+    const at = Date.parse(p.at), { of, month } = readSubject(p.subject)
+    return link ? [{
+      id: p.id, of, at, coverAt: Date.parse(p.cover_at), url: link.url, path: p.path,
+      month: month ?? new Date(at).toLocaleDateString('en-CA').slice(0, 7), past: !!month, by: team.data?.find((m) => m.user_id === p.added_by)?.name,
+    }] : []
   }))
 }
 onPhotos(() => { if (asked) void load() })
@@ -54,7 +77,7 @@ async function shrink(file: File): Promise<Blob> {
 const sorry = (p: Problem) => (p.code === 'offline' ? "No connection, so the photo wasn't saved. Try again when you have signal." : "The photo couldn't be saved. Try again in a minute.")
 
 /** Adds what it can and says in plain words what it could not. */
-export async function addPhotos(of: string, files: File[], only = false): Promise<string | null> {
+export async function addPhotos(of: string, files: File[], only = false, month?: string): Promise<string | null> {
   let unread = 0
   for (const file of files) {
     let blob: Blob
@@ -63,7 +86,7 @@ export async function addPhotos(of: string, files: File[], only = false): Promis
     const older = only ? list.filter((p) => p.of === of) : []
     const up = await cloud.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' })
     if (up.error) { await load(); return sorry(problem(up.error)) }
-    const { error } = await cloud.from('photos').insert({ id, company_id: company, subject: of, path })
+    const { error } = await cloud.from('photos').insert({ id, company_id: company, subject: month ? `${of}@${month}` : of, path })
     if (error) { void cloud.storage.from('photos').remove([path]); await load(); return sorry(problem(error)) }
     for (const p of older) await removePhoto(p.id)
   }
@@ -90,7 +113,7 @@ export async function makeCover(id: string) {
 
 const useAll = () => useSyncExternalStore((l) => { listeners.add(l); if (!asked) void load(); return () => listeners.delete(l) }, () => list)
 export const usePhotos = (of: string) => useAll().filter((p) => p.of === of)
-/** The chosen cover, else the newest photo. */
+/** The chosen cover, else the newest photo. A photo's two times are the same until someone chooses it. */
 export function useCover(of: string): string | null {
-  return usePhotos(of).reduce<Photo | null>((a, p) => (!a || p.coverAt > a.coverAt ? p : a), null)?.url ?? null
+  return usePhotos(of).filter((p) => !p.past || p.coverAt !== p.at).reduce<Photo | null>((a, p) => (!a || p.coverAt > a.coverAt ? p : a), null)?.url ?? null
 }

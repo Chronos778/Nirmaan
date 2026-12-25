@@ -5,6 +5,7 @@ import { calendar, withTrucksGrouped } from './events'
 import { addDays, addMonths, daysBetween, monthGrid, weekday } from './dates'
 import { pins } from './LineMap'
 import * as ops from './ops'
+import { readSubject } from './photos'
 import { settle } from './settle'
 import { fromStation, nearestStation, readPlaces, readSpot } from './spot'
 
@@ -252,13 +253,23 @@ test('data import validator accepts valid scenario and rejects bad input', () =>
 })
 
 test('place search keeps only usable results', () => {
-  const found = [
-    { display_name: 'Umroli, Boisar, Palghar, Maharashtra, India', lat: '19.7557614', lon: '72.7604506' },
-    { display_name: 'No numbers', lat: 'x', lon: '72' },
-    { lat: '19.7', lon: '72.8' },
+  const at = (coordinates: unknown, properties: object) => ({ geometry: { coordinates }, properties })
+  const umroli = at([72.7604506, 19.7557614], { name: 'Umroli', city: 'Boisar', county: 'Palghar', state: 'Maharashtra', countrycode: 'IN' })
+  const found = { features: [
+    umroli,
+    umroli,
+    at(['x', 'y'], { name: 'No numbers', countrycode: 'IN' }),
+    at([72.8, 19.7], { countrycode: 'IN' }),
+    at([67, 24.9], { name: 'Across the border', countrycode: 'PK' }),
     null,
-  ]
-  expect(readPlaces(found)).toEqual([{ name: 'Umroli', where: 'Boisar, Palghar, Maharashtra, India', spot: [19.75576, 72.76045] }])
-  expect(readPlaces({ error: 'too many requests' })).toEqual([])
+  ] }
+  expect(readPlaces(found)).toEqual([{ name: 'Umroli', where: 'Boisar, Palghar, Maharashtra', spot: [19.75576, 72.76045] }])
+  expect(readPlaces({ message: 'too many requests' })).toEqual([])
+  expect(readPlaces(null)).toEqual([])
 })
 
+test('a photo of an earlier month belongs to its site, and other names are left alone', () => {
+  expect(readSubject('site:virar@2026-08')).toEqual({ of: 'site:virar', month: '2026-08' })
+  expect(readSubject('site:virar')).toEqual({ of: 'site:virar' })
+  expect(readSubject('worker:7:A@2026-08')).toEqual({ of: 'worker:7:A@2026-08' })
+})

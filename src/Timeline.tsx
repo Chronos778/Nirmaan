@@ -1,18 +1,45 @@
+import { useState } from 'react'
 import { TRADES, TRADE_NAME, type SiteId } from './data'
 import { Portrait } from './Art'
 import { monthName, shortDate } from './dates'
+import { Icon } from './Icon'
 import * as ops from './ops'
-import { ofSite, usePhotos } from './photos'
+import { addPhotos, ofSite, usePhotos } from './photos'
 import { SitePicture } from './SitePhotos'
 import { Bars, cap, useApp } from './shared'
 
-/** The month's own photo. Without one, today's in grey with a note, so it is never mistaken for the past. */
+/** The month's own photos, which the owner and manager can add to. Without one, today's in grey with a note, so it is never mistaken for the past. */
 export function PointPicture({ site, point }: { site: SiteId; point: ops.Point }) {
-  const month = point.date.slice(0, 7)
-  const taken = usePhotos(ofSite(site)).find((p) => new Date(p.at).toLocaleDateString('en-CA').startsWith(month))
-  const src = point.when === 'past' ? taken?.url ?? point.month.photo : undefined
-  if (src) return <img className="scene" src={src} alt={`The site in ${monthName(month)}`} />
-  return <><span className="faded"><SitePicture site={site} /></span><span className="nophoto">{point.when === 'past' ? `No photo from ${monthName(month)}` : 'Photo from today'}</span></>
+  const { role } = useApp()
+  const month = point.date.slice(0, 7), past = point.when === 'past'
+  const photos = usePhotos(ofSite(site)).filter((p) => past && p.month === month)
+  const [picked, setPicked] = useState<string | null>(null)
+  const [broken, setBroken] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const shown = photos.find((p) => p.id === picked) ?? photos[0]
+  const src = past ? shown?.url ?? point.month.photo : undefined
+  const add = async (input: HTMLInputElement) => {
+    const files = [...(input.files ?? [])]
+    input.value = ''
+    if (!files.length) return
+    setBusy(true); setPicked(null)
+    setProblem(await addPhotos(ofSite(site), files, false, month))
+    setBusy(false)
+  }
+  const note = problem ?? (!past ? 'Photo from today' : !src ? `No photo from ${monthName(month)}` : src === broken ? "Can't load this photo without a connection" : shown ? (shown.by ? `Added by ${shown.by}` : '') : '')
+  return (
+    <>
+      {src && src !== broken ? <img className="scene" src={src} alt={`The site in ${monthName(month)}`} onError={() => setBroken(src)} /> : <span className="faded"><SitePicture site={site} /></span>}
+      <span className="nophoto" role="status">{note}</span>
+      {photos.length > 1 && (
+        <div className="monthphotos" role="group" aria-label={`Photos from ${monthName(month)}`}>
+          {photos.map((p, i) => <button key={p.id} aria-pressed={p === shown} aria-label={`Photo ${i + 1} of ${photos.length}`} onClick={() => setPicked(p.id)}><img src={p.url} alt="" /></button>)}
+        </div>
+      )}
+      {past && role !== 'supervisor' && <label className="photobtn"><Icon name="camera" />{busy ? 'Adding…' : 'Add photo'}<input type="file" accept="image/*" multiple disabled={busy} aria-label={`Add photos of ${monthName(month)}`} onChange={(e) => void add(e.currentTarget)} /></label>}
+    </>
+  )
 }
 
 export function Slider({ points, at, set }: { points: ops.Point[]; at: number; set: (i: number) => void }) {

@@ -47,13 +47,17 @@ export function readSpot(text: string): { spot?: Spot; problem?: string } {
 }
 
 export interface Place { name: string; where: string; spot: Spot }
-/** What OpenStreetMap's search sent back. It is someone else's text, so anything that isn't a usable place is left out. */
+/** What the place search sent back. It is someone else's text, so anything that isn't a usable place in India is left out. */
 export function readPlaces(found: unknown): Place[] {
-  if (!Array.isArray(found)) return []
-  return found.flatMap((r) => {
-    const spot: Spot = [Number(Number(r?.lat).toFixed(5)), Number(Number(r?.lon).toFixed(5))]
-    if (typeof r?.display_name !== 'string' || !validSpot(spot)) return []
-    const [name, ...rest] = r.display_name.split(', ')
-    return [{ name, where: rest.join(', '), spot }]
+  const list = (found as { features?: unknown } | null)?.features
+  if (!Array.isArray(list)) return []
+  const places = list.flatMap((f) => {
+    const p = f?.properties, at = f?.geometry?.coordinates
+    const spot: Spot = [Number(Number(at?.[1]).toFixed(5)), Number(Number(at?.[0]).toFixed(5))]
+    if (p?.countrycode !== 'IN' || typeof p.name !== 'string' || !validSpot(spot)) return []
+    const where = [...new Set([p.street, p.district, p.city, p.county, p.state])].filter((w) => typeof w === 'string' && w !== p.name).join(', ')
+    return [{ name: p.name as string, where, spot }]
   })
+  // A town and its station often come back as two identical lines.
+  return places.filter((a, i) => places.findIndex((b) => b.name === a.name && b.where === a.where) === i).slice(0, 5)
 }
