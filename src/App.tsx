@@ -18,7 +18,7 @@ export const App = () => <AppProvider><Office /></AppProvider>
 
 function Office() {
   const [page, setPage] = useState<Tab>('Today')
-  const { sheet, open, role, roleSite, state } = useApp()
+  const { sheet, open, role, roleSite, state, live } = useApp()
   const isSup = role === 'supervisor'
   const navTabs = [...(isSup ? TABS.filter((t) => t !== 'Money') : TABS), 'Calendar' as const]
   const activePage = isSup && page === 'Money' ? 'Today' : page
@@ -30,7 +30,7 @@ function Office() {
           {navTabs.map((p) => <button key={p} aria-current={p === activePage ? 'page' : undefined} onClick={() => setPage(p)}>{p}</button>)}
         </nav>
         {role !== 'owner' && <button className="rolechip" onClick={() => open({ kind: 'report' })}>{role === 'supervisor' ? `Supervisor: ${ops.site(state, roleSite)?.name ?? ''}` : 'Manager'}</button>}
-        <span className="when">{DATE}, {clock(NOW)}</span>
+        <span className="when"><i className={`syncdot ${live === false ? 'off' : live ? 'on' : ''}`} aria-hidden="true" />{live === false ? 'Offline · ' : 'Live · '}{DATE}, {clock(NOW)}</span>
         <button className="btn small change" onClick={() => open({ kind: 'report' })}>Report a change</button>
       </header>
       <Offline />

@@ -21,7 +21,7 @@ export const Phone = () => <AppProvider><Shell /></AppProvider>
 function Shell() {
   const [tab, setTab] = useState<Tab>('Today')
   const [filter, setFilter] = useState<WorkerFilter>(null)
-  const { sheet, state, open, role, roleSite } = useApp()
+  const { sheet, state, open, role, roleSite, live } = useApp()
   const isSup = role === 'supervisor'
   const tabs = isSup ? TABS.filter((t) => t !== 'Money') : TABS
   const activeTab = isSup && tab === 'Money' ? 'Today' : tab
@@ -36,7 +36,10 @@ function Shell() {
         {isSup ? (
           <button className="rolepill" onClick={() => open({ kind: 'report' })}>{ops.site(state, roleSite)?.name ?? 'Site'}</button>
         ) : activeTab === 'Money' ? <button className="onsea" onClick={() => open({ kind: 'expense' })}><Icon name="plus" />Expense</button> : <button className={`wallet ${lowest.balance < 0 ? 'bad' : ''}`} aria-label={`Cash after today's wages, ${ops.rupees(cash)}`} onClick={() => open({ kind: 'cash' })}><Icon name="rupee" />{ops.rupees(cash).replace('₹', '')}</button>}
-        <small>{DATE_SHORT}, {ops.clock(NOW)}{role !== 'owner' ? ` · ${role}` : ''}</small>
+        <small className="submeta">
+          <i className={`syncdot ${live === false ? 'off' : live ? 'on' : ''}`} aria-hidden="true" />
+          {DATE_SHORT}, {ops.clock(NOW)}{role !== 'owner' ? ` · ${role}` : ''}{live === false ? ' · Offline' : ''}
+        </small>
       </header>
       <Offline />
       {activeTab === 'Today' && <Today showWorkers={(f) => go('Workers', f)} showCalendar={() => go('Calendar')} />}
