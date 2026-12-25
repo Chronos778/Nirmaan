@@ -4,14 +4,14 @@ import { Bars, Plate, useApp } from './shared'
 import { SitePicture } from './SitePhotos'
 
 export function Sites() {
-  const { state, open } = useApp()
-  const sites = ops.sites(state)
+  const { state, open, role, roleSite } = useApp()
+  const sites = ops.sites(state).filter((s) => role !== 'supervisor' || s.id === roleSite)
   const late = sites.filter((s) => ops.project(state, s.id).behind > 3)
   return (
     <>
       <div className="band">
         <p className="figure"><b>{sites.length - late.length}</b><span>of {sites.length} sites<br />on schedule</span></p>
-        <button className="onsea" onClick={() => open({ kind: 'start' })}><Icon name="plus" />Site</button>
+        {role !== 'supervisor' && <button className="onsea" onClick={() => open({ kind: 'start' })}><Icon name="plus" />Site</button>}
       </div>
       <div className="paper">
         <ul className="projects">

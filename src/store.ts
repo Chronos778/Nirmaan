@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from 'react'
+import { SITES, type SiteId } from './data'
 import type { Action, Entry } from './ops'
 import { settle } from './settle'
+
+export type Role = 'owner' | 'manager' | 'supervisor'
 
 /*
  * Today's changes, shared by every phone and the office through server/changes.js. A change shows here at once and waits
@@ -9,7 +12,11 @@ import { settle } from './settle'
 const KEY = 'nirmaanops-shared-2026-12-26'
 const PATH = '/api/changes'
 const WHO = `nirmaanops-who${location.hash}`
+const ROLE_KEY = `nirmaan-role${location.hash}`
+const ROLE_SITE_KEY = `nirmaan-role-site${location.hash}`
+const PIN_KEY = 'nirmaan-owner-pin'
 const SOMEONE = location.hash === '#office' ? 'Office' : 'Phone'
+const DEFAULT_PIN = '1234'
 
 interface Box { version: number; list: Entry[]; add: Entry[]; remove: string[] }
 const EMPTY: Box = { version: 0, list: [], add: [], remove: [] }
@@ -30,11 +37,25 @@ export interface Shared {
   /** Changes made here that the server doesn't have yet. */
   waiting: number
   who: string
+  role: Role
+  /** Assigned site when role is 'supervisor'. */
+  roleSite: SiteId
+}
+
+const readRole = (): Role => {
+  const v = get(ROLE_KEY)
+  return v === 'manager' || v === 'supervisor' || v === 'owner' ? v : 'owner'
+}
+const readRoleSite = (): SiteId => {
+  const v = get(ROLE_SITE_KEY)
+  return v && SITES.some((s) => s.id === v) ? v : (SITES[0]?.id ?? 'virar')
 }
 
 let box = read()
 let live: boolean | null = null
 let who = get(WHO) ?? SOMEONE
+let role: Role = readRole()
+let roleSite: SiteId = readRoleSite()
 let newsId: string | null = null
 let timer = 0
 const mine = new Set<string>()
@@ -45,7 +66,7 @@ function look(): Shared {
   // The same list has to stay the same object, or everything worked out from it is worked out again.
   if (seen !== box) { seen = box; state = settle([...box.list, ...box.add].filter((a) => !box.remove.includes(a.id))) }
   const news = state.find((a) => a.id === newsId) ?? null
-  return { state, news, mine: !!news && mine.has(news.id), live, waiting: box.add.length + box.remove.length, who }
+  return { state, news, mine: !!news && mine.has(news.id), live, waiting: box.add.length + box.remove.length, who, role, roleSite }
 }
 let view = look()
 const publish = () => { view = look(); listeners.forEach((l) => l()) }
@@ -77,6 +98,15 @@ export const clear = () => remove(all())
 /** From the raw list, for when a change stops the screens from drawing. */
 export const undoLatest = () => remove(all().filter((id) => !box.remove.includes(id)).slice(-1))
 export function setWho(name: string) { who = name; put(WHO, name); publish() }
+export function setRole(next: Role, site?: SiteId) {
+  role = next
+  put(ROLE_KEY, next)
+  if (site) { roleSite = site; put(ROLE_SITE_KEY, site) }
+  publish()
+}
+export function ownerPin() { return get(PIN_KEY) ?? DEFAULT_PIN }
+export function setOwnerPin(pin: string) { if (/^\d{4,6}$/.test(pin)) put(PIN_KEY, pin) }
+export function verifyOwnerPin(pin: string) { return pin.trim() === ownerPin() }
 
 // Talking to the server
 

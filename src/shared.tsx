@@ -28,6 +28,8 @@ export type Sheet =
   | { kind: 'todo' }
   | { kind: 'photos'; of: { site: SiteId } | { worker: number } }
   | { kind: 'date'; date?: string }
+  | { kind: 'data' }
+  | { kind: 'preview'; title: string; next: ops.State; cta: string }
 
 interface AppValue extends Shared {
   act: (next: ops.State) => void

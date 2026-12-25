@@ -92,3 +92,80 @@ button:disabled { cursor: default; }
 .broken { display: grid; justify-items: center; align-content: center; gap: 10px; min-height: 100dvh; padding: 24px; background: var(--surface); text-align: center; }
 .broken h1 { margin-top: 8px; font-size: 24px; line-height: 1.2; font-weight: var(--w-title); }
 .broken .btn { margin-top: 10px; }
+
+/* Role chips, selective undo log, PIN gate, data import/export */
+.rolepill, .rolechip {
+  min-height: 36px; padding: 4px 12px 2px; border-radius: var(--r-full);
+  background: var(--act-wash); color: var(--act); font-size: var(--t1); font-weight: var(--w-strong); line-height: 1; white-space: nowrap;
+}
+.office .rolechip { background: var(--well); color: var(--on-dark); }
+.logitem { display: grid; gap: 4px; }
+.logrow { display: flex; align-items: flex-start; gap: 10px; width: 100%; }
+.logrow > span { flex: 1; }
+.undobtn {
+  flex: none; min-height: 34px; padding: 3px 11px 1px; border-radius: var(--r-full);
+  background: var(--surface-3); color: var(--act); font-size: var(--t1); font-weight: var(--w-strong);
+}
+.undobtn:hover { background: var(--hairline); }
+.logwarn { font-size: var(--t1); line-height: 1.3; }
+.resetbox { margin-top: var(--s4); }
+.pinbox { display: grid; gap: 10px; margin-top: var(--s3); padding: 14px; border-radius: var(--r-card); background: var(--surface-2); }
+.rolebox { margin-top: var(--s5); padding-top: var(--s4); border-top: 1px solid var(--hairline); }
+.exportgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.exportgrid .btn { padding-inline: var(--s3); font-size: var(--t2); }
+.errlist { display: grid; gap: 4px; margin-top: 8px; font-size: var(--t2); }
+
+/* Polished photo dialog */
+.inside > h2.phototitle {
+  padding: 20px 52px 2px; text-align: center; font-size: 22px; line-height: 1.2; font-weight: var(--w-title); letter-spacing: -0.015em;
+}
+.photosheet { display: grid; gap: 14px; }
+.photosub { text-align: center; font-size: var(--t2); color: var(--ink-2); line-height: 1.3; }
+.avatarframe {
+  position: relative; width: 176px; height: 176px; margin: 8px auto 4px;
+  border-radius: 50%; background: var(--surface-2);
+}
+.avatarframe.filled {
+  box-shadow: 0 0 0 4px var(--surface), 0 0 0 5px var(--hairline), 0 12px 28px rgb(12 32 45 / 0.14);
+}
+.avatarframe.empty {
+  display: grid; place-items: center; border: 2px dashed var(--edge);
+}
+.avatarimg {
+  display: block; width: 100%; height: 100%; border-radius: 50%;
+  object-fit: cover; object-position: 50% 25%; background: var(--surface-3);
+}
+.avatarhat {
+  position: absolute; right: 2px; bottom: 2px; display: grid; place-items: center;
+  width: 48px; height: 48px; border-radius: 50%; background: var(--surface);
+  box-shadow: 0 2px 8px rgb(12 32 45 / 0.18), 0 0 0 1px var(--hairline);
+}
+.avatarhat .hat { width: 32px; height: 22px; }
+.avatarblank { display: grid; justify-items: center; gap: 8px; color: var(--ink-2); font-size: var(--t2); }
+.avatarblank .hat { width: 64px; height: 44px; opacity: 0.7; }
+.sitephotoframe {
+  overflow: hidden; border-radius: 18px; border: 1px solid var(--hairline);
+  background: var(--surface-2); box-shadow: 0 6px 20px rgb(12 32 45 / 0.08);
+}
+.sitephotoframe .bigphoto { border-radius: 0; max-height: 46dvh; }
+.photosheet .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 2px; }
+.photosheet .btn.photosecondary {
+  background: var(--surface-2); color: var(--ink); border: 1px solid var(--hairline);
+  min-height: 46px; padding-inline: var(--s3); font-size: var(--t2); font-weight: var(--w-strong);
+}
+.photosheet .btn.photosecondary:hover:not(:disabled) { background: var(--surface-3); }
+.photosheet .btn.photosecondary:disabled { background: var(--surface-2); color: var(--ink-2); opacity: 0.72; }
+.photosheet .photostatus { margin-top: -2px; min-height: 0; text-align: center; font-size: var(--t1); line-height: 1.35; }
+.photofooter {
+  display: grid; gap: 8px; margin-top: 4px; padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+}
+.photofooter .btn.go { min-height: 50px; }
+.photodelete {
+  justify-self: center; min-height: 40px; padding: 4px 18px; border-radius: var(--r-full);
+  color: var(--alert); font-size: var(--t2); font-weight: var(--w-strong); line-height: 1.2;
+  transition: background-color 0.12s;
+}
+.photodelete:hover { background: var(--alert-wash); }
+.photodelete.confirming { background: var(--alert-wash); box-shadow: inset 0 0 0 1px var(--alert); }
+.photosheet .photogrid { margin-top: 0; }

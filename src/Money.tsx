@@ -1,7 +1,12 @@
-import { CASH, DAY_RATE, RULES } from './data'
+import { CASH, DAY_RATE, RULES, TODAY } from './data'
 import * as ops from './ops'
 import { Icon } from './Icon'
 import { useApp } from './shared'
+
+const todayParts = () => {
+  const [y, m, d] = TODAY.split('-').map(Number)
+  return { weekday: new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'short' }), day: d }
+}
 
 /** 31,550 as 31.6k and 7,85,000 as 7.85L, for tight spots. */
 const brief = (n: number) => {
@@ -32,7 +37,7 @@ export function CashSteps() {
           const [weekday, date, month] = r.day.split(' ')
           const body = (
             <>
-              <span className="day">{date ? <>{month ?? weekday}<b>{date}</b></> : <>Sat<b>26</b></>}</span>
+              <span className="day">{date ? <>{month ?? weekday}<b>{date}</b></> : <>{todayParts().weekday}<b>{todayParts().day}</b></>}</span>
               <span><b>{r.what}</b>{r.amount !== 0 ? <em className={r.amount > 0 ? 'ok' : ''}>{r.amount > 0 ? '+' : ''}{ops.rupees(r.amount)}</em> : 'This morning'}</span>
               <strong>{ops.rupees(r.balance)}</strong>
             </>
@@ -68,8 +73,8 @@ export function Money() {
   const { state, open } = useApp()
   const { lowest } = ops.cashbook(state)
   const all = ops.everyone(state)
-  const wages = ops.places(state).map((p) => ({ p, due: all.filter((w) => w.place === p).reduce((n, w) => n + ops.weekPay(state, w), 0) }))
-  const most = Math.max(...wages.map((w) => w.due))
+  const wages = ops.places(state).map((p) => ({ p, due: all.filter((w) => ops.whereIs(state, w) === p).reduce((n, w) => n + ops.weekPay(state, w), 0) }))
+  const most = Math.max(1, ...wages.map((w) => w.due))
   const expenses = state.flatMap((a) => (a.expense ? [a.expense] : []))
   return (
     <>
@@ -105,7 +110,7 @@ export function Money() {
                   <i className="got" style={{ width: `${Math.min(100, (p.received / s.budget) * 100)}%` }} />
                   <i className={`out ${p.ownMoney ? 'too' : ''}`} style={{ width: `${Math.min(100, p.spentPct)}%` }} />
                 </div>
-                <small>Received {ops.crore(p.received)}, spent {ops.crore(p.spent)} with {ops.rupees(p.today)} today, budget {ops.crore(s.budget)}</small>
+                <small>Received {ops.crore(p.received)}, spent {ops.crore(p.spent)} ({ops.rupees(p.today)} today{p.committed > 0 ? `, ${ops.rupees(p.committed)} upcoming bills` : ''}), budget {ops.crore(s.budget)}</small>
               </li>
             )
           })}
@@ -119,7 +124,7 @@ export function Money() {
       )}
       <details className="how">
         <summary>How these numbers are worked out</summary>
-        <p>Wages are days worked this week times the day rate, from {ops.rupees(DAY_RATE.helper)} for a helper to {ops.rupees(DAY_RATE.electrician)} for an electrician. Someone marked absent today loses today's pay.</p>
+        <p>Wages are days worked this week times the day rate, from {ops.rupees(DAY_RATE.helper)} for a helper to {ops.rupees(DAY_RATE.electrician)} for an electrician. Half day counts as 0.5 day, absent as 0, and overtime hours pay 1.5× the hourly rate (day rate ÷ 8).</p>
         <p>Next week's wages assume everyone works all {RULES.workWeek} days. The forecast runs to next Saturday, or to the last payment on the list, and counts every payday on the way. Money due the same day goes out before it comes in.</p>
         <p>A project's spending is what was recorded up to last night, plus today's pay for the people working there and any other cost added today. People at the camp are paid by the company, not a project.</p>
         <p>Moving a worker costs {ops.rupees(RULES.travelShort)} for up to 30 minutes by train and {ops.rupees(RULES.travelLong)} beyond that. A worker covering a better-paid trade gets that trade's rate for the day.</p>

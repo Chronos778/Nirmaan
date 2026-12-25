@@ -42,8 +42,8 @@ export const ITEM_UNIT: Record<Item, [one: string, many: string]> = {
 /** `days` is working days until the next truck. Sunday is off. */
 export interface Stock { have: number; perDay: number; days: number }
 
-/** A site added while the app is running gets an id like site123. */
-export type SiteId = 'virar' | 'saphale' | 'palghar' | 'boisar' | 'dahanu' | `site${number}`
+/** A site id from sample records, a site added while running, or an imported dataset. */
+export type SiteId = string
 export type PlaceId = SiteId | 'camp'
 
 /** One past month: percent built and rupees spent by its end, and the usual crew on a day. */
@@ -94,7 +94,7 @@ const need = (mason: number, bar: number, carpenter: number, electrician: number
 })
 
 // In order along the Virar to Dahanu Road line.
-export const SITES: Site[] = [
+const DEFAULT_SITES: Site[] = [
   {
     id: 'virar', name: 'Virar', marathi: 'विरार', project: 'Flats, second floor', today: 'Slab pour at 2\u00a0pm', railMin: 0, sampleSpot: true, spot: [19.45844, 72.79784],
     need: need(5, 8, 6, 1, 1, 8), attendance: { by: 'Ganesh Patil', at: '8:12' },
@@ -273,7 +273,7 @@ const pastOf = (id: number) => DONE.flatMap((two, i): Past[] => {
 })
 
 let nextId = 1
-export const WORKERS: Worker[] = crew.flatMap(([place, trade, names]) =>
+const DEFAULT_WORKERS: Worker[] = crew.flatMap(([place, trade, names]) =>
   names.split(', ').map((raw) => {
     const present = !raw.endsWith(' -')
     const name = raw.replace(' -', '')
@@ -284,13 +284,12 @@ export const WORKERS: Worker[] = crew.flatMap(([place, trade, names]) =>
   }),
 )
 
-export const NOW = 8 * 60 + 40
-export const DATE = 'Saturday 26 December'
-export const TODAY = '2026-12-26'
+const DEFAULT_NOW = 8 * 60 + 40
+const DEFAULT_TODAY = '2026-12-26'
 
 /** Money due in (above zero) or out (below zero). `inDays` counts calendar days from today. */
 export interface Payment { id: string; inDays: number; what: string; amount: number; site?: SiteId }
-export const CASH: { bank: number; coming: Payment[] } = {
+const DEFAULT_CASH: { bank: number; coming: Payment[] } = {
   bank: 785000,
   coming: [
     { id: 'supplier', inDays: 2, what: 'Cement, steel bill', amount: -210000 },
@@ -298,6 +297,68 @@ export const CASH: { bank: number; coming: Payment[] } = {
     { id: 'school', inDays: 4, what: 'School bill paid', amount: 650000 },
   ],
 }
+
+export interface Dataset {
+  name?: string
+  today?: string
+  now?: number
+  sites: Site[]
+  workers: Worker[]
+  cash: { bank: number; coming: Payment[] }
+}
+
+const DATASET_KEY = 'nirmaan-custom-dataset'
+const CLOCK_KEY = 'nirmaan-live-clock'
+
+function loadCustomDataset(): Dataset | null {
+  try {
+    if (typeof localStorage === 'undefined') return null
+    const raw = localStorage.getItem(DATASET_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Dataset
+    if (!parsed || !Array.isArray(parsed.sites) || !Array.isArray(parsed.workers) || !parsed.cash) return null
+    return parsed
+  } catch { return null }
+}
+
+function isLiveClock(): boolean {
+  try { return typeof localStorage !== 'undefined' && localStorage.getItem(CLOCK_KEY) === '1' } catch { return false }
+}
+
+const custom = loadCustomDataset()
+export const HAS_CUSTOM_DATA = !!custom
+export const LIVE_CLOCK = isLiveClock()
+
+export function saveCustomDataset(pack: Dataset) {
+  localStorage.setItem(DATASET_KEY, JSON.stringify(pack))
+}
+export function clearCustomDataset() {
+  localStorage.removeItem(DATASET_KEY)
+}
+export function setLiveClock(on: boolean) {
+  localStorage.setItem(CLOCK_KEY, on ? '1' : '0')
+}
+
+export const SITES: Site[] = custom?.sites ?? DEFAULT_SITES
+export const WORKERS: Worker[] = custom?.workers ?? DEFAULT_WORKERS
+export const CASH: { bank: number; coming: Payment[] } = custom?.cash ?? DEFAULT_CASH
+
+const nowDate = () => new Date()
+const pad2 = (n: number) => String(n).padStart(2, '0')
+const liveToday = () => { const d = nowDate(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}` }
+const liveMinutes = () => { const d = nowDate(); return d.getHours() * 60 + d.getMinutes() }
+
+export const TODAY = LIVE_CLOCK ? liveToday() : (custom?.today ?? DEFAULT_TODAY)
+export const NOW = LIVE_CLOCK ? liveMinutes() : (custom?.now ?? DEFAULT_NOW)
+export const DATE = (() => {
+  const [y, m, d] = TODAY.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+})()
+export const DATE_SHORT = (() => {
+  const [y, m, d] = TODAY.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+})()
+export const DATASET_NAME = custom?.name ?? 'Sample contractor data'
 
 export const EXPENSE_KINDS = ['Transport', 'Material', 'Tools', 'Food', 'Repair', 'Other'] as const
 export const STOP_REASONS = ['Rain', 'Accident', 'No power', 'Inspection', 'Other'] as const

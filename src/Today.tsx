@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ITEMS, ITEM_NAME, TRADES, TRADE_NAME, type SiteId, type Trade } from './data'
+import { DATASET_NAME, ITEMS, ITEM_NAME, TRADES, TRADE_NAME, type SiteId, type Trade } from './data'
 import { calendar } from './events'
 import { comingSoon, eventSheet } from './Calendar'
 import { dayName } from './dates'
@@ -13,32 +13,33 @@ import type { WorkerFilter } from './Workers'
 interface Todo { key: string; tone: 'people' | 'stock' | 'roll' | 'cash' | 'site'; flag: string; big: string; text: string; sub: string; art: ReactNode; to: Sheet }
 
 /** Everything waiting for a decision, most costly first. */
-export function todoList(state: ops.State): Todo[] {
-  const list: Todo[] = ops.decisions(state).map((d) => {
+export function todoList(state: ops.State, onlySite?: SiteId): Todo[] {
+  const raw = onlySite ? ops.siteDecisions(state, onlySite) : ops.decisions(state)
+  const list: Todo[] = raw.map((d) => {
     if (d.kind === 'cash') return { key: 'cash', tone: 'cash', flag: d.day, big: ops.rupees(d.short), text: 'Cash short', sub: 'Bills due first', art: <CashArt />, to: { kind: 'cash' } }
     const s = ops.site(state, d.site)
     if (d.kind === 'gap') return { key: d.site + d.trade, tone: 'people', flag: s.name, big: `${d.short} short`, text: cap(TRADE_NAME[d.trade][d.short === 1 ? 0 : 1]), sub: s.today, art: <WorkerArt trade={d.trade} />, to: { kind: 'place', place: d.site } }
     return { key: d.site + d.item, tone: 'stock', flag: s.name, big: d.item === 'blocks' ? d.short.toLocaleString('en-IN') : ops.qty(d.short, d.item), text: `${ITEM_NAME[d.item]} short`, sub: `Truck ${cap(ops.stockAt(state, d.site, d.item)!.truck)}`, art: <ItemArt item={d.item} />, to: { kind: 'stock', site: d.site, item: d.item } }
   })
-  const unsent: Todo[] = ops.sites(state).filter((s) => !ops.hasReported(state, s.id)).map((s) => ({
+  const unsent: Todo[] = ops.sites(state).filter((s) => (!onlySite || s.id === onlySite) && !ops.hasReported(state, s.id)).map((s) => ({
     key: `${s.id}-roll`, tone: 'roll', flag: s.name, big: `${ops.everyone(state).filter((w) => ops.whereIs(state, w) === s.id).length} to mark`, text: 'Attendance', sub: 'Not sent yet', art: <ClipboardArt />, to: { kind: 'attendance', site: s.id },
   }))
   return [...list, ...unsent]
 }
 
 /** Good-to-know tiles that fill the grid when there are fewer than six problems. */
-function calmList(state: ops.State): Todo[] {
+function calmList(state: ops.State, onlySite?: SiteId): Todo[] {
   const { lowest } = ops.cashbook(state)
-  const slow = ops.sites(state).map((s) => ({ s, p: ops.project(state, s.id) })).sort((a, b) => b.p.behind - a.p.behind)[0]
-  const next = calendar(state).find((e) => e.kind === 'truck')!
-  const loads = calendar(state).filter((e) => e.kind === 'truck' && e.date === next.date).length
+  const slow = ops.sites(state).filter((s) => !onlySite || s.id === onlySite).map((s) => ({ s, p: ops.project(state, s.id) })).sort((a, b) => b.p.behind - a.p.behind)[0]
+  const next = calendar(state).find((e) => e.kind === 'truck' && (!onlySite || e.site === onlySite))
+  const loads = next ? calendar(state).filter((e) => e.kind === 'truck' && e.date === next.date && (!onlySite || e.site === onlySite)).length : 0
   const free = ops.headcount(state, 'camp')
   return [
-    ...(lowest.balance >= 0 ? [{ key: 'cash', tone: 'cash' as const, flag: lowest.day, big: ops.rupees(lowest.balance), text: 'Lowest cash', sub: 'After wages and bills', art: <CashArt />, to: { kind: 'cash' } as Sheet }] : []),
-    ...(slow.p.behind > 0 ? [{ key: 'slow', tone: 'site' as const, flag: slow.s.name, big: `${slow.p.behind}%`, text: 'Behind plan', sub: slow.s.project, art: <SitePicture site={slow.s.id} />, to: { kind: 'progress', site: slow.s.id } as Sheet }] : []),
-    { key: 'truck', tone: 'stock', flag: `${dayName(next.date)} ${Number(next.date.slice(8))}`, big: `${loads} ${loads === 1 ? 'truck' : 'trucks'}`, text: 'Next delivery', sub: '', art: <TruckArt />, to: { kind: 'stock', site: next.site!, item: next.item! } },
-    { key: 'free', tone: 'roll', flag: 'Camp', big: `${free} free`, text: 'Can be sent', sub: '', art: <PairPortrait />, to: { kind: 'place', place: 'camp' } },
-    { key: 'wages', tone: 'cash', flag: 'Today', big: `₹${(ops.weeklyWages(state) / 1e5).toFixed(2)} L`, text: 'Wages due', sub: '', art: <CashArt />, to: { kind: 'cash' } },
+    ...(!onlySite && lowest.balance >= 0 ? [{ key: 'cash', tone: 'cash' as const, flag: lowest.day, big: ops.rupees(lowest.balance), text: 'Lowest cash', sub: 'After wages and bills', art: <CashArt />, to: { kind: 'cash' } as Sheet }] : []),
+    ...(slow && slow.p.behind > 0 ? [{ key: 'slow', tone: 'site' as const, flag: slow.s.name, big: `${slow.p.behind}%`, text: 'Behind plan', sub: slow.s.project, art: <SitePicture site={slow.s.id} />, to: { kind: 'progress', site: slow.s.id } as Sheet }] : []),
+    ...(next ? [{ key: 'truck', tone: 'stock' as const, flag: `${dayName(next.date)} ${Number(next.date.slice(8))}`, big: `${loads} ${loads === 1 ? 'truck' : 'trucks'}`, text: 'Next delivery', sub: '', art: <TruckArt />, to: { kind: 'stock', site: next.site!, item: next.item! } as Sheet }] : []),
+    ...(!onlySite ? [{ key: 'free', tone: 'roll' as const, flag: 'Camp', big: `${free} free`, text: 'Can be sent', sub: '', art: <PairPortrait />, to: { kind: 'place', place: 'camp' } as Sheet }] : []),
+    ...(!onlySite ? [{ key: 'wages', tone: 'cash' as const, flag: 'Today', big: `₹${(ops.weeklyWages(state) / 1e5).toFixed(2)} L`, text: 'Wages due', sub: '', art: <CashArt />, to: { kind: 'cash' } as Sheet }] : []),
   ]
 }
 
@@ -60,17 +61,18 @@ function ComingUp() {
 }
 
 export function Today({ showWorkers, showCalendar }: { showWorkers: (f: WorkerFilter) => void; showCalendar: () => void }) {
-  const { state, open } = useApp()
+  const { state, open, role, roleSite } = useApp()
   const [find, setFind] = useState('')
-  const todo = todoList(state)
-  const filled = [...todo, ...calmList(state)].slice(0, 6)
-  const tiles = filled.slice(0, filled.length - (filled.length % 3))
+  const onlySite = role === 'supervisor' ? roleSite : undefined
+  const todo = todoList(state, onlySite)
+  const filled = [...todo, ...calmList(state, onlySite)].slice(0, 6)
+  const tiles = filled.length >= 3 ? filled.slice(0, filled.length - (filled.length % 3)) : filled
   const quick: [IconName, string, Sheet | null][] = [
-    ['plus', 'Report', { kind: 'report' }], ['roll', 'Attendance', { kind: 'who' }], ['rupee', 'Expense', { kind: 'expense' }],
+    ['plus', 'Report', { kind: 'report' }], ['roll', 'Attendance', onlySite ? { kind: 'attendance', site: onlySite } : { kind: 'who' }], ['rupee', 'Expense', { kind: 'expense', site: onlySite }],
     ['truck', 'Late truck', { kind: 'late' }], ['calendar', 'Calendar', null],
   ]
-  const sites = ops.sites(state), running = sites.filter((s) => !ops.stopped(state, s.id)).length
-  const all = ops.everyone(state)
+  const sites = ops.sites(state).filter((s) => !onlySite || s.id === onlySite), running = sites.filter((s) => !ops.stopped(state, s.id)).length
+  const all = ops.everyone(state).filter((w) => !onlySite || ops.whereIs(state, w) === onlySite)
   const inNow = (t: Trade) => all.filter((w) => w.trade === t && ops.isIn(state, w)).length
 
   return (
@@ -119,7 +121,7 @@ export function Today({ showWorkers, showCalendar }: { showWorkers: (f: WorkerFi
             <h2>{running === sites.length ? running : `${running} of ${sites.length}`} sites running</h2>
             <ul className="feed">{sites.map((s) => <li key={s.id}><SiteCard id={s.id} /></li>)}</ul>
           </section>
-          <p className="soft end-note">Sample contractor data.</p>
+          <p className="soft end-note">{DATASET_NAME}.</p>
         </>
       )}
     </main>
@@ -178,8 +180,8 @@ function Results({ text }: { text: string }) {
 
 /** The full list behind "See all". */
 export function TodoSheet() {
-  const { state, open } = useApp()
-  const list = todoList(state)
+  const { state, open, role, roleSite } = useApp()
+  const list = todoList(state, role === 'supervisor' ? roleSite : undefined)
   return (
     <>
       <h2>{list.length ? `${list.length} to sort out` : 'All sorted'}</h2>

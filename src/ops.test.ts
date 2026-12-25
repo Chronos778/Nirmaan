@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { HOLIDAYS, ITEMS, SITES, STOPS, TODAY, WORKERS } from './data'
+import { exportAttendanceCsv, exportPayrollCsv, validateScenarioJson } from './dataio'
 import { calendar, withTrucksGrouped } from './events'
 import { addDays, addMonths, daysBetween, monthGrid, weekday } from './dates'
 import { pins } from './LineMap'
@@ -484,4 +485,69 @@ test('fix all sends nobody twice, opens no new gap and undoes in one step', () =
   expect(plan.cost).toBe(ops.cashToday(busy) - ops.cashToday(plan.after))
   expect(total(plan.after)).toBe(total(busy))
   expect(ops.fixAll([], 'boisar')).toBe(null)
+})
+
+test('half-day attendance and overtime adjust wages accurately', () => {
+  const ramesh = id('Ramesh Yadav') // mason, ₹900/day
+  const half = ops.withMarkDetail([], ramesh, 'half', 0)
+  expect(ops.isIn(half, ops.person(half, ramesh))).toBe(true)
+  expect(ops.statusOf(half, ops.person(half, ramesh))).toBe('half')
+  expect(ops.weeklyWages([]) - ops.weeklyWages(half)).toBe(450)
+  expect(ops.wagesAt([], 'virar') - ops.wagesAt(half, 'virar')).toBe(450)
+
+  const ot = ops.withMarkDetail([], ramesh, 'full', 2) // 2h * (900/8) * 1.5 = 337.5 -> 338
+  expect(ops.otPay('mason', 2)).toBe(338)
+  expect(ops.weeklyWages(ot) - ops.weeklyWages([])).toBe(338)
+  expect(ops.wagesAt(ot, 'virar') - ops.wagesAt([], 'virar')).toBe(338)
+})
+
+test('partial and full bill settlement updates cash today and remaining schedule', () => {
+  const partial = ops.withBillPaid([], 'school', 200000)
+  expect(ops.cashToday(partial) - ops.cashToday([])).toBe(200000)
+  expect(ops.payments(partial).find((p) => p.id === 'school')!.amount).toBe(450000)
+  const full = ops.withBillPaid(partial, 'school', 450000)
+  expect(ops.cashToday(full) - ops.cashToday([])).toBe(650000)
+  expect(ops.payments(full).find((p) => p.id === 'school')).toBeUndefined()
+})
+
+test('concurrent stock transfers never push a site below zero', () => {
+  const a = { ...ops.withStock([], 'virar', 'saphale', 'cement', 100)[0], id: 't1', by: 'A', at: 1 }
+  const b = { ...ops.withStock([], 'virar', 'palghar', 'cement', 100)[0], id: 't2', by: 'B', at: 2 }
+  const settled = settle([a, b])
+  expect(settled[0].transfers).toHaveLength(1)
+  expect(settled[1].transfers).toHaveLength(0)
+  expect(settled[1].lost).toContain('not enough stock left')
+  expect(ops.stockAt(settled, 'virar', 'cement')!.have).toBe(40)
+})
+
+test('project distinguishes today costs from upcoming committed bills', () => {
+  const bill = ops.withBill([], 'Crane repair', -40000, 3, 'boisar')
+  const before = ops.project([], 'boisar')
+  const after = ops.project(bill, 'boisar')
+  expect(after.today).toBe(before.today)
+  expect(after.committed).toBe(40000)
+  expect(after.spent - before.spent).toBe(40000)
+})
+
+test('dependents finds later entries tied to a newly added site', () => {
+  const opened = { ...umroli([])[0], id: 'e1', by: 'Office', at: 1 }
+  const exp = { ...ops.withExpense([opened], opened.opened!.id, 'Tools', 500).at(-1)!, id: 'e2', by: 'Phone', at: 2 }
+  const other = { ...ops.withExpense([opened, exp], 'virar', 'Food', 200).at(-1)!, id: 'e3', by: 'Phone', at: 3 }
+  expect(ops.dependents([opened, exp, other], 'e1').map((e) => e.id)).toEqual(['e2'])
+})
+
+test('data import validator accepts valid scenario and rejects bad input', () => {
+  const validJson = JSON.stringify({
+    name: 'Test org',
+    today: '2026-12-26',
+    sites: [{ id: 's1', name: 'Alpha', kind: 'flats', railMin: 10, budget: 1000000, finish: '2027-06-30' }],
+    workers: [{ id: 1, name: 'Asha', trade: 'mason', place: 's1' }],
+    cash: { bank: 50000, coming: [{ id: 'p1', what: 'Bill', amount: -5000, inDays: 2, site: 's1' }] },
+  })
+  const ok = validateScenarioJson(validJson)
+  expect(ok.ok).toBe(true)
+  expect(validateScenarioJson('{bad').ok).toBe(false)
+  expect(validateScenarioJson(JSON.stringify({ sites: [], workers: [], cash: {} })).ok).toBe(false)
+  expect(exportAttendanceCsv([])).toContain('ID,Name,Trade')
+  expect(exportPayrollCsv([])).toContain('TOTAL')
 })

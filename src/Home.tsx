@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from 'react'
-import { ITEM_NAME, TRADES, TRADE_NAME, type PlaceId, type SiteId, type Trade, type Worker } from './data'
+import { DATASET_NAME, ITEM_NAME, TRADES, TRADE_NAME, type PlaceId, type SiteId, type Trade, type Worker } from './data'
 import * as ops from './ops'
 import { Hat } from './Hat'
 import { LineMap } from './LineMap'
@@ -9,12 +9,12 @@ import { Tray } from './Tray'
 const Trades = (t: Trade) => TRADE_NAME[t][1][0].toUpperCase() + TRADE_NAME[t][1].slice(1)
 
 export function Home() {
-  const { state, trip, act: commit, undo, open } = useApp()
+  const { state, trip, act: commit, undo, open, role, roleSite } = useApp()
   const [picked, setPicked] = useState<number | null>(null)
   const [dragging, setDragging] = useState(false)
   const [over, setOver] = useState<SiteId | null>(null)
 
-  const places = ops.places(state)
+  const places = role === 'supervisor' ? [roleSite] : ops.places(state)
   // Someone else may have taken this person off the list, or sent them, since they were picked up.
   const worker = (picked !== null && ops.person(state, picked)) || null
   const at = worker && ops.whereIs(state, worker)
@@ -51,10 +51,10 @@ export function Home() {
               />
             ))}
           </div>
-          <p className="credit">Sample contractor data, approximate train times. Map © OpenStreetMap contributors.</p>
+          <p className="credit">{DATASET_NAME}, approximate train times. Map © OpenStreetMap contributors.</p>
         </div>
       </div>
-      <Tray state={state} worker={dragging ? null : worker} send={send} hover={setOver} close={letGo} undo={undo} money={() => open({ kind: 'cash' })} />
+      {role !== 'supervisor' && <Tray state={state} worker={dragging ? null : worker} send={send} hover={setOver} close={letGo} undo={undo} money={() => open({ kind: 'cash' })} />}
     </main>
   )
 }
@@ -125,7 +125,7 @@ function Alerts({ site, state, act }: { site: SiteId; state: ops.State; act: (s:
           return (
             <div className="alert" key={d.item}>
               <strong>{ITEM_NAME[d.item]} runs out before {ops.workday(ops.stockAt(state, site, d.item)!.days)}</strong>
-              {from ? <button onClick={() => act(ops.withStock(state, from.id, site, d.item, d.short))}>Send {ops.qty(d.short, d.item)} from {from.name}</button>
+              {from ? <button onClick={() => open({ kind: 'preview', title: `Send ${ITEM_NAME[d.item].toLowerCase()} to ${ops.site(state, site).name}`, next: ops.withStock(state, from.id, site, d.item, d.short), cta: `Confirm, send ${ops.qty(d.short, d.item)}` })}>Send {ops.qty(d.short, d.item)} from {from.name}</button>
                 : <span>No site can spare {ops.qty(d.short, d.item)}</span>}
             </div>
           )
@@ -135,7 +135,7 @@ function Alerts({ site, state, act }: { site: SiteId; state: ops.State; act: (s:
           <div className="alert" key={d.trade}>
             <strong>{ops.count(d.short, d.trade)} short</strong>
             <span>{ops.stakes(state, site, d.trade).risk}</span>
-            {ids.length ? <button onClick={() => act(ops.withMoves(state, site, d.trade, ids))}>Send {ops.listOf(ids.map((i) => ops.firstName(state, i)))}</button>
+            {ids.length ? <button onClick={() => open({ kind: 'preview', title: `Send ${ids.length} to ${ops.site(state, site).name}`, next: ops.withMoves(state, site, d.trade, ids), cta: `Confirm, send ${ops.listOf(ids.map((i) => ops.firstName(state, i)))}` })}>Send {ops.listOf(ids.map((i) => ops.firstName(state, i)))}</button>
               : <span>Everyone else is needed where they are</span>}
           </div>
         )

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Calendar } from './Calendar'
-import { NOW } from './data'
+import { DATE_SHORT, NOW } from './data'
 import { Icon } from './Icon'
 import * as ops from './ops'
 import { AppProvider, Drawer, Offline, useApp } from './shared'
@@ -21,29 +21,34 @@ export const Phone = () => <AppProvider><Shell /></AppProvider>
 function Shell() {
   const [tab, setTab] = useState<Tab>('Today')
   const [filter, setFilter] = useState<WorkerFilter>(null)
-  const { sheet, state, open } = useApp()
-  const low = ops.siteDecisions(state).some((d) => d.kind === 'stock')
+  const { sheet, state, open, role, roleSite } = useApp()
+  const isSup = role === 'supervisor'
+  const tabs = isSup ? TABS.filter((t) => t !== 'Money') : TABS
+  const activeTab = isSup && tab === 'Money' ? 'Today' : tab
+  const low = ops.siteDecisions(state, isSup ? roleSite : undefined).some((d) => d.kind === 'stock')
   const { lowest } = ops.cashbook(state)
   const cash = ops.cashToday(state)
   const go = (t: Tab, f: WorkerFilter = null) => { setFilter(f); setTab(t) }
   return (
     <div className="phone">
       <header className="ptop">
-        {tab === 'Today' ? <><img className="logo" src="/icon.svg" alt="" width="42" height="42" /><span className="pbrand">NirmaanOps</span></> : tab === 'Calendar' ? <><button className="round backhome" aria-label="Back to Today" onClick={() => go('Today')}><Icon name="back" /></button><h1>{tab}</h1></> : <h1>{tab}</h1>}
-        {tab === 'Money' ? <button className="onsea" onClick={() => open({ kind: 'expense' })}><Icon name="plus" />Expense</button> : <button className={`wallet ${lowest.balance < 0 ? 'bad' : ''}`} aria-label={`Cash after today's wages, ${ops.rupees(cash)}`} onClick={() => open({ kind: 'cash' })}><Icon name="rupee" />{ops.rupees(cash).replace('₹', '')}</button>}
-        <small>Sat 26 Dec, {ops.clock(NOW)}</small>
+        {activeTab === 'Today' ? <><img className="logo" src="/icon.svg" alt="" width="42" height="42" /><span className="pbrand">Nirmaan</span></> : activeTab === 'Calendar' ? <><button className="round backhome" aria-label="Back to Today" onClick={() => go('Today')}><Icon name="back" /></button><h1>{activeTab}</h1></> : <h1>{activeTab}</h1>}
+        {isSup ? (
+          <button className="rolepill" onClick={() => open({ kind: 'report' })}>{ops.site(state, roleSite)?.name ?? 'Site'}</button>
+        ) : activeTab === 'Money' ? <button className="onsea" onClick={() => open({ kind: 'expense' })}><Icon name="plus" />Expense</button> : <button className={`wallet ${lowest.balance < 0 ? 'bad' : ''}`} aria-label={`Cash after today's wages, ${ops.rupees(cash)}`} onClick={() => open({ kind: 'cash' })}><Icon name="rupee" />{ops.rupees(cash).replace('₹', '')}</button>}
+        <small>{DATE_SHORT}, {ops.clock(NOW)}{role !== 'owner' ? ` · ${role}` : ''}</small>
       </header>
       <Offline />
-      {tab === 'Today' && <Today showWorkers={(f) => go('Workers', f)} showCalendar={() => go('Calendar')} />}
-      {tab === 'Calendar' && <main className="page"><Calendar /></main>}
-      {tab === 'Workers' && <main className="page"><Workers start={filter} /></main>}
-      {tab === 'Sites' && <main className="page"><Sites /></main>}
-      {tab === 'Stock' && <main className="page"><Stock /></main>}
-      {tab === 'Money' && <main className="page"><Money /></main>}
+      {activeTab === 'Today' && <Today showWorkers={(f) => go('Workers', f)} showCalendar={() => go('Calendar')} />}
+      {activeTab === 'Calendar' && <main className="page"><Calendar /></main>}
+      {activeTab === 'Workers' && <main className="page"><Workers start={filter} /></main>}
+      {activeTab === 'Sites' && <main className="page"><Sites /></main>}
+      {activeTab === 'Stock' && <main className="page"><Stock /></main>}
+      {activeTab === 'Money' && !isSup && <main className="page"><Money /></main>}
       <News />
-      <nav className="tabs" aria-label="Main">
-        {TABS.map((t) => (
-          <button key={t} aria-current={t === tab || (t === 'Today' && tab === 'Calendar') ? 'page' : undefined} onClick={() => go(t)}>
+      <nav className="tabs" aria-label="Main" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+        {tabs.map((t) => (
+          <button key={t} aria-current={t === activeTab || (t === 'Today' && activeTab === 'Calendar') ? 'page' : undefined} onClick={() => go(t)}>
             <span><TabIcon tab={t} />{((t === 'Stock' && low) || (t === 'Money' && lowest.balance < 0)) && <i className="dot" aria-label="needs attention" />}</span>{t}
           </button>
         ))}

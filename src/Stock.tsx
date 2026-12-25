@@ -7,10 +7,11 @@ const DAYS = ['Today', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const pct = (days: number) => `${(Math.min(DAYS.length, days) / DAYS.length) * 100}%`
 
 export function Stock() {
-  const { state, open } = useApp()
+  const { state, open, role, roleSite } = useApp()
   const [item, setItem] = useState<Item>('cement')
-  const low = ops.siteDecisions(state).filter((d) => d.kind === 'stock')
-  const rows = ops.sites(state).map((s) => ({ s, k: ops.stockAt(state, s.id, item) })).filter((r) => r.k)
+  const isSup = role === 'supervisor'
+  const low = ops.siteDecisions(state, isSup ? roleSite : undefined).filter((d) => d.kind === 'stock')
+  const rows = ops.sites(state).filter((s) => !isSup || s.id === roleSite).map((s) => ({ s, k: ops.stockAt(state, s.id, item) })).filter((r) => r.k)
   const sent = state.flatMap((a) => a.transfers).filter((t) => t.item === item)
   const worst = low.filter((d) => d.item === item)
   return (

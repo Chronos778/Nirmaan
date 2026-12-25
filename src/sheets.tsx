@@ -1,8 +1,12 @@
 import { useState } from 'react'
 import {
-  DAY_RATE, EXPENSE_KINDS, ITEMS, ITEM_NAME, ITEM_UNIT, KIND_NAME, RULES, STOPS, STOP_REASONS, TODAY, TRADES, TRADE_NAME,
+  clearCustomDataset, DAY_RATE, EXPENSE_KINDS, HAS_CUSTOM_DATA, ITEMS, ITEM_NAME, ITEM_UNIT, KIND_NAME, LIVE_CLOCK, RULES,
+  saveCustomDataset, setLiveClock, STOPS, STOP_REASONS, TODAY, TRADES, TRADE_NAME,
   type Item, type PlaceId, type Site, type SiteId, type Trade, type Worker,
 } from './data'
+import {
+  downloadFile, exportAttendanceCsv, exportLogCsv, exportPayrollCsv, exportScenarioJson, templateScenarioJson, validateScenarioJson,
+} from './dataio'
 import { ClipboardArt, ItemArt, Portrait } from './Art'
 import { calendar } from './events'
 import { addDays, daysBetween, longDate, monthYear, shortDate } from './dates'
@@ -15,7 +19,7 @@ import { Face, PhotoSheet, SitePicture } from './SitePhotos'
 import { LAST_DATE } from './settle'
 import { Location, SpotPick, SpotSheet } from './SiteMap'
 import { nearLine, nearestStation, readSpot } from './spot'
-import { setWho } from './store'
+import { setRole, setWho, verifyOwnerPin, type Role } from './store'
 import { PointFacts, PointPicture, Slider } from './Timeline'
 import { TodoSheet } from './Today'
 import { Bars, cap, Confirm, hour, Pick, Plate, SitePick, Stepper, TradePick, useApp, type Sheet } from './shared'
@@ -49,8 +53,20 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
     case 'photos': return <PhotoSheet key={JSON.stringify(sheet.of)} of={sheet.of} />
     case 'date': return <AddDate date={sheet.date} />
     case 'report': return <Report />
+    case 'data': return <DataSheet />
+    case 'preview': return <Preview title={sheet.title} next={sheet.next} cta={sheet.cta} />
     case 'cash': return <><h2>Cash coming up</h2><CashAlert /><CashSteps /></>
   }
+}
+
+function Preview({ title, next, cta }: { title: string; next: ops.State; cta: string }) {
+  return (
+    <>
+      <h2>{title}</h2>
+      <p className="soft">Review what changes across all sites and cash before confirming.</p>
+      <Confirm next={next}>{cta}</Confirm>
+    </>
+  )
 }
 
 // One site
@@ -206,7 +222,7 @@ function CrewRow({ place, trade, start = false }: { place: PlaceId; trade: Trade
 
 /** Everything wrong at a site as short rows, with one button that fixes all of it. */
 function Fixes({ site }: { site: SiteId }) {
-  const { state, open, act } = useApp()
+  const { state, open } = useApp()
   const list = ops.siteDecisions(state, site)
   const reported = ops.hasReported(state, site)
   if (!list.length && reported) return null
@@ -228,7 +244,7 @@ function Fixes({ site }: { site: SiteId }) {
         {list.map((d) => (d.kind === 'gap' ? <GapRow key={d.trade} site={site} trade={d.trade} short={d.short} /> : <StockRow key={d.item} site={site} item={d.item} />))}
       </ul>
       {all && list.length > 1 && all.steps > 1 && (
-        <button className="btn go" onClick={() => act(all.after)}>
+        <button className="btn go" onClick={() => open({ kind: 'preview', title: `Fix ${ops.site(state, site).name}`, next: all.after, cta: `Confirm, ${ops.rupees(all.cost)}` })}>
           {all.left ? `Send ${all.what}` : 'Fix all'}
           <span>{all.left ? `${ops.rupees(all.cost)}. ${all.left} ${all.left === 1 ? 'gap stays' : 'gaps stay'} open` : `${cap(all.what)}, ${ops.rupees(all.cost)}`}</span>
         </button>
@@ -238,20 +254,20 @@ function Fixes({ site }: { site: SiteId }) {
 }
 
 function StockRow({ site, item }: { site: SiteId; item: Item }) {
-  const { state, act } = useApp()
+  const { state, open } = useApp()
   const k = ops.stockAt(state, site, item)!
   const from = ops.stockSource(state, site, item)
   return (
     <li><div className="fixrow">
       <span className="mini stock"><ItemArt item={item} /></span>
       <span className="main"><b>{ITEM_NAME[item]} <em>{ops.qty(k.short, item)} short</em></b><span>{from ? `${from.name} can spare it, ${ops.rupees(RULES.tempoTrip)}` : 'No site can spare it. Ask for an early truck'}</span></span>
-      {from && <button className="btn small" onClick={() => act(ops.withStock(state, from.id, site, item, k.short))}>Send</button>}
+      {from && <button className="btn small" onClick={() => open({ kind: 'preview', title: `Send ${ITEM_NAME[item].toLowerCase()} to ${ops.site(state, site).name}`, next: ops.withStock(state, from.id, site, item, k.short), cta: `Confirm, send ${ops.qty(k.short, item)}` })}>Send</button>}
     </div></li>
   )
 }
 
 function GapRow({ site, trade, short }: { site: SiteId; trade: Trade; short: number }) {
-  const { state, act } = useApp()
+  const { state, open } = useApp()
   const [others, setOthers] = useState(false)
   const ids = ops.suggest(state, site, trade)
   const plan = ops.withMoves(state, site, trade, ids)
@@ -268,7 +284,7 @@ function GapRow({ site, trade, short }: { site: SiteId; trade: Trade; short: num
           <span>{ids.length ? `${ops.listOf(ids.map((i) => ops.firstName(state, i)))} by ${hour(Math.max(...last!.moves.map((m) => m.arrives)))}, ${ops.rupees(ops.actionCost(last!))}` : 'Nobody is spare'}{people.length > 0 && <u>{others ? 'Hide' : ids.length ? 'Others' : 'See who'}</u>}</span>
         </span>
         </button>
-        {ids.length > 0 && <button className="btn small" onClick={() => act(plan)}>Send {ids.length}</button>}
+        {ids.length > 0 && <button className="btn small" onClick={() => open({ kind: 'preview', title: `Send ${ids.length} to ${ops.site(state, site).name}`, next: plan, cta: `Confirm, send ${ids.length}` })}>Send {ids.length}</button>}
       </div>
       {others && (
         <div className="otherlist">
@@ -280,7 +296,7 @@ function GapRow({ site, trade, short }: { site: SiteId; trade: Trade; short: num
           <ul className="list">
             {people.slice(0, 8).map((c) => (
               <li key={c.worker.id}>
-                <button onClick={() => act(ops.withMoves(state, site, trade, [c.worker.id]))}>
+                <button onClick={() => open({ kind: 'preview', title: `Send ${c.worker.name} to ${ops.site(state, site).name}`, next: ops.withMoves(state, site, trade, [c.worker.id]), cta: `Confirm, send ${c.worker.name.split(' ')[0]}` })}>
                   <Face worker={c.worker} trade={c.worker.trade} />
                   <span className="main"><b>{c.worker.name}</b><span className={c.leavesShort ? 'bad' : ''}>{c.leavesShort ? `Leaves ${ops.placeName(state, c.from)} short` : `Free at ${c.from === 'camp' ? 'the camp' : ops.placeName(state, c.from)}`}</span><Came worker={c.worker} kind={ops.site(state, site).kind} /></span>
                   <span className="end">{hour(c.move.arrives)}<em>{ops.rupees(c.move.cost)}</em></span>
@@ -295,7 +311,7 @@ function GapRow({ site, trade, short }: { site: SiteId; trade: Trade; short: num
 }
 
 function StockFix({ site, item }: { site: SiteId; item: Item }) {
-  const { state, act } = useApp()
+  const { state, open } = useApp()
   const k = ops.stockAt(state, site, item)!
   const from = ops.stockSource(state, site, item)
   return (
@@ -303,7 +319,7 @@ function StockFix({ site, item }: { site: SiteId; item: Item }) {
       <strong>{ITEM_NAME[item]} runs out before {cap(k.truck)}</strong>
       <p>{ops.qty(k.have, item)} left, {ops.qty(k.short, item)} short.</p>
       {from ? (
-        <button className="btn go" onClick={() => act(ops.withStock(state, from.id, site, item, k.short))}>
+        <button className="btn go" onClick={() => open({ kind: 'preview', title: `Transfer ${ITEM_NAME[item].toLowerCase()}`, next: ops.withStock(state, from.id, site, item, k.short), cta: `Confirm, send ${ops.qty(k.short, item)}` })}>
           Send {ops.qty(k.short, item)} from {from.name}<span>One tempo trip, {ops.rupees(RULES.tempoTrip)}. {from.name} still lasts until its own truck.</span>
         </button>
       ) : <p>No site can spare this much. Ask the supplier to come early.</p>}
@@ -314,12 +330,17 @@ function StockFix({ site, item }: { site: SiteId; item: Item }) {
 // One person
 
 function Person({ id }: { id: number }) {
-  const { state, act } = useApp()
+  const { state, act, open, role } = useApp()
   const w = ops.person(state, id)
   const move = ops.moveFor(state, id)
-  const here = ops.isIn(state, w)
+  const statusNow = ops.statusOf(state, w)
+  const otNow = ops.otOf(state, w)
+  const here = statusNow !== 'absent'
   const at = ops.whereIs(state, w)
-  const free = ops.canMove(state, w)
+  const free = ops.canMove(state, w) && role !== 'supervisor'
+  const [status, setStatus] = useState<ops.AttendanceStatus>(statusNow)
+  const [ot, setOt] = useState(otNow)
+  const detailChanged = status !== statusNow || ot !== otNow
   const choices = ops.sites(state).filter((s) => s.id !== at).map((s) => ({ s, p: ops.tryMove(state, id, s.id) }))
     .map((c) => ({ ...c, good: c.p.fills && !c.p.late && !c.p.leavesShort }))
     .sort((a, b) => Number(b.good) - Number(a.good) || Number(b.p.fills) - Number(a.p.fills) || a.p.move.arrives - b.p.move.arrives)
@@ -338,14 +359,16 @@ function Person({ id }: { id: number }) {
       <PastWork worker={w} />
       {move && <p className="note">Sent to {ops.site(state, move.to).name}, there by {ops.clock(move.arrives)}.</p>}
       {!here && <p className="note bad">Absent today.</p>}
-      {here && !move && !free && <p className="note">{ops.placeName(state, at)} hasn't sent attendance, so {ops.firstName(state, id)} can't be moved yet.</p>}
+      {statusNow === 'half' && <p className="note">Marked half day today ({ops.rupees(DAY_RATE[w.trade] * 0.5)}).</p>}
+      {otNow > 0 && <p className="note">Overtime today: +{otNow}h ({ops.rupees(ops.otPay(w.trade, otNow))}).</p>}
+      {here && !move && !ops.canMove(state, w) && <p className="note">{ops.placeName(state, at)} hasn't sent attendance, so {ops.firstName(state, id)} can't be moved yet.</p>}
       {free && (
         <>
           <h3 className="ask">{move ? 'Send on to' : 'Send to'}</h3>
           <ul className="list choices">
             {choices.map(({ s, p, good }) => (
               <li key={s.id}>
-                <button className={good ? 'good' : ''} onClick={() => act(p.after)}>
+                <button className={good ? 'good' : ''} onClick={() => open({ kind: 'preview', title: `Send ${w.name} to ${s.name}`, next: p.after, cta: `Confirm, send to ${s.name}` })}>
                   <span className="main"><b>{s.name}</b><span className={good ? 'ok' : ''}>{p.late ? 'Gets there too late' : p.leavesShort ? `${p.fills ? 'Needed, but leaves' : 'Not needed, and leaves'} ${ops.placeName(state, at)} short` : p.fills ? 'Needed there' : ops.stopped(state, s.id) ? 'Stopped today' : 'Not needed there'}</span></span>
                   <span className="end">{hour(p.move.arrives)}<em>{ops.rupees(p.move.cost)}</em></span>
                 </button>
@@ -354,7 +377,12 @@ function Person({ id }: { id: number }) {
           </ul>
         </>
       )}
-      <button className="textbtn lone" onClick={() => act(ops.withMark(state, id, !here))}>{here ? 'Mark absent today' : 'Mark in today'}</button>
+      <section className="part">
+        <h3>Today's attendance & overtime</h3>
+        <Pick label="Shift" value={status} set={(s) => { setStatus(s); if (s === 'absent') setOt(0) }} options={[['full', 'Full day'], ['half', 'Half day'], ['absent', 'Absent']]} />
+        {status !== 'absent' && <Stepper label="Overtime hours (1.5×)" value={ot} set={setOt} min={0} max={8} unit="h" />}
+        {detailChanged && <button className="btn go" onClick={() => act(ops.withMarkDetail(state, id, status, ot))}>Save attendance{ot > 0 ? ` (+${ops.rupees(ops.otPay(w.trade, ot))})` : ''}</button>}
+      </section>
     </>
   )
 }
@@ -454,21 +482,32 @@ function Attendance({ site }: { site: SiteId }) {
 // Changes
 
 function Report() {
-  const { state, open, undo, clear, who } = useApp()
+  const { state, open, undo, clear, who, role, roleSite } = useApp()
   const [sure, setSure] = useState(false)
+  const [pin, setPin] = useState('')
+  const [pinErr, setPinErr] = useState('')
+  const [pendingUndo, setPendingUndo] = useState<string | null>(null)
+  const isOwner = role === 'owner'
+  const isSup = role === 'supervisor'
   const rows: [Sheet, string, string][] = [
-    [{ kind: 'who' }, "Workers didn't come", 'Mark attendance for a site'],
-    [{ kind: 'need' }, 'A site needs more people', 'Or fewer than planned'],
-    [{ kind: 'stop' }, 'Work stopped at a site', 'Rain, an accident, no power or an inspection'],
-    [{ kind: 'hire' }, 'New worker joined', 'Add them to a site or the camp'],
-    [{ kind: 'start' }, 'A new site started', 'With its people, material and budget'],
+    [isSup ? { kind: 'attendance', site: roleSite } : { kind: 'who' }, "Workers didn't come", 'Mark attendance for a site'],
+    [{ kind: 'need', site: isSup ? roleSite : undefined }, 'A site needs more people', 'Or fewer than planned'],
+    [{ kind: 'stop', site: isSup ? roleSite : undefined }, 'Work stopped at a site', 'Rain, an accident, no power or an inspection'],
+    ...(!isSup ? [[{ kind: 'hire' }, 'New worker joined', 'Add them to a site or the camp'] as [Sheet, string, string]] : []),
+    ...(!isSup ? [[{ kind: 'start' }, 'A new site started', 'With its people, material and budget'] as [Sheet, string, string]] : []),
     [{ kind: 'late' }, 'A delivery date changed', 'Later or earlier than planned'],
-    [{ kind: 'buy' }, 'Material arrived', 'Bought today or sent by a supplier'],
-    [{ kind: 'expense' }, 'Money was spent', 'Transport, repair, tools and more'],
-    [{ kind: 'bill' }, 'A new bill or payment', 'To pay later, or coming from a client'],
-    [{ kind: 'payment' }, 'A payment date changed', 'Later or earlier than planned'],
+    [{ kind: 'buy', site: isSup ? roleSite : undefined }, 'Material arrived', 'Bought today or sent by a supplier'],
+    [{ kind: 'expense', site: isSup ? roleSite : undefined }, 'Money was spent', 'Transport, repair, tools and more'],
+    ...(!isSup ? [[{ kind: 'bill' }, 'A new bill or payment', 'To pay later, or coming from a client'] as [Sheet, string, string]] : []),
+    ...(!isSup ? [[{ kind: 'payment' }, 'A payment date changed', 'Or mark a bill paid / received'] as [Sheet, string, string]] : []),
     [{ kind: 'date' }, 'Add an important date', 'Inspection, visit, meeting or deadline'],
+    ...(isOwner ? [[{ kind: 'data' }, 'Import or export data', 'CSV reports, backups & organiser scenarios'] as [Sheet, string, string]] : []),
   ]
+  const tryClear = () => {
+    if (!verifyOwnerPin(pin)) { setPinErr('Enter Owner PIN (default 1234).'); return }
+    setPinErr('')
+    clear()
+  }
   return (
     <>
       <h2>What changed?</h2>
@@ -478,14 +517,119 @@ function Report() {
       {state.length > 0 && (
         <section className="log">
           <h3>Changed today</h3>
-          <ol>{state.map((a) => <li key={a.id}><span>{a.label}<small>{a.by}, {time(a.at)}</small>{a.lost && <small className="bad">{a.lost}</small>}</span>{ops.actionCost(a) > 0 && <b>{ops.rupees(ops.actionCost(a))}</b>}</li>).reverse()}</ol>
-          <div className="pair">
-            <button className="btn quiet" onClick={() => undo(state.at(-1)!.id)}>Undo the latest</button>
-            <button className="btn quiet" onClick={() => (sure ? clear() : setSure(true))}>{sure ? `Yes, remove all ${state.length} for everyone` : 'Start the day again'}</button>
-          </div>
+          <ol>
+            {[...state].reverse().map((a) => {
+              const deps = ops.dependents(state, a.id)
+              const confirming = pendingUndo === a.id
+              return (
+                <li key={a.id} className="logitem">
+                  <div className="logrow">
+                    <span>{a.label}<small>{a.by}, {time(a.at)}</small>{a.lost && <small className="bad">{a.lost}</small>}</span>
+                    {ops.actionCost(a) > 0 && <b>{ops.rupees(ops.actionCost(a))}</b>}
+                    {!isSup && (
+                      <button className="undobtn" onClick={() => {
+                        if (deps.length && !confirming) { setPendingUndo(a.id); return }
+                        undo(a.id); setPendingUndo(null)
+                      }}>{confirming ? 'Undo anyway' : 'Undo'}</button>
+                    )}
+                  </div>
+                  {confirming && deps.length > 0 && <p className="bad logwarn">{deps.length} later {deps.length === 1 ? 'change depends' : 'changes depend'} on this and will be marked uncounted. <button className="textbtn" onClick={() => setPendingUndo(null)}>Keep</button></p>}
+                </li>
+              )
+            })}
+          </ol>
+          {isOwner && (
+            <div className="resetbox">
+              {!sure ? (
+                <button className="btn quiet" onClick={() => setSure(true)}>Start the day again</button>
+              ) : (
+                <div className="pinbox">
+                  <label className="field"><span>Owner PIN to remove all {state.length} changes</span><input type="password" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => { setPin(e.target.value); setPinErr('') }} placeholder="1234" autoComplete="off" /></label>
+                  {pinErr && <p className="bad">{pinErr}</p>}
+                  <div className="pair">
+                    <button className="btn quiet" onClick={() => { setSure(false); setPin(''); setPinErr('') }}>Cancel</button>
+                    <button className="btn" onClick={tryClear}>Confirm reset</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </section>
       )}
-      <label className="field signed"><span>Your name, shown beside your changes</span><input id="who" value={who} maxLength={40} onChange={(e) => setWho(e.target.value)} autoComplete="off" /></label>
+      <section className="part rolebox">
+        <h3>View & access</h3>
+        <Pick label="Role" value={role} set={(r: Role) => setRole(r, r === 'supervisor' ? roleSite : undefined)} options={[['owner', 'Owner'], ['manager', 'Manager'], ['supervisor', 'Supervisor']]} />
+        {role === 'supervisor' && <SitePick value={roleSite} set={(s) => setRole('supervisor', s)} />}
+        <label className="field signed"><span>Your name, shown beside your changes</span><input id="who" value={who} maxLength={40} onChange={(e) => setWho(e.target.value)} autoComplete="off" /></label>
+        {isOwner && (
+          <div className="line">
+            <span>Clock: {LIVE_CLOCK ? 'Live device time' : 'Demo (8:40 am)'}</span>
+            <button className="textbtn" onClick={() => { setLiveClock(!LIVE_CLOCK); location.reload() }}>Switch to {LIVE_CLOCK ? 'demo' : 'live'}</button>
+          </div>
+        )}
+      </section>
+    </>
+  )
+}
+
+function DataSheet() {
+  const { state } = useApp()
+  const [summary, setSummary] = useState<string | null>(null)
+  const [errors, setErrors] = useState<string[]>([])
+  const [pending, setPending] = useState<ReturnType<typeof validateScenarioJson> | null>(null)
+  const [pin, setPin] = useState('')
+  const [pinErr, setPinErr] = useState('')
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return
+    const text = await file.text()
+    const res = validateScenarioJson(text)
+    setPending(res)
+    if (res.ok) { setSummary(res.summary); setErrors([]) }
+    else { setSummary(null); setErrors(res.errors) }
+  }
+
+  const applyImport = () => {
+    if (!pending?.ok) return
+    if (!verifyOwnerPin(pin)) { setPinErr('Enter Owner PIN (default 1234).'); return }
+    saveCustomDataset(pending.dataset)
+    location.reload()
+  }
+
+  const restoreSample = () => {
+    if (!verifyOwnerPin(pin)) { setPinErr('Enter Owner PIN (default 1234).'); return }
+    clearCustomDataset()
+    location.reload()
+  }
+
+  return (
+    <>
+      <h2>Import & export data</h2>
+      <p className="soft">Export reports for payroll/muster rolls, or load a custom JSON scenario (such as organiser data) without editing code.</p>
+      <section className="part">
+        <h3>Export reports</h3>
+        <div className="exportgrid">
+          <button className="btn quiet" onClick={() => downloadFile(`nirmaan-attendance-${TODAY}.csv`, exportAttendanceCsv(state))}>Attendance CSV</button>
+          <button className="btn quiet" onClick={() => downloadFile(`nirmaan-payroll-${TODAY}.csv`, exportPayrollCsv(state))}>Payroll CSV</button>
+          <button className="btn quiet" onClick={() => downloadFile(`nirmaan-changes-${TODAY}.csv`, exportLogCsv(state))}>Change log CSV</button>
+          <button className="btn quiet" onClick={() => downloadFile(`nirmaan-backup-${TODAY}.json`, exportScenarioJson(state), 'application/json')}>Full JSON backup</button>
+        </div>
+        <button className="textbtn lone" onClick={() => downloadFile('nirmaan-template.json', templateScenarioJson(), 'application/json')}>Download starter JSON template</button>
+      </section>
+      <section className="part">
+        <h3>Import scenario (JSON)</h3>
+        <label className="field"><span>Choose JSON file</span><input type="file" accept=".json,application/json" onChange={(e) => void onFile(e.currentTarget.files?.[0])} /></label>
+        {summary && <p className="note ok">Ready to import: {summary}.</p>}
+        {errors.length > 0 && <ul className="errlist">{errors.map((e) => <li key={e} className="bad">{e}</li>)}</ul>}
+        {(summary || HAS_CUSTOM_DATA) && (
+          <div className="pinbox">
+            <label className="field"><span>Owner PIN (default 1234)</span><input type="password" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => { setPin(e.target.value); setPinErr('') }} placeholder="1234" autoComplete="off" /></label>
+            {pinErr && <p className="bad">{pinErr}</p>}
+            {summary && <button className="btn go" onClick={applyImport}>Load imported scenario</button>}
+            {HAS_CUSTOM_DATA && <button className="textbtn lone danger" onClick={restoreSample}>Restore default sample data</button>}
+          </div>
+        )}
+      </section>
     </>
   )
 }
@@ -698,18 +842,32 @@ function Start() {
 function Payment({ id: first }: { id?: string }) {
   const { state } = useApp()
   const list = ops.payments(state)
-  const [id, setId] = useState(first ?? 'school')
+  const [id, setId] = useState(first ?? list[0]?.id ?? 'school')
   const [move, setMove] = useState(2)
+  const [mode, setMode] = useState<'move' | 'pay'>('move')
   const row = list.find((r) => r.id === id) ?? list[0]
-  if (!row) return <><h2>Payment date</h2><p className="soft">No bills or payments on the list.</p></>
+  const [payAmt, setPayAmt] = useState(() => (row ? Math.abs(row.amount) : 0))
+  if (!row) return <><h2>Payment date</h2><p className="soft">No unpaid bills or payments on the list.</p></>
   const day = Math.max(0, row.inDays + move), change = day - row.inDays
+  const capped = Math.min(Math.abs(row.amount), Math.max(0, payAmt))
   return (
     <>
-      <h2>Payment date</h2>
-      <Pick label="Which payment" value={row.id} set={(p) => { setId(p); setMove(2) }} options={list.map((c) => [c.id, c.what])} />
-      <Stepper label={row.amount < 0 ? 'We pay' : 'We are paid'} value={day} show={ops.dateLabel(day)} set={(n) => setMove(n - row.inDays)} min={0} max={row.inDays + 14} />
-      <p className="soft">{ops.rupees(Math.abs(row.amount))}, was {ops.dateLabel(row.inDays).replace('Today', 'today')}.</p>
-      <Confirm next={change ? ops.withLatePayment(state, row.id, change) : null}>{change ? 'Save the new date' : 'No change yet'}</Confirm>
+      <h2>Payment & settlement</h2>
+      <Pick label="Which payment" value={row.id} set={(p) => { setId(p); setMove(2); const found = list.find((x) => x.id === p); setPayAmt(found ? Math.abs(found.amount) : 0) }} options={list.map((c) => [c.id, c.what])} />
+      <Pick label="Action" value={mode} set={setMode} options={[['move', 'Change date'], ['pay', row.amount < 0 ? 'Mark paid today' : 'Mark received today']]} />
+      {mode === 'move' ? (
+        <>
+          <Stepper label={row.amount < 0 ? 'We pay' : 'We are paid'} value={day} show={ops.dateLabel(day)} set={(n) => setMove(n - row.inDays)} min={0} max={row.inDays + 14} />
+          <p className="soft">{ops.rupees(Math.abs(row.amount))}, was {ops.dateLabel(row.inDays).replace('Today', 'today')}.</p>
+          <Confirm next={change ? ops.withLatePayment(state, row.id, change) : null}>{change ? 'Save the new date' : 'No change yet'}</Confirm>
+        </>
+      ) : (
+        <>
+          <Digits big id="pay-amount" label={`Amount ${row.amount < 0 ? 'paid' : 'received'} today (max ${ops.rupees(Math.abs(row.amount))})`} value={payAmt} set={setPayAmt} />
+          <p className="soft">{capped < Math.abs(row.amount) ? `${ops.rupees(Math.abs(row.amount) - capped)} stays scheduled for ${ops.dateLabel(row.inDays).replace('Today', 'today')}.` : 'Settles the full balance today.'}</p>
+          <Confirm next={capped > 0 ? ops.withBillPaid(state, row.id, capped) : null}>{capped > 0 ? `Save ${ops.rupees(capped)} ${row.amount < 0 ? 'paid' : 'received'}` : 'Enter an amount first'}</Confirm>
+        </>
+      )}
     </>
   )
 }

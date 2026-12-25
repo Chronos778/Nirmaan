@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { WORKER_PHOTOS, type SiteId, type Trade, type Worker } from './data'
+import { TRADE_NAME, WORKER_PHOTOS, type SiteId, type Trade, type Worker } from './data'
 import { Hat } from './Hat'
 import { Icon } from './Icon'
 import * as ops from './ops'
 import { addPhotos, makeCover, ofSite, ofWorker, removePhoto, useCover, usePhotos } from './photos'
-import { useApp } from './shared'
+import { cap, useApp } from './shared'
 
 /** The site's own photo if there is one, otherwise a sample photo of that kind of building, or of an empty plot when work has just begun. */
 export function SitePicture({ site }: { site: SiteId }) {
@@ -30,7 +30,7 @@ export type PhotoOf = { site: SiteId } | { worker: number }
 
 /** Photos of one site, or the one photo of a worker. */
 export function PhotoSheet({ of: about }: { of: PhotoOf }) {
-  const { state } = useApp()
+  const { state, close } = useApp()
   const worker = 'worker' in about ? ops.person(state, about.worker) : null
   const name = worker ? worker.name : ops.site(state, (about as { site: SiteId }).site).name
   const key = worker ? ofWorker(worker) : ofSite((about as { site: SiteId }).site)
@@ -52,52 +52,106 @@ export function PhotoSheet({ of: about }: { of: PhotoOf }) {
   }
   const pick = (id: string | null) => { setBig(id); setSure(false) }
 
+  const hasExisting = photos.length > 0
   const buttons = (
     <div className="pair photoadd">
-      <label className="btn"><Icon name="camera" />Take photo<input type="file" accept="image/*" capture={worker ? 'user' : 'environment'} disabled={busy} onChange={(e) => void add(e.currentTarget)} /></label>
-      <label className="btn quiet"><Icon name="picture" />Choose<input type="file" accept="image/*" multiple={!worker} disabled={busy} onChange={(e) => void add(e.currentTarget)} /></label>
+      <label className={`btn ${hasExisting ? 'photosecondary' : ''}`}><Icon name="camera" />Take photo<input type="file" accept="image/*" capture={worker ? 'user' : 'environment'} disabled={busy} onChange={(e) => void add(e.currentTarget)} /></label>
+      <label className="btn quiet photosecondary"><Icon name="picture" />Choose<input type="file" accept="image/*" multiple={!worker} disabled={busy} onChange={(e) => void add(e.currentTarget)} /></label>
     </div>
   )
   if (worker) {
     const mine = photos[0]
+    const at = ops.whereIs(state, worker)
     return (
       <>
-        <h2>{name}'s photo</h2>
-        {mine && <img className="bigphoto person" src={mine.url} alt={name} />}
-        {buttons}
-        <p role="status" className={problem ? 'bad photostatus' : 'soft photostatus'}>{busy ? 'Adding…' : problem ?? (mine ? 'A new photo replaces this one.' : 'Helps when marking attendance. Ask before you take it.')}</p>
-        {mine && <button className="textbtn lone danger" onClick={() => { if (!sure) return setSure(true); void removePhoto(mine.id); setSure(false) }}>{sure ? 'Tap again to delete for good' : 'Delete photo'}</button>}
+        <h2 className="phototitle">{name}</h2>
+        <div className="photosheet">
+          <p className="photosub">{cap(TRADE_NAME[worker.trade][0])} · {at === 'camp' ? 'Labour camp' : ops.site(state, at).name}</p>
+          <div className={`avatarframe ${mine ? 'filled' : 'empty'}`}>
+            {mine ? (
+              <>
+                <img className="avatarimg" src={mine.url} alt={name} />
+                <span className="avatarhat" aria-hidden="true"><Hat trade={worker.trade} /></span>
+              </>
+            ) : (
+              <div className="avatarblank">
+                <Hat trade={worker.trade} />
+                <span>No photo yet</span>
+              </div>
+            )}
+          </div>
+          {buttons}
+          <p role="status" className={problem ? 'bad photostatus' : 'soft photostatus'}>
+            {busy ? 'Saving photo…' : problem ?? (mine ? 'Uploading a new photo replaces the current one.' : 'Helps supervisors verify attendance. Ask before taking a photo.')}
+          </p>
+          {mine && (
+            <div className="photofooter">
+              <button className="btn go" onClick={close}>Done</button>
+              <button
+                className={`photodelete ${sure ? 'confirming' : ''}`}
+                onClick={() => { if (!sure) return setSure(true); void removePhoto(mine.id); setSure(false) }}
+              >
+                {sure ? 'Tap again to remove photo' : 'Remove photo'}
+              </button>
+            </div>
+          )}
+        </div>
       </>
     )
   }
   if (shown) {
+    const isCover = shown.url === cover
     return (
       <>
-        <h2>{name} photo</h2>
-        <img className="bigphoto" src={shown.url} alt={`${name}, added ${when(shown.at)}`} />
-        <p className="soft">Added {when(shown.at)}</p>
-        <div className="pair">
-          <button className="btn quiet" onClick={() => pick(null)}>All photos</button>
-          {shown.url === cover ? <button className="btn" disabled>This is the cover</button> : <button className="btn" onClick={() => void makeCover(shown.id)}>Use as cover</button>}
+        <h2 className="phototitle">{name}</h2>
+        <div className="photosheet">
+          <p className="photosub">Added {when(shown.at)}{isCover ? ' · Cover photo' : ''}</p>
+          <div className="sitephotoframe">
+            <img className="bigphoto" src={shown.url} alt={`${name}, added ${when(shown.at)}`} />
+          </div>
+          <div className="pair photoadd">
+            <button className="btn quiet photosecondary" onClick={() => pick(null)}>All photos</button>
+            {isCover
+              ? <button className="btn quiet photosecondary" disabled>Current cover</button>
+              : <button className="btn quiet photosecondary" onClick={() => void makeCover(shown.id)}>Use as cover</button>}
+          </div>
+          <div className="photofooter">
+            <button className="btn go" onClick={close}>Done</button>
+            <button
+              className={`photodelete ${sure ? 'confirming' : ''}`}
+              onClick={() => { if (!sure) return setSure(true); void removePhoto(shown.id); pick(null) }}
+            >
+              {sure ? 'Tap again to remove photo' : 'Remove photo'}
+            </button>
+          </div>
         </div>
-        <button className="textbtn lone danger" onClick={() => { if (!sure) return setSure(true); void removePhoto(shown.id); pick(null) }}>{sure ? 'Tap again to delete for good' : 'Delete photo'}</button>
       </>
     )
   }
   return (
     <>
-      <h2>{name} photos</h2>
-      {buttons}
-      <p role="status" className={problem ? 'bad photostatus' : 'soft photostatus'}>{busy ? 'Adding…' : problem ?? (photos.length ? 'The cover shows on the home screen.' : 'No photos yet. Until you add one, the app shows a sample photo.')}</p>
-      {photos.length > 0 && (
-        <ul className="photogrid">
-          {photos.map((p) => (
-            <li key={p.id}><button onClick={() => pick(p.id)} aria-label={`Photo added ${when(p.at)}${p.url === cover ? ', cover' : ''}`}>
-              <img src={p.url} alt="" loading="lazy" />{p.url === cover && <span>Cover</span>}
-            </button></li>
-          ))}
-        </ul>
-      )}
+      <h2 className="phototitle">{name} photos</h2>
+      <div className="photosheet">
+        <p className="photosub">{photos.length ? `${photos.length} ${photos.length === 1 ? 'photo' : 'photos'} · Cover shows on the home screen` : 'Add real photos from the site'}</p>
+        {buttons}
+        <p role="status" className={problem ? 'bad photostatus' : 'soft photostatus'}>
+          {busy ? 'Saving photo…' : problem ?? (photos.length ? 'Tap any photo to set it as the cover or remove it.' : 'Until you add one, the app shows a sample photo.')}
+        </p>
+        {photos.length > 0 && (
+          <ul className="photogrid">
+            {photos.map((p) => (
+              <li key={p.id}><button onClick={() => pick(p.id)} aria-label={`Photo added ${when(p.at)}${p.url === cover ? ', cover' : ''}`}>
+                <img src={p.url} alt="" loading="lazy" />{p.url === cover && <span>Cover</span>}
+              </button></li>
+            ))}
+          </ul>
+        )}
+        {photos.length > 0 && (
+          <div className="photofooter">
+            <button className="btn go" onClick={close}>Done</button>
+          </div>
+        )}
+      </div>
     </>
   )
 }

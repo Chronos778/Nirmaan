@@ -1,4 +1,4 @@
-# NirmaanOps
+# Nirmaan
 
 Helps a construction contractor put the right people, material and money at each site, and shows what a change does to everything else before it is confirmed. Built for PS-03.
 
