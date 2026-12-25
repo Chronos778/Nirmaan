@@ -1,6 +1,7 @@
 import { STOPS, type Spot } from './data'
 import { SMALL_STATIONS, STATION } from './geo'
 
+export const isStation = (name: string) => name.toLowerCase() in STATION || SMALL_STATIONS.some(([n]) => n === name)
 /** Where a station sits on the map in geo.ts. */
 export const stationAt = (name: string) => STATION[name.toLowerCase()] ?? SMALL_STATIONS.find(([n]) => n === name)!.slice(1) as [number, number]
 

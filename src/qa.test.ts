@@ -178,3 +178,14 @@ test('QA: data import validation catches every malformed field and supports CSV 
   expect(exportPayrollCsv([]).split('\n').length).toBe(WORKERS.length + 2)
   expect(JSON.parse(exportScenarioJson([])).sites.length).toBe(SITES.length)
 })
+
+test('QA: records with a site not named after a station, or a plan already at 100%, still work', () => {
+  const at = SITES.length, base = SITES[0]
+  SITES.push({ ...base, id: 'S-01', name: 'Nashik', railMin: 30, stop: undefined, spot: undefined, planned: 100, workDone: 90 })
+  try {
+    const state: ops.State = [] // sites are worked out once per list, so use a new one
+    expect(ops.site(state, 'S-01').stop).toBe('Kelve Road')
+    expect(ops.finishDate(state, 'S-01').likely).toMatch(/^\d{4}-\d\d-\d\d$/)
+    expect(ops.site(state, base.id).stop).toBe(base.stop)
+  } finally { SITES.length = at }
+})

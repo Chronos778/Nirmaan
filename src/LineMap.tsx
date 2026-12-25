@@ -14,7 +14,7 @@ export function pins(state: ops.State) {
   const names: { x: number; y: number; half: number }[] = []
   // Sites from the records go first, so it's the new one that moves.
   for (const s of [...ops.sites(state)].sort((a, b) => Number(!!a.stop) - Number(!!b.stop))) {
-    const [x0, y] = stationAt(s.stop ?? s.id)
+    const [x0, y] = stationAt(s.stop ?? s.name)
     const n = used[x0] ?? 0, x = x0 + n * 28
     used[x0] = n + 1
     const name = { x, y: -20, half: s.name.length * 5.5 + 5 }
