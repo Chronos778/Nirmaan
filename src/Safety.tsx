@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react'
-import { undoLatest } from './store'
+import { clearCustomDataset, HAS_CUSTOM_DATA } from './data'
+import { shareRecords, undoLatest } from './store'
 
 /** If a screen breaks, offer a way back instead of a blank page. The list is shared, so only the latest change can be taken back here. */
 export class Safety extends Component<{ children: ReactNode }, { broken: boolean }> {
@@ -14,6 +15,7 @@ export class Safety extends Component<{ children: ReactNode }, { broken: boolean
         <p>Today's changes are saved. Reload to carry on.</p>
         <button className="btn" onClick={() => location.reload()}>Reload</button>
         <button className="textbtn" onClick={() => { undoLatest(); location.reload() }}>Still broken? Undo the latest change</button>
+        {HAS_CUSTOM_DATA && <button className="textbtn" onClick={() => void shareRecords(null).then((ok) => { if (!ok) { clearCustomDataset(); location.reload() } })}>Remove the imported data for everyone and go back to the sample</button>}
       </main>
     )
   }

@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import {
-  clearCustomDataset, DAY_RATE, EXPENSE_KINDS, HAS_CUSTOM_DATA, ITEMS, ITEM_NAME, ITEM_UNIT, KIND_NAME, LIVE_CLOCK, RULES,
-  saveCustomDataset, setLiveClock, STOPS, STOP_REASONS, TODAY, TRADES, TRADE_NAME,
-  type Item, type PlaceId, type Site, type SiteId, type Trade, type Worker,
+  DAY_RATE, EXPENSE_KINDS, HAS_CUSTOM_DATA, ITEMS, ITEM_NAME, ITEM_UNIT, KIND_NAME, LIVE_CLOCK, RULES,
+  setLiveClock, STOPS, STOP_REASONS, TODAY, TRADES, TRADE_NAME,
+  type Dataset, type Item, type PlaceId, type Site, type SiteId, type Trade, type Worker,
 } from './data'
 import {
   downloadFile, exportAttendanceCsv, exportLogCsv, exportPayrollCsv, exportScenarioJson, templateScenarioJson, validateScenarioJson,
@@ -19,7 +19,7 @@ import { Face, PhotoSheet, SitePicture } from './SitePhotos'
 import { LAST_DATE } from './settle'
 import { Location, SpotPick, SpotSheet } from './SiteMap'
 import { nearLine, nearestStation, readSpot } from './spot'
-import { setRole, setWho, verifyOwnerPin, type Role } from './store'
+import { setRole, setWho, shareRecords, verifyOwnerPin, type Role } from './store'
 import { PointFacts, PointPicture, Slider } from './Timeline'
 import { TodoSheet } from './Today'
 import { Bars, cap, Confirm, hour, Pick, Plate, SitePick, Stepper, TradePick, useApp, type Sheet } from './shared'
@@ -589,17 +589,9 @@ function DataSheet() {
     else { setSummary(null); setErrors(res.errors) }
   }
 
-  const applyImport = () => {
-    if (!pending?.ok) return
+  const share = async (records: Dataset | null) => {
     if (!verifyOwnerPin(pin)) { setPinErr('Enter Owner PIN (default 1234).'); return }
-    saveCustomDataset(pending.dataset)
-    location.reload()
-  }
-
-  const restoreSample = () => {
-    if (!verifyOwnerPin(pin)) { setPinErr('Enter Owner PIN (default 1234).'); return }
-    clearCustomDataset()
-    location.reload()
+    if (!await shareRecords(records)) setPinErr("Nothing changed. The laptop running the app didn't accept it. Check the connection and try again.")
   }
 
   return (
@@ -625,8 +617,9 @@ function DataSheet() {
           <div className="pinbox">
             <label className="field"><span>Owner PIN (default 1234)</span><input type="password" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => { setPin(e.target.value); setPinErr('') }} placeholder="1234" autoComplete="off" /></label>
             {pinErr && <p className="bad">{pinErr}</p>}
-            {summary && <button className="btn go" onClick={applyImport}>Load imported scenario</button>}
-            {HAS_CUSTOM_DATA && <button className="textbtn lone danger" onClick={restoreSample}>Restore default sample data</button>}
+            <p className="soft">Every phone and the office switch to it. Changes made today stay on the list. To clear them, use "Start the day again".</p>
+            {pending?.ok && <button className="btn go" onClick={() => void share(pending.dataset)}>Load imported scenario</button>}
+            {HAS_CUSTOM_DATA && <button className="textbtn lone danger" onClick={() => void share(null)}>Restore default sample data</button>}
           </div>
         )}
       </section>
@@ -636,7 +629,7 @@ function DataSheet() {
 
 function Need({ site: first }: { site?: SiteId }) {
   const { state } = useApp()
-  const [site, setSite] = useState<SiteId>(first ?? 'virar')
+  const [site, setSite] = useState<SiteId>(first ?? ops.sites(state)[0].id)
   const [trade, setTrade] = useState<Trade>('helper')
   const [more, setMore] = useState(2)
   const need = ops.cell(state, site, trade).need
@@ -676,7 +669,7 @@ function Hire() {
 function Late() {
   const { state } = useApp()
   const [item, setItem] = useState<Item>('cement')
-  const [site, setSite] = useState<SiteId>('virar')
+  const [site, setSite] = useState<SiteId>(ops.sites(state)[0].id)
   const sites = stocking(state, item)
   const at = sites.includes(site) ? site : sites[0]
   return (
@@ -684,7 +677,7 @@ function Late() {
       <h2>Delivery date</h2>
       <Pick label="Material" value={item} set={setItem} options={ITEMS.map((i) => [i, ITEM_NAME[i]])} />
       <SitePick value={at} set={setSite} sites={sites} />
-      <TruckDay key={at + item} site={at} item={item} />
+      {at ? <TruckDay key={at + item} site={at} item={item} /> : <p className="soft">No site keeps {ITEM_NAME[item].toLowerCase()}.</p>}
     </>
   )
 }
@@ -710,7 +703,7 @@ function TruckDay({ site, item }: { site: SiteId; item: Item }) {
 function Buy({ site: firstSite, item: firstItem }: { site?: SiteId; item?: Item }) {
   const { state } = useApp()
   const [item, setItem] = useState<Item>(firstItem ?? 'cement')
-  const [site, setSite] = useState<SiteId>(firstSite ?? 'virar')
+  const [site, setSite] = useState<SiteId>(firstSite ?? ops.sites(state)[0].id)
   const [n, setN] = useState(0)
   const [paid, setPaid] = useState(0)
   const sites = stocking(state, item)
@@ -722,7 +715,7 @@ function Buy({ site: firstSite, item: firstItem }: { site?: SiteId; item?: Item 
       <SitePick value={at} set={setSite} sites={sites} />
       <Digits id="buy-count" label={`How many ${ITEM_UNIT[item][1]}`} value={n} set={setN} most={6} />
       <Digits id="buy-paid" label="Paid today in rupees, if anything" value={paid} set={setPaid} />
-      <Confirm next={n ? ops.withBought(state, at, item, n, paid) : null}>{n ? `Add ${ops.qty(n, item)} to ${ops.site(state, at).name}` : 'Enter how many first'}</Confirm>
+      <Confirm next={n && at ? ops.withBought(state, at, item, n, paid) : null}>{!at ? `No site keeps ${ITEM_NAME[item].toLowerCase()}` : n ? `Add ${ops.qty(n, item)} to ${ops.site(state, at).name}` : 'Enter how many first'}</Confirm>
     </>
   )
 }
@@ -738,7 +731,7 @@ function Digits({ id, label, value, set, most = 9, big }: { id: string; label: s
 
 function Stop({ site: first }: { site?: SiteId }) {
   const { state } = useApp()
-  const [site, setSite] = useState<SiteId>(first ?? 'virar')
+  const [site, setSite] = useState<SiteId>(first ?? ops.sites(state)[0].id)
   const [why, setWhy] = useState<string>('Rain')
   const [days, setDays] = useState(1)
   const now = ops.stopped(state, site)
@@ -874,7 +867,7 @@ function Payment({ id: first }: { id?: string }) {
 
 function Expense({ site: first }: { site?: SiteId }) {
   const { state } = useApp()
-  const [site, setSite] = useState<SiteId>(first ?? 'virar')
+  const [site, setSite] = useState<SiteId>(first ?? ops.sites(state)[0].id)
   const [kind, setKind] = useState<string>('Transport')
   const [amount, setAmount] = useState(0)
   return (

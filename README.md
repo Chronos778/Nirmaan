@@ -25,7 +25,7 @@ npm run dev
 
 ## Where things are
 
-- `src/data.ts`: the contractor's records. Sample data for now; replace it with the organiser's.
+- `src/data.ts`: the contractor's records. Sample data for now; replace it with the organiser's, or load a JSON file under "Report", "Import or export data". The download there shows the format. An import on one screen reaches every phone and the office.
 - `src/ops.ts`: every rule and calculation. Each change is one entry in a list, and headcount, stock, wages and cash are worked out from the records plus that list.
 - `server/changes.js`: the shared list. Vite runs it with the app, so there is nothing else to start.
 - `src/store.ts`: this device's copy of the list, what it still has to send, and its connection to the server.

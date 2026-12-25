@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import { SITES, type SiteId } from './data'
+import { clearCustomDataset, DATASET_ID, saveCustomDataset, SITES, type Dataset, type SiteId } from './data'
+import { validateScenarioJson } from './dataio'
 import type { Action, Entry } from './ops'
 import { settle } from './settle'
 
@@ -108,11 +109,42 @@ export function ownerPin() { return get(PIN_KEY) ?? DEFAULT_PIN }
 export function setOwnerPin(pin: string) { if (/^\d{4,6}$/.test(pin)) put(PIN_KEY, pin) }
 export function verifyOwnerPin(pin: string) { return pin.trim() === ownerPin() }
 
+// The records behind the list, imported on one screen and used by all
+
+/** The import the server is on. Undefined until it has said. */
+let wanted: string | undefined, refused: string | undefined, fetching = false
+/** Switches this screen to the server's records. Records load with the page, so it reloads; the outbox is saved and carries on. */
+async function matchRecords() {
+  if (wanted === undefined || wanted === DATASET_ID || wanted === refused || fetching) return
+  fetching = true
+  const id = wanted
+  try {
+    if (id) {
+      const got = await (await fetch(`${PATH}/data`, { signal: AbortSignal.timeout(8000) })).json() as { id: string; records: unknown } | null
+      const checked = validateScenarioJson(JSON.stringify(got?.records ?? null))
+      if (!checked.ok) { refused = id; return }
+      saveCustomDataset({ ...checked.dataset, id: got!.id })
+    } else clearCustomDataset()
+    location.reload()
+  } catch { /* no signal, or no room to save: the next message tries again */ } finally { fetching = false }
+}
+/** Gives every screen these records, or the sample when null. False if the server didn't take them. */
+export async function shareRecords(records: Dataset | null) {
+  try {
+    const r = await fetch(`${PATH}/data`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ records }), signal: AbortSignal.timeout(8000) })
+    if (!r.ok) return false
+    wanted = (await r.json()).data
+    await matchRecords()
+    return true
+  } catch { return false }
+}
+
 // Talking to the server
 
 let started = false
 /** Takes in the server's list. `sent` is what it has just confirmed, so that can leave the outbox. */
-function take(got: { version: number; list: Entry[] }, sent = EMPTY) {
+function take(got: { version: number; list: Entry[]; data?: string }, sent = EMPTY) {
+  if (got.version >= box.version) wanted = got.data
   const known = new Set([...box.list, ...box.add].map((a) => a.id))
   const waiting = new Set(box.add.map((a) => a.id))
   const list = got.version >= box.version ? got.list : box.list
@@ -151,7 +183,7 @@ async function send() {
 let line: EventSource | undefined
 let heard = 0
 function setLive(on: boolean) { if (live !== on) { live = on; publish() } }
-function hear() { heard = Date.now(); setLive(true); void send() }
+function hear() { heard = Date.now(); setLive(true); void send(); void matchRecords() }
 function connect() {
   line?.close()
   heard = Date.now()

@@ -299,6 +299,8 @@ const DEFAULT_CASH: { bank: number; coming: Payment[] } = {
 }
 
 export interface Dataset {
+  /** Which import this is, given by the server so every screen can tell if it has the same one. */
+  id?: string
   name?: string
   today?: string
   now?: number
@@ -327,6 +329,8 @@ function isLiveClock(): boolean {
 
 const custom = loadCustomDataset()
 export const HAS_CUSTOM_DATA = !!custom
+/** Empty for the sample records. */
+export const DATASET_ID = custom ? custom.id ?? 'unshared' : ''
 export const LIVE_CLOCK = isLiveClock()
 
 export function saveCustomDataset(pack: Dataset) {

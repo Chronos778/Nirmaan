@@ -1,4 +1,4 @@
-import { nearLine, nearestStation } from './spot'
+import { isStation, nearLine, nearestStation } from './spot'
 import { addDays, addMonths, daysBetween, shortDate } from './dates'
 import {
   CAMP, CASH, DAY_RATE, ITEMS, ITEM_NAME, ITEM_UNIT, NOW, RULES, SITES, STAKES, STOPS, TODAY, TRADES, TRADE_NAME, WORKERS,
@@ -59,12 +59,17 @@ function once<T>(work: (state: State) => T) {
 
 // Words and numbers
 
+/** A site from other records may not be named after a station. The maps need one, so take the nearest by pin, or by train time. */
+const withStation = (s: Site): Site => isStation(s.stop ?? s.name) ? s : {
+  ...s, stop: s.spot && nearLine(s.spot) ? nearestStation(s.spot) : STOPS.reduce((a, b) => (Math.abs(b[1] - s.railMin) < Math.abs(a[1] - s.railMin) ? b : a))[0],
+}
+
 /** Every site along the line, south to north, with any that started today. */
 export const sites: (state: State) => readonly Site[] = once((state) => {
   const pins = new Map<SiteId, Spot>()
   for (const a of state) if (a.spot) pins.set(a.spot.site, a.spot.at)
   // Derive the station and travel time from the latest pin. Undo restores the previous route too.
-  return [...SITES, ...state.flatMap((a) => a.opened ?? [])].map((s) => {
+  return [...SITES, ...state.flatMap((a) => a.opened ?? [])].map(withStation).map((s) => {
     const spot = pins.get(s.id)
     if (!spot) return s
     const moved = { ...s, spot, sampleSpot: false }
@@ -415,7 +420,8 @@ export function finishDate(state: State, id: SiteId) {
   const s = site(state, id)
   const { done } = project(state, id)
   const left = daysBetween(TODAY, s.finish)
-  const elapsed = (left / (100 - s.planned)) * s.planned
+  // A plan that should be done by now would divide by zero.
+  const elapsed = (left / (100 - Math.min(99, s.planned))) * s.planned
   const lost = stopped(state, id)?.days ?? 0
   const likely = done >= 100 ? TODAY : done > 0 ? addDays(TODAY, lost + (s.planned ? Math.round((elapsed / done) * (100 - done)) : left)) : null
   return { planned: s.finish, likely, late: likely ? daysBetween(s.finish, likely) : null, finished: done >= 100 }

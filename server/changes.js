@@ -4,6 +4,7 @@ import { readFileSync, renameSync, watchFile, writeFileSync } from 'node:fs'
  * One list of today's changes for every phone and the office. It lives in one file, read fresh each time, so a restart
  * loses nothing and two servers started on the same laptop still agree.
  * A phone sends again when a reply gets lost, so adding or removing the same change twice does nothing.
+ * Imported records are kept beside the list. Every message names them, and a screen on other records fetches them from /data.
  */
 const MAX_BODY = 1_000_000
 
@@ -22,7 +23,7 @@ export function changesApi(file) {
       throw e // Never start over on top of a file that is there but can't be read.
     }
   }
-  const message = ({ version, list }) => JSON.stringify({ version, list })
+  const message = ({ version, list, data }) => JSON.stringify({ version, list, data: data?.id ?? '' })
   const tell = () => {
     if (!screens.size) return
     const saved = read()
@@ -47,14 +48,33 @@ export function changesApi(file) {
     res.on('close', () => screens.delete(res))
   }
 
-  async function receive(req) {
+  function save(next) {
+    // Written beside the old file and swapped in, so a power cut can't leave half a list.
+    writeFileSync(`${file}.tmp`, JSON.stringify(next))
+    renameSync(`${file}.tmp`, file)
+    tell()
+    return next
+  }
+
+  async function body(req) {
     // A page on another site can post plain text here without asking the browser first, but not JSON.
     if (!req.headers['content-type']?.startsWith('application/json')) throw refuse(415, 'Send JSON')
     req.setEncoding('utf8')
-    let body = ''
-    for await (const part of req) if ((body += part).length > MAX_BODY) throw refuse(413, 'Too big')
-    let sent
-    try { sent = JSON.parse(body) } catch { throw refuse(400, 'Not JSON') }
+    let text = ''
+    for await (const part of req) if ((text += part).length > MAX_BODY) throw refuse(413, 'Too big')
+    try { return JSON.parse(text) } catch { throw refuse(400, 'Not JSON') }
+  }
+
+  /** Sets the records every screen uses, or goes back to the sample when there are none. */
+  async function receiveData(req) {
+    const records = (await body(req))?.records
+    if (records !== null && ![records?.sites, records?.workers, records?.cash?.coming].every(Array.isArray)) throw refuse(400, 'Not records')
+    const saved = read(), version = Math.max(Date.now(), saved.version + 1)
+    return save({ ...saved, version, data: records && { id: String(version), records } })
+  }
+
+  async function receive(req) {
+    const sent = await body(req)
     const { add = [], remove = [] } = sent ?? {}
     if (!Array.isArray(add) || !add.every(isChange) || !Array.isArray(remove) || !remove.every(isId)) throw refuse(400, 'Not a change')
 
@@ -63,19 +83,16 @@ export function changesApi(file) {
     const list = saved.list.filter((a) => !gone.has(a.id))
     for (const a of add) if (!gone.has(a.id) && !list.some((x) => x.id === a.id)) list.push(a)
     if (list.length === saved.list.length && gone.size === saved.gone.length) return saved
-    const next = { version: Math.max(Date.now(), saved.version + 1), list, gone: [...gone] }
-    // Written beside the old file and swapped in, so a power cut can't leave half a list.
-    writeFileSync(`${file}.tmp`, JSON.stringify(next))
-    renameSync(`${file}.tmp`, file)
-    tell()
-    return next
+    return save({ ...saved, version: Math.max(Date.now(), saved.version + 1), list, gone: [...gone] })
   }
 
   return async (req, res) => {
     try {
+      const data = req.url === '/data'
+      if (req.method === 'GET' && data) return void res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(read().data ?? null))
       if (req.method === 'GET') return listen(res)
       if (req.method !== 'POST') throw refuse(405, 'Use GET or POST')
-      const reply = message(await receive(req))
+      const reply = message(await (data ? receiveData : receive)(req))
       res.writeHead(200, { 'content-type': 'application/json' }).end(reply)
     } catch (e) {
       if (!e.status) console.error('Shared changes:', e.message)

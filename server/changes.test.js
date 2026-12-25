@@ -97,3 +97,18 @@ test('a list that is there but unreadable is never overwritten', async () => {
   expect(readFileSync(file, 'utf8')).toBe('{"version": 5, "list": [')
   quiet.mockRestore()
 })
+
+test('imported records reach every screen, survive later changes and a restart, and can be taken back', async () => {
+  const url = await start(), office = await listen(url)
+  expect((await office.next()).data).toBe('')
+  await send(url, { add: [change('a')] }); await office.next()
+  const records = { sites: [{ id: 'S-01' }], workers: [], cash: { bank: 1, coming: [] } }
+  const { data: id } = await (await send(`${url}/data`, { records })).json()
+  expect(id).not.toBe('')
+  expect(await office.next()).toMatchObject({ data: id, list: [{ id: 'a' }] })
+  await send(url, { add: [change('b')] })
+  expect(await (await fetch(`${await start()}/data`)).json()).toEqual({ id, records })
+  for (const bad of [{}, { records: { sites: 1 } }, { records: 'x' }]) expect((await send(`${url}/data`, bad)).status).toBe(400)
+  expect((await (await send(`${url}/data`, { records: null })).json()).data).toBe('')
+  expect(await (await fetch(`${url}/data`)).json()).toBeNull()
+})
