@@ -1,8 +1,11 @@
 import { useId } from 'react'
 import { type Item, type Trade } from './data'
+import blocks from './items/blocks.webp?inline'
+import cement from './items/cement.webp?inline'
+import steel from './items/steel.webp?inline'
 import { Helmet, Person } from './People'
 
-/* Pictures for the home screen. All drawn here, so they load with the app and work offline. */
+/* Pictures for the home screen. All part of the app, so they load with it and work offline. */
 
 const DISC: Record<Trade, string> = {
   mason: '#e3e8ec', bar: '#fbdcd3', carpenter: '#d5ecd9', electrician: '#d6e4fa', plumber: '#ecdfd1', helper: '#fdeebd',
@@ -45,30 +48,9 @@ export const HookPortrait = () => (
 
 export const WorkerArt = ({ trade }: { trade: Trade }) => <svg viewBox="0 6 200 194" aria-hidden="true"><Person trade={trade} /></svg>
 
-const Sack = ({ x, y, dark }: { x: number; y: number; dark?: boolean }) => (
-  <g transform={`translate(${x} ${y})`}>
-    <path d="M3 2.500C7 .5 12 1.500 17 .8c10-1 20-.8 29 1.700 4 6 4 16 .5 22.500-6 2-12 1.200-18 1.700-9 .6-17 .3-25-1.700C-.5 18.500-.5 9 3 2.500Z" fill={dark ? '#c4b496' : '#dccdb0'} />
-    <path d="M3.500 25c8 2 16 2.300 25 1.700 6-.5 12 .3 18-1.700 1.500-2.500 2.300-5.500 2.600-8.700C40 21 14 22 .6 16.500 1 19.700 2 22.700 3.500 25Z" fill="#6d5a3a" opacity=".3" />
-    <path d="M4 4c8-2 30-2 41 0" fill="none" stroke="#fff" strokeWidth="1.600" strokeLinecap="round" opacity=".55" />
-    <path d="M6 2c-2.500 7-2.500 16 0 23M43.500 2c2.500 7 2.500 16 0 23" fill="none" stroke="#7b6a4b" strokeWidth="1.300" strokeDasharray="2 1.500" />
-    <path d="M8 8c2 3 2 8 .5 12M41.500 7c-2 3-2 8-.5 12" fill="none" stroke="#8a7753" strokeWidth="1" strokeLinecap="round" opacity=".7" />
-    <path d="M13 6.500h24v14H13Z" fill="#1f7350" /><path d="M13 6.500h24v4.500H13Z" fill="#d6402b" />
-    <text x="25" y="17.800" textAnchor="middle" fontSize="6.200" fontWeight="800" fill="#fff" letterSpacing=".2">50 kg</text><path d="M17 8.800h16" stroke="#fff" strokeWidth="1.500" opacity=".9" />
-  </g>
-)
-export function ItemArt({ item }: { item: Item }) {
-  return (
-    <svg viewBox="0 0 100 90" aria-hidden="true">
-      {item === 'cement' && <><ellipse cx="50" cy="88.500" rx="50" ry="2.500" fill="#4d3a10" opacity=".25" /><Sack x={0} y={63} dark /><Sack x={50} y={63} /><Sack x={25} y={37} /></>}
-      {item === 'steel' && [0, 1, 2, 3, 4, 5, 6].map((i) => (
-        <g key={i}><path d={`M${4 + i * 3} ${84 - i * 7}L${88 + i} ${52 - i * 7}`} stroke={i % 2 ? '#8a5340' : '#a7644c'} strokeWidth="6" strokeLinecap="round" /><circle cx={4 + i * 3} cy={84 - i * 7} r="3" fill="#d99a80" /></g>
-      ))}
-      {item === 'blocks' && [[2, 64], [35, 64], [68, 64], [18, 40], [51, 40], [35, 16]].map(([x, y], i) => (
-        <g key={i}><path d={`M${x} ${y}h30v22H${x}Z`} fill="#c3c9c6" /><path d={`M${x} ${y}h30v5H${x}Z`} fill="#dde1df" /><path d={`M${x + 24} ${y}h6v22h-6Z`} fill="#a4ada9" /></g>
-      ))}
-    </svg>
-  )
-}
+/** Real-looking pictures, built into the app so they show on a phone that has lost signal. */
+const ITEM_PICTURE: Record<Item, string> = { cement, steel, blocks }
+export const ItemArt = ({ item }: { item: Item }) => <img className="itempic" src={ITEM_PICTURE[item]} alt="" />
 export const ClipboardArt = () => (
   <svg viewBox="0 0 80 90" aria-hidden="true">
     <rect x="7" y="10" width="62" height="82" rx="6" fill="#94602f" /><rect x="7" y="10" width="59" height="82" rx="6" fill="#b87d47" />
