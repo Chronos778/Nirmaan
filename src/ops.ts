@@ -468,7 +468,8 @@ export function settledPayments(state: State): Payment[] {
     const p = base.get(a.billPaid.id)
     if (!p) continue
     const sign = p.amount < 0 ? -1 : 1
-    out.push({ id: `paid-${a.billPaid.id}-${out.length}`, inDays: 0, what: `${p.what} (${p.amount < 0 ? 'paid' : 'received'})`, amount: sign * a.billPaid.amount, site: p.site })
+    const clean = p.what.replace(/\s+(paid|received)$/i, '')
+    out.push({ id: `paid-${a.billPaid.id}-${out.length}`, inDays: 0, what: `${clean} · ${p.amount < 0 ? 'paid' : 'received'}`, amount: sign * a.billPaid.amount, site: p.site })
   }
   return out
 }
