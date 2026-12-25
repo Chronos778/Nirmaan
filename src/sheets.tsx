@@ -511,8 +511,15 @@ function Report() {
   return (
     <>
       <h2>What changed?</h2>
-      <ul className="list menu">
-        {rows.map(([to, title, sub]) => <li key={title}><button onClick={() => open(to)}><span className="main"><b>{title}</b><span>{sub}</span></span><Icon name="next" /></button></li>)}
+      <ul className="reportgrid">
+        {rows.map(([to, title, sub]) => (
+          <li key={title}>
+            <button onClick={() => open(to)}>
+              <b>{title}</b>
+              <span>{sub}</span>
+            </button>
+          </li>
+        ))}
       </ul>
       {state.length > 0 && (
         <section className="log">
@@ -577,11 +584,13 @@ function DataSheet() {
   const [summary, setSummary] = useState<string | null>(null)
   const [errors, setErrors] = useState<string[]>([])
   const [pending, setPending] = useState<ReturnType<typeof validateScenarioJson> | null>(null)
+  const [fileName, setFileName] = useState<string | null>(null)
   const [pin, setPin] = useState('')
   const [pinErr, setPinErr] = useState('')
 
   const onFile = async (file: File | undefined) => {
     if (!file) return
+    setFileName(file.name)
     const text = await file.text()
     const res = validateScenarioJson(text)
     setPending(res)
@@ -610,7 +619,11 @@ function DataSheet() {
       </section>
       <section className="part">
         <h3>Import scenario (JSON)</h3>
-        <label className="field"><span>Choose JSON file</span><input type="file" accept=".json,application/json" onChange={(e) => void onFile(e.currentTarget.files?.[0])} /></label>
+        <label className="uploadzone">
+          <Icon name="plus" />
+          <span><b>{fileName ?? 'Choose a JSON scenario file'}</b><small>{fileName ? 'Tap to replace file' : 'Sites, workers, stock & cash'}</small></span>
+          <input type="file" accept=".json,application/json" onChange={(e) => void onFile(e.currentTarget.files?.[0])} />
+        </label>
         {summary && <p className="note ok">Ready to import: {summary}.</p>}
         {errors.length > 0 && <ul className="errlist">{errors.map((e) => <li key={e} className="bad">{e}</li>)}</ul>}
         {(summary || HAS_CUSTOM_DATA) && (

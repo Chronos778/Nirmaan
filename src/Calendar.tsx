@@ -105,6 +105,7 @@ function Projects({ events }: { events: CalEvent[] }) {
   return (
     <>
       <p className="hint lead">{late ? `${late} of ${rows.length} projects are heading past their handover date.` : 'Every project is on course for its handover date.'}</p>
+      <div className="gscale top" aria-hidden="true">{months.map((m, i) => (i === 0 || (i > 1 && i % 2 === 1) ? <span key={m} style={{ left: `${at(`${m}-01`)}%` }}>{i === 0 ? 'Now' : monthShort(m)}</span> : null))}</div>
       <ul className="gantt">
         {rows.map(({ s, f, p }) => {
           const next = s.stages.find(([d]) => d >= TODAY)
@@ -126,7 +127,7 @@ function Projects({ events }: { events: CalEvent[] }) {
           )
         })}
       </ul>
-      <div className="gscale" aria-hidden="true">{months.map((m, i) => (i === 0 || i % 2 === 1 ? <span key={m} style={{ left: `${at(`${m}-01`)}%` }}>{i === 0 ? 'Now' : monthShort(m)}</span> : null))}</div>
+      <div className="gscale" aria-hidden="true">{months.map((m, i) => (i === 0 || (i > 1 && i % 2 === 1) ? <span key={m} style={{ left: `${at(`${m}-01`)}%` }}>{i === 0 ? 'Now' : monthShort(m)}</span> : null))}</div>
       <ul className="glegend"><li><i className="k plan" />Until handover</li><li><i className="k slip" />Likely delay</li><li><i className="k step" />Stage</li></ul>
       <details className="how">
         <summary>How finish dates are worked out</summary>

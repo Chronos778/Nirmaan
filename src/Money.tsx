@@ -26,41 +26,43 @@ export function CashSteps() {
   const short: Record<string, string> = { bank: 'Bank', wages: 'Wages', moves: 'Travel', spent: 'Spent' }
   return (
     <>
-      <div className="cashchart" role="img" aria-label={`Cash left after each payment. Lowest is ${ops.rupees(lowest.balance)}, ${lowest.day}.`}>
-        {steps.map((r) => (
-          <div key={r.id} className={`${r.id === lowest.id ? 'lowest' : ''} ${r.balance < 0 ? 'under' : ''}`}>
-            <span>{brief(r.balance)}</span>
-            <i style={{ height: `${Math.max(3, (Math.max(0, r.balance) / top) * 100)}%` }} />
-            <small>{short[r.id] ?? r.day.split(' ').slice(-2).join(' ')}</small>
-          </div>
-        ))}
+      <div className="cashflowgrid">
+        <div className="cashchart" role="img" aria-label={`Cash left after each payment. Lowest is ${ops.rupees(lowest.balance)}, ${lowest.day}.`}>
+          {steps.map((r) => (
+            <div key={r.id} className={`${r.id === lowest.id ? 'lowest' : ''} ${r.balance < 0 ? 'under' : ''}`}>
+              <span>{brief(r.balance)}</span>
+              <i style={{ height: `${Math.max(3, (Math.max(0, r.balance) / top) * 100)}%` }} />
+              <small>{short[r.id] ?? r.day.split(' ').slice(-2).join(' ')}</small>
+            </div>
+          ))}
+        </div>
+        <ol className="steps">
+          {steps.map((r) => {
+            const bill = ops.payments(state).some((c) => c.id === r.id)
+            const [weekday, date, month] = r.day.split(' ')
+            const body = (
+              <>
+                <span className="day">{date ? <>{month ?? weekday}<b>{date}</b></> : <>{todayParts().weekday}<b>{todayParts().day}</b></>}</span>
+                <span>
+                  <b>{r.what}</b>
+                  {r.amount !== 0 ? (
+                    <em className={r.amount > 0 ? 'ok' : ''}>
+                      {r.amount > 0 ? '+' : ''}{ops.rupees(r.amount)}
+                      {bill && <small className="stephint"> · Move or pay</small>}
+                    </em>
+                  ) : 'This morning'}
+                </span>
+                <strong>{ops.rupees(r.balance)}</strong>
+              </>
+            )
+            return (
+              <li key={r.id} className={r.id === lowest.id || r.balance < 0 ? 'lowest' : ''}>
+                {bill ? <button onClick={() => open({ kind: 'payment', id: r.id })}>{body}</button> : <div>{body}</div>}
+              </li>
+            )
+          })}
+        </ol>
       </div>
-      <ol className="steps">
-        {steps.map((r) => {
-          const bill = ops.payments(state).some((c) => c.id === r.id)
-          const [weekday, date, month] = r.day.split(' ')
-          const body = (
-            <>
-              <span className="day">{date ? <>{month ?? weekday}<b>{date}</b></> : <>{todayParts().weekday}<b>{todayParts().day}</b></>}</span>
-              <span>
-                <b>{r.what}</b>
-                {r.amount !== 0 ? (
-                  <em className={r.amount > 0 ? 'ok' : ''}>
-                    {r.amount > 0 ? '+' : ''}{ops.rupees(r.amount)}
-                    {bill && <small className="stephint"> · Move or pay</small>}
-                  </em>
-                ) : 'This morning'}
-              </span>
-              <strong>{ops.rupees(r.balance)}</strong>
-            </>
-          )
-          return (
-            <li key={r.id} className={r.id === lowest.id || r.balance < 0 ? 'lowest' : ''}>
-              {bill ? <button onClick={() => open({ kind: 'payment', id: r.id })}>{body}</button> : <div>{body}</div>}
-            </li>
-          )
-        })}
-      </ol>
     </>
   )
 }
@@ -104,20 +106,21 @@ export function Money() {
         <button className="onsea" onClick={() => open({ kind: 'expense' })}><Icon name="plus" />Expense</button>
       </div>
       <div className="paper moneyview">
-        <div className="moneytop">
-          <div className="segment moneyseg" role="group" aria-label="Money views">
-            <button aria-pressed={tab === 'cashflow'} onClick={() => setTab('cashflow')}>Cashflow</button>
-            <button aria-pressed={tab === 'sites'} onClick={() => setTab('sites')}>Sites</button>
-            <button aria-pressed={tab === 'wages'} onClick={() => setTab('wages')}>Wages</button>
+        <div className="moneytoolbar">
+          <div className="moneytop">
+            <div className="segment moneyseg" role="group" aria-label="Money views">
+              <button aria-pressed={tab === 'cashflow'} onClick={() => setTab('cashflow')}>Cashflow</button>
+              <button aria-pressed={tab === 'sites'} onClick={() => setTab('sites')}>Sites</button>
+              <button aria-pressed={tab === 'wages'} onClick={() => setTab('wages')}>Wages</button>
+            </div>
+            <span className={`runwaypill ${first ? 'bad' : 'ok'}`}>
+              {first ? `Short on ${first.day}` : `Safe for ${horizon} days`}
+            </span>
           </div>
-          <span className={`runwaypill ${first ? 'bad' : 'ok'}`}>
-            {first ? `Short on ${first.day}` : `Safe for ${horizon} days`}
-          </span>
-        </div>
-
-        <div className="moneyactions">
-          <button className="chipbtn" onClick={() => open({ kind: 'bill' })}><Icon name="plus" />Bill / Income</button>
-          <button className="chipbtn" onClick={() => downloadFile(`nirmaan-payroll-${TODAY}.csv`, exportPayrollCsv(state))}>Payroll CSV</button>
+          <div className="moneyactions">
+            <button className="chipbtn" onClick={() => open({ kind: 'bill' })}><Icon name="plus" />Bill / Income</button>
+            <button className="chipbtn" onClick={() => downloadFile(`nirmaan-payroll-${TODAY}.csv`, exportPayrollCsv(state))}>Payroll CSV</button>
+          </div>
         </div>
 
         <CashAlert />

@@ -237,7 +237,7 @@ button:disabled { cursor: default; }
 
 /* Compact Money view: sub-tabs, quick actions, runway badge, fund cards & clickable wage bars */
 .moneytop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 4px; }
-.moneyseg { flex: 1 1 240px; --segment: var(--surface-3); }
+.moneyseg { flex: 1 1 220px; min-width: 220px; --segment: var(--surface-3); }
 .moneyseg button { min-height: 38px; font-size: var(--t2); color: var(--ink-2); }
 .office .moneyseg { max-width: 340px; color: var(--ink-2); }
 .office .moneyseg [aria-pressed='true'] { color: var(--ink); }
@@ -279,9 +279,13 @@ button:disabled { cursor: default; }
 .wagebars li button span small { margin-left: 5px; font-size: var(--t1); color: var(--ink-2); }
 .emptyline { font-size: var(--t2); padding: 4px 0; }
 @media (min-width: 900px) {
-  .office .p-money .paper { display: block; }
-  .office .fundcards { grid-template-columns: 1fr 1fr; gap: 12px; }
-  .office .cashchart { max-width: 560px; }
+  .office .p-money .paper.moneyview { display: block; }
+  .office .moneytoolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .office .moneytoolbar .moneytop { flex: 1; flex-wrap: nowrap; padding-top: 0; justify-content: flex-start; }
+  .office .moneytoolbar .moneyactions { margin-top: 0; flex: none; }
+  .office .moneyview .cashflowgrid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 36px; align-items: start; }
+  .office .moneyview .cashflowgrid .cashchart { max-width: none; height: 240px; }
+  .office .moneyview .fundcards { grid-template-columns: 1fr 1fr; gap: 12px; }
 }
 
 /* Live sync dot */
@@ -318,7 +322,7 @@ button:disabled { cursor: default; }
   padding: 6px 12px 6px 14px; border-top: 1px solid var(--hairline); background: var(--surface-2);
   font-size: var(--t1);
 }
-.siteitem-foot .textbtn { min-height: 30px; font-size: var(--t1); }
+.siteitem-foot .textbtn { min-height: 38px; font-size: var(--t1); }
 @media (min-width: 900px) {
   .office .sitecards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 }
@@ -331,3 +335,27 @@ button:disabled { cursor: default; }
 .matlabel { font-weight: var(--w-text); color: var(--ink-2); font-size: var(--t2); }
 .daysleft { font-size: var(--t1); color: var(--ink-2); }
 .stockactions { margin-top: 16px; justify-content: center; }
+
+/* Compact 2-col Report menu, styled JSON upload zone & Gantt top scale */
+.reportgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.reportgrid button {
+  display: grid; align-content: start; gap: 3px; width: 100%; height: 100%; min-height: 68px;
+  padding: 11px 12px 10px; border-radius: 14px; border: 1px solid var(--hairline);
+  background: var(--surface-2); text-align: left; line-height: 1.25;
+}
+.reportgrid button:hover { border-color: var(--act); background: var(--act-wash); }
+.reportgrid b { font-size: 13px; color: var(--ink); line-height: 1.2; }
+.reportgrid span { font-size: 11px; color: var(--ink-2); line-height: 1.25; }
+.uploadzone {
+  position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px;
+  padding: 12px 14px; border-radius: 14px; border: 1.5px dashed var(--edge);
+  background: var(--surface-2); cursor: pointer;
+}
+.uploadzone:hover { border-color: var(--act); background: var(--act-wash); }
+.uploadzone .icon { width: 22px; height: 22px; color: var(--act); flex: none; }
+.uploadzone span { display: grid; gap: 2px; min-width: 0; }
+.uploadzone b { font-size: var(--t2); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uploadzone small { font-size: var(--t1); color: var(--ink-2); }
+.uploadzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.gscale.top { border-top: 0; border-bottom: 1px solid var(--line); margin: 10px 6px 4px 0; padding-bottom: 4px; }
+.gscale.top span { top: 0; }
