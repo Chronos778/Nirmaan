@@ -45,3 +45,15 @@ export function readSpot(text: string): { spot?: Spot; problem?: string } {
   if (!validSpot(spot)) return { problem: 'Check the numbers. Enter latitude first, then longitude.' }
   return { spot: [+spot[0].toFixed(5), +spot[1].toFixed(5)] }
 }
+
+export interface Place { name: string; where: string; spot: Spot }
+/** What OpenStreetMap's search sent back. It is someone else's text, so anything that isn't a usable place is left out. */
+export function readPlaces(found: unknown): Place[] {
+  if (!Array.isArray(found)) return []
+  return found.flatMap((r) => {
+    const spot: Spot = [Number(Number(r?.lat).toFixed(5)), Number(Number(r?.lon).toFixed(5))]
+    if (typeof r?.display_name !== 'string' || !validSpot(spot)) return []
+    const [name, ...rest] = r.display_name.split(', ')
+    return [{ name, where: rest.join(', '), spot }]
+  })
+}
