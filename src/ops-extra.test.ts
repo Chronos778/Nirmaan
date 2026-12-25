@@ -6,7 +6,7 @@ import { addDays, addMonths, daysBetween, monthGrid, weekday } from './dates'
 import { pins } from './LineMap'
 import * as ops from './ops'
 import { settle } from './settle'
-import { fromStation, nearestStation, readSpot } from './spot'
+import { fromStation, nearestStation, readPlaces, readSpot } from './spot'
 
 const total = (s: ops.State) => ops.places(s).reduce((n, p) => n + ops.headcount(s, p), 0)
 const id = (n: string) => WORKERS.find((w) => w.name === n)!.id
@@ -249,5 +249,16 @@ test('data import validator accepts valid scenario and rejects bad input', () =>
   expect(validateScenarioJson(JSON.stringify({ sites: [], workers: [], cash: {} })).ok).toBe(false)
   expect(exportAttendanceCsv([])).toContain('ID,Name,Trade')
   expect(exportPayrollCsv([])).toContain('TOTAL')
+})
+
+test('place search keeps only usable results', () => {
+  const found = [
+    { display_name: 'Umroli, Boisar, Palghar, Maharashtra, India', lat: '19.7557614', lon: '72.7604506' },
+    { display_name: 'No numbers', lat: 'x', lon: '72' },
+    { lat: '19.7', lon: '72.8' },
+    null,
+  ]
+  expect(readPlaces(found)).toEqual([{ name: 'Umroli', where: 'Boisar, Palghar, Maharashtra, India', spot: [19.75576, 72.76045] }])
+  expect(readPlaces({ error: 'too many requests' })).toEqual([])
 })
 

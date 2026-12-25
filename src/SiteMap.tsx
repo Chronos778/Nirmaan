@@ -1,10 +1,10 @@
-import { lazy, Suspense, useState, type MouseEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import type { Site, SiteId, Spot } from './data'
 import { HIGHWAY, ISLANDS, LANES, RAIL, RIVERS, ROADS, SEA } from './geo'
 import { Icon } from './Icon'
 import * as ops from './ops'
 import { Confirm, Plate, useApp } from './shared'
-import { fromStation, nearLine, nearestStation, readSpot, stationAt, toSpot, UNITS } from './spot'
+import { fromStation, nearLine, nearestStation, readPlaces, readSpot, stationAt, toSpot, UNITS, type Place } from './spot'
 
 /** A megabyte, so it's fetched only when a map is on screen. If that fails, the drawn map does the job. */
 const LiveMap = lazy(() => import('./LiveMap').catch(() => ({ default: () => <></> })))
@@ -53,7 +53,54 @@ function SiteMap({ station, sign, spot, pick }: { station: string; sign: ReactNo
   )
 }
 
-/** Tap the map, or paste from Google Maps. Both fill the same box, so what you see is what gets saved. */
+/** Places by name, from OpenStreetMap. Only on request: its free search doesn't allow searching while you type. */
+function PlaceSearch({ pick }: { pick: (spot: Spot) => void }) {
+  const [text, setText] = useState('')
+  const [found, setFound] = useState<Place[] | 'busy' | 'failed' | null>(null)
+  const asked = useRef<AbortController | null>(null)
+  const drop = () => { asked.current?.abort(); asked.current = null }
+  useEffect(() => drop, [])
+  const ready = text.trim().length > 1 && found !== 'busy'
+  const search = async () => {
+    if (!ready) return
+    const mine = (asked.current = new AbortController()), late = setTimeout(() => mine.abort(), 8000)
+    setFound('busy')
+    // Places along this coast come first, the rest of India after them.
+    const query = new URLSearchParams({ q: text.trim(), format: 'jsonv2', limit: '5', countrycodes: 'in', viewbox: '72.6,20.2,73.1,19.3', 'accept-language': 'en' })
+    let got: Place[] | 'failed' = 'failed'
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/search?${query}`, { signal: mine.signal })
+      if (r.ok) got = readPlaces(await r.json())
+    } catch { /* no internet, or too slow */ }
+    clearTimeout(late)
+    // An answer to words that have since changed is thrown away.
+    if (asked.current === mine) setFound(got)
+  }
+  const note = found === 'busy' ? 'Searching…'
+    : found === 'failed' ? "Search didn't work. Check the internet, or tap the map."
+    : found?.length === 0 ? 'Nothing found. Try a village or road name, or tap the map.' : ''
+  return (
+    <>
+      <div className="placefind">
+        <label className="field"><span>Search for a place</span>
+          <input id="place-search" type="search" enterKeyHint="search" value={text} maxLength={80} placeholder="Village, road or landmark" autoComplete="off"
+            onChange={(e) => { drop(); setText(e.target.value); setFound(null) }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void search() } }} />
+        </label>
+        <button type="button" className="btn small" disabled={!ready} onClick={() => void search()}>Search</button>
+      </div>
+      <p role="status" className="placenote soft">{note}</p>
+      {Array.isArray(found) && found.length > 0 && (
+        <ul className="list places">
+          {found.map((p, i) => (
+            <li key={i}><button type="button" onClick={() => { pick(p.spot); setFound(null) }}><Icon name="pin" /><span className="main"><b>{p.name}</b><span>{p.where}</span></span></button></li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}
+
+/** Search, tap the map, or paste from Google Maps. All fill the same box, so what you see is what gets saved. */
 export function SpotPick({ station, sign, text, set, optional = false }: {
   station: string; sign: ReactNode; text: string; set: (text: string) => void; optional?: boolean
 }) {
@@ -64,6 +111,7 @@ export function SpotPick({ station, sign, text, set, optional = false }: {
         <h3>Site location</h3>
         {optional && (text ? <button className="textbtn" onClick={() => set('')}>{problem ? 'Clear' : 'Clear pin'}</button> : <small className="soft">Optional</small>)}
       </header>
+      <PlaceSearch pick={(p) => set(p.join(', '))} />
       <SiteMap station={station} sign={sign} spot={spot} pick={(p) => set(p.join(', '))} />
       <p id="spot-help" role="status" className={`spothint ${problem ? 'bad' : ''}`}>
         <Icon name="pin" />{problem ?? (spot ? describe(spot, station) : 'Tap the map to drop a pin.')}
