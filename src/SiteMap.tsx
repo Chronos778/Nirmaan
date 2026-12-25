@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import type { Site, SiteId, Spot } from './data'
 import { HIGHWAY, ISLANDS, LANES, RAIL, RIVERS, ROADS, SEA } from './geo'
 import { Icon } from './Icon'
@@ -57,37 +57,38 @@ function SiteMap({ station, sign, spot, pick }: { station: string; sign: ReactNo
 function PlaceSearch({ pick }: { pick: (spot: Spot) => void }) {
   const [text, setText] = useState('')
   const [found, setFound] = useState<Place[] | 'busy' | 'failed' | null>(null)
-  const asked = useRef<AbortController | null>(null)
-  const drop = () => { asked.current?.abort(); asked.current = null }
-  useEffect(() => drop, [])
-  const ready = text.trim().length > 1 && found !== 'busy'
-  const search = async () => {
-    if (!ready) return
-    const mine = (asked.current = new AbortController()), late = setTimeout(() => mine.abort(), 8000)
-    setFound('busy')
-    // Places along this coast come first, the rest of India after them.
-    const query = new URLSearchParams({ q: text.trim(), format: 'jsonv2', limit: '5', countrycodes: 'in', viewbox: '72.6,20.2,73.1,19.3', 'accept-language': 'en' })
-    let got: Place[] | 'failed' = 'failed'
-    try {
-      const r = await fetch(`https://nominatim.openstreetmap.org/search?${query}`, { signal: mine.signal })
-      if (r.ok) got = readPlaces(await r.json())
-    } catch { /* no internet, or too slow */ }
-    clearTimeout(late)
-    // An answer to words that have since changed is thrown away.
-    if (asked.current === mine) setFound(got)
-  }
+  useEffect(() => {
+    const q = text.trim()
+    if (q.length < 3) { setFound(null); return }
+    const stop = new AbortController()
+    let late: ReturnType<typeof setTimeout>, dropped = false
+    // Ask only once typing pauses. The search is free and slows down anyone who sends it every letter.
+    const wait = setTimeout(async () => {
+      setFound((had) => (Array.isArray(had) && had.length ? had : 'busy'))
+      late = setTimeout(() => stop.abort(), 8000)
+      // Places near this coast come first, the rest of India after them.
+      const query = new URLSearchParams({ q, limit: '8', lat: '19.75', lon: '72.75', bbox: '68,6,97.5,35.7', lang: 'en' })
+      let got: Place[] | 'failed' = 'failed'
+      try {
+        const r = await fetch(`https://photon.komoot.io/api/?${query}`, { signal: stop.signal })
+        if (r.ok) got = readPlaces(await r.json())
+      } catch { /* no internet, or too slow */ }
+      clearTimeout(late)
+      // An answer to words that have since changed is thrown away.
+      if (!dropped) setFound(got)
+    }, 300)
+    return () => { dropped = true; clearTimeout(wait); clearTimeout(late); stop.abort() }
+  }, [text])
   const note = found === 'busy' ? 'Searching…'
     : found === 'failed' ? "Search didn't work. Check the internet, or tap the map."
     : found?.length === 0 ? 'Nothing found. Try a village or road name, or tap the map.' : ''
   return (
     <>
-      <div className="placefind">
-        <label className="field"><span>Search for a place</span>
-          <input id="place-search" type="search" enterKeyHint="search" value={text} maxLength={80} placeholder="Village, road or landmark" autoComplete="off"
-            onChange={(e) => { drop(); setText(e.target.value); setFound(null) }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void search() } }} />
-        </label>
-        <button type="button" className="btn small" disabled={!ready} onClick={() => void search()}>Search</button>
-      </div>
+      <label className="field">
+        <span>Search for a place</span>
+        <input id="place-search" type="search" enterKeyHint="search" value={text} maxLength={80} placeholder="Village, road or landmark" autoComplete="off"
+          onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }} />
+      </label>
       <p role="status" className="placenote soft">{note}</p>
       {Array.isArray(found) && found.length > 0 && (
         <ul className="list places">

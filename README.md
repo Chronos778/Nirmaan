@@ -50,9 +50,9 @@ Before real customers use it, set these in the Supabase dashboard:
 - `src/store.ts`: this device's copy of the list, what it still has to send, and what the server refused.
 - `src/settle.ts`: checks every change that arrives and settles clashes, the same way on every screen.
 - `src/events.ts` and `src/Calendar.tsx`: every important date, worked out from the records.
-- `src/photos.ts` and `src/SitePhotos.tsx`: real site photos, kept in a private Supabase bucket for the company. Until a site has its own photo it shows a sample from the same folder, picked by kind of building. Those samples are AI-generated, not real sites.
+- `src/photos.ts` and `src/SitePhotos.tsx`: real site photos, kept in a private Supabase bucket for the company. On a site's timeline the owner and managers can add photos to a past month. Until a site has its own photo it shows a sample from the same folder, picked by kind of building. Those samples are AI-generated, not real sites.
 - `src/geo.ts`: the coast, railway and main roads for the maps, from OpenStreetMap contributors (ODbL).
-- `src/SiteMap.tsx`: the map in New site and on each site page. MapLibre loads [OpenFreeMap](https://openfreemap.org/) street tiles on demand. If street tiles or WebGL are unavailable, the app can still place a pin using the local roads in `src/geo.ts`. Directions opens Google Maps with the saved coordinates. Searching for a place sends the typed words to OpenStreetMap's [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) search, only when "Search" is pressed, and needs the internet.
+- `src/SiteMap.tsx`: the map in New site and on each site page. MapLibre loads [OpenFreeMap](https://openfreemap.org/) street tiles on demand. If street tiles or WebGL are unavailable, the app can still place a pin using the local roads in `src/geo.ts`. Directions opens Google Maps with the saved coordinates. Searching for a place sends the words, as they are typed, to [Photon](https://photon.komoot.io/), a free OpenStreetMap search run by komoot, and needs the internet.
 - `src/People.tsx` and `src/Art.tsx`: the workers and other pictures, drawn in code so they work offline. The cement, steel and block pictures in `src/items` are computer-made samples, built into the app.
 
 ## Assumptions

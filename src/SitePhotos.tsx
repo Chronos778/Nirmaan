@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { TRADE_NAME, WORKER_PHOTOS, type SiteId, type Trade, type Worker } from './data'
+import { TODAY, TRADE_NAME, WORKER_PHOTOS, type SiteId, type Trade, type Worker } from './data'
 import { Hat } from './Hat'
+import { monthName, monthShort } from './dates'
 import { useT } from './i18n'
 import { Icon } from './Icon'
 import * as ops from './ops'
@@ -107,7 +108,7 @@ export function PhotoSheet({ of: about }: { of: PhotoOf }) {
       <>
         <h2 className="phototitle">{name}</h2>
         <div className="photosheet">
-          <p className="photosub">Added {when(shown.at)}{isCover ? ' · Cover photo' : ''}</p>
+          <p className="photosub">{shown.past ? `${monthName(shown.month)} · ` : ''}Added {shown.by ? `by ${shown.by}, ` : ''}{when(shown.at)}{isCover ? ' · Cover photo' : ''}</p>
           <div className="sitephotoframe">
             <img className="bigphoto" src={shown.url} alt={`${name}, added ${when(shown.at)}`} />
           </div>
@@ -142,8 +143,8 @@ export function PhotoSheet({ of: about }: { of: PhotoOf }) {
         {photos.length > 0 && (
           <ul className="photogrid">
             {photos.map((p) => (
-              <li key={p.id}><button onClick={() => pick(p.id)} aria-label={`Photo added ${when(p.at)}${p.url === cover ? ', cover' : ''}`}>
-                <img src={p.url} alt="" loading="lazy" />{p.url === cover && <span>Cover</span>}
+              <li key={p.id}><button onClick={() => pick(p.id)} aria-label={`${monthName(p.month)} photo, added ${when(p.at)}${p.url === cover ? ', cover' : ''}`}>
+                <img src={p.url} alt="" loading="lazy" />{p.url === cover ? <span>Cover</span> : p.month !== TODAY.slice(0, 7) && <span className="monthtag">{monthShort(p.month)}</span>}
               </button></li>
             ))}
           </ul>
