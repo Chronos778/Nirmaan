@@ -7,8 +7,22 @@ import { payments } from './finance'
 
 // Stock
 
+/** Material usually comes about once a week. */
+export const TRUCK_EVERY = 6
+/** A fair guess at daily use: what came lasts until the next truck. */
+export const guessUse = (n: number) => Math.max(1, Math.floor(n / TRUCK_EVERY))
+
+/** What a site keeps of a material. One it did not start with counts from its first delivery. */
+function kept(state: State, id: SiteId, item: Item) {
+  const known = site(state, id).stock[item]
+  if (known) return known
+  const came = state.flatMap((a) => (a.bought?.site === id && a.bought.item === item ? [a.bought] : []))
+  const first = came.find((b) => b.perDay) ?? came[0]
+  return first && { have: 0, perDay: first.perDay ?? guessUse(first.qty), days: first.days ?? TRUCK_EVERY }
+}
+
 export function stockAt(state: State, id: SiteId, item: Item) {
-  const base = site(state, id).stock[item]
+  const base = kept(state, id, item)
   if (!base) return null
   const stop = stopped(state, id)
   let { have, days } = base
@@ -44,9 +58,9 @@ const load = (n: number, item: Item) => `${qty(n, item)}${item === 'cement' ? ' 
 export const withStock = (state: State, from: SiteId, to: SiteId, item: Item, n: number) =>
   add(state, `${load(n, item)} to ${site(state, to).name}`, { transfers: [{ item, from, to, qty: n, cost: RULES.tempoTrip }] })
 /** New material at a site. What was paid for it on the spot leaves the bank today. */
-export const withBought = (state: State, id: SiteId, item: Item, n: number, amount: number) =>
+export const withBought = (state: State, id: SiteId, item: Item, n: number, amount: number, plan?: { perDay: number; days: number }) =>
   add(state, `${load(n, item)} arrived at ${site(state, id).name}`,
-    { bought: { site: id, item, qty: n }, ...(amount ? { expense: { site: id, kind: 'Material', amount } } : {}) })
+    { bought: { site: id, item, qty: n, ...plan }, ...(amount ? { expense: { site: id, kind: 'Material', amount } } : {}) })
 
 // Things that get reported
 

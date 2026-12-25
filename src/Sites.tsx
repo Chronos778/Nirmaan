@@ -78,7 +78,7 @@ export function Sites() {
                     <strong>{s.project}</strong>
                     <Bars done={p.done} spent={p.spentPct} />
                     <span className="sitechips">
-                      <em className={crewShort ? 'bad' : ''}>{crewIn}/{crewNeed} {say('crew', 'कामगार', 'मज़दूर')}</em>
+                      <em className={crewShort ? 'bad' : ''}>{crewNeed ? `${crewIn}/${crewNeed}` : crewIn} {say('crew', 'कामगार', 'मज़दूर')}</em>
                       <em className={(f.late ?? 0) > 0 ? 'bad' : 'ok'}>
                         {f.finished ? t('Done') : !f.likely ? say("Not started", 'सुरू नाही', 'शुरू नहीं') : f.late! > 0 ? say(`${f.late} days late`, `${f.late} दिवस उशीर`, `${f.late} दिन देरी`) : t('OnTrack')}
                       </em>

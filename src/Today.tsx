@@ -66,7 +66,7 @@ function calmList(state: ops.State, only?: SiteId[]): Todo[] {
     ...(slow && slow.p.behind > 0 ? [{ key: 'slow', tone: 'site' as const, flag: slow.s.name, big: `${slow.p.behind}%`, text: say("Behind plan", 'योजनेमागे', 'योजना से पीछे'), sub: slow.s.project, art: <SitePicture site={slow.s.id} />, to: { kind: 'progress', site: slow.s.id } as Sheet }] : []),
     ...(next ? [{ key: 'truck', tone: 'stock' as const, flag: `${dayName(next.date)} ${Number(next.date.slice(8))}`, big: `${loads} ${say(loads === 1 ? 'truck' : 'trucks', loads === 1 ? 'गाडी' : 'गाड्या', loads === 1 ? 'गाड़ी' : 'गाड़ियां')}`, text: say("Next delivery", 'पुढची डिलिव्हरी', 'अगली डिलीवरी'), sub: '', art: <TruckArt />, to: { kind: 'stock', site: next.site!, item: next.item! } as Sheet }] : []),
     ...(!only ? [{ key: 'free', tone: 'roll' as const, flag: say("Camp", 'कॅम्प', 'कैंप'), big: `${free} ${say("free", 'मोकळे', 'खाली')}`, text: say("Can be sent", 'पाठवू शकता', 'भेज सकते हैं'), sub: '', art: <PairPortrait />, to: { kind: 'place', place: 'camp' } as Sheet }] : []),
-    ...(!only ? [{ key: 'wages', tone: 'cash' as const, flag: toPayday() ? dayWord('Saturday') : dayLabel(0), big: `₹${(ops.weeklyWages(state) / 1e5).toFixed(2)} L`, text: toPayday() ? say("Wages so far", 'आतापर्यंत मजुरी', 'अब तक मज़दूरी') : say("Wages due", 'मजुरी देणे', 'मज़दूरी बाकी'), sub: '', art: <CashArt />, to: { kind: 'cash' } as Sheet }] : []),
+    ...(!only ? [{ key: 'wages', tone: 'cash' as const, flag: toPayday() ? dayWord('Saturday') : dayLabel(0), big: ops.weeklyWages(state) < 1e5 ? ops.rupees(ops.weeklyWages(state)) : `₹${(ops.weeklyWages(state) / 1e5).toFixed(2)} L`, text: toPayday() ? say("Wages so far", 'आतापर्यंत मजुरी', 'अब तक मज़दूरी') : say("Wages due", 'मजुरी देणे', 'मज़दूरी बाकी'), sub: '', art: <CashArt />, to: { kind: 'cash' } as Sheet }] : []),
   ]
 }
 
@@ -192,7 +192,7 @@ function Results({ text }: { text: string }) {
   const people = ops.everyone(state).filter((w) => role !== 'supervisor' || me.sites.includes(ops.whereIs(state, w))).filter((w) => w.name.toLowerCase().includes(text) || TRADE_NAME[w.trade].some((n) => n.startsWith(text)))
   const all = useSites()
   const sites = all.filter((s) => `${s.name} ${s.project} ${s.today}`.toLowerCase().includes(text))
-  const stock = ITEMS.filter((i) => ITEM_NAME[i].toLowerCase().includes(text)).flatMap((item) => all.filter((s) => s.stock[item]).map((s) => ({ s, item })))
+  const stock = ITEMS.filter((i) => ITEM_NAME[i].toLowerCase().includes(text)).flatMap((item) => all.filter((s) => ops.stockAt(state, s.id, item)).map((s) => ({ s, item })))
   if (!people.length && !sites.length && !stock.length) return <p className="empty">Nothing found. Try a name, a trade, a site or a material.</p>
   return (
     <div className="results">

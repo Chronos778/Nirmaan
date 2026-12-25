@@ -20,7 +20,8 @@ export interface Action {
   need?: { site: SiteId; trade: Trade; more: number }
   delivery?: { site: SiteId; item: Item; days: number }
   used?: { site: SiteId; item: Item; qty: number }
-  bought?: { site: SiteId; item: Item; qty: number }
+  /** The first time a material comes to a site, also how much goes in a day and the working days until the next truck. */
+  bought?: { site: SiteId; item: Item; qty: number; perDay?: number; days?: number }
   payment?: { id: string; days: number }
   /** Partial or full settlement of a scheduled bill/client payment today. */
   billPaid?: { id: string; amount: number }

@@ -19,7 +19,8 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
   const about = sheet.kind === 'photos' ? sheet.of : sheet
   const place = 'site' in about ? about.site : 'place' in about ? about.place : undefined
   const worker = 'worker' in about ? about.worker : sheet.kind === 'person' ? sheet.id : undefined
-  if ((place && place !== 'camp' && !ops.site(state, place)) || (worker !== undefined && !ops.person(state, worker))) {
+  if ((place && place !== 'camp' && !ops.site(state, place)) || (worker !== undefined && !ops.person(state, worker))
+    || (sheet.kind === 'stock' && !ops.stockAt(state, sheet.site, sheet.item))) {
     return <><h2>No longer here</h2><p className="soft">Someone took this off the list.</p></>
   }
   if (!sites.length && ['need', 'late', 'buy', 'stop', 'expense', 'who'].includes(sheet.kind)) return <NoSites />

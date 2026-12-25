@@ -156,3 +156,16 @@ test('a supervisor is not told about money', () => {
   expect(told.length).toBeGreaterThan(0)
   expect(told.some((c) => c.text.includes('₹') || c.text.includes('budget'))).toBe(false)
 })
+
+test('a material the site never kept can arrive, is counted, and is still there on Monday', () => {
+  expect(ops.stockAt([], 'dahanu', 'steel')).toBeNull()
+  let s = ops.withBought([], 'dahanu', 'steel', 600, 0, { perDay: 100, days: 5 })
+  expect(ops.stockAt(s, 'dahanu', 'steel')).toMatchObject({ have: 600, perDay: 100, days: 5, short: 0 })
+  expect(ops.consequences([], s)).toBeDefined()
+  s = ops.withBought(s, 'dahanu', 'steel', 60, 0)
+  expect(ops.stockAt(s, 'dahanu', 'steel')).toMatchObject({ have: 660, perDay: 100 })
+  expect(settle(entries(s)).filter((a) => !a.lost)).toHaveLength(2)
+  expect(closeDay(s).sites.find((x) => x.id === 'dahanu')!.stock.steel).toEqual({ have: 560, perDay: 100, days: 4 })
+  // Without a plan, what came is taken to last until the next truck.
+  expect(ops.stockAt(ops.withBought([], 'dahanu', 'steel', 600, 0), 'dahanu', 'steel')).toMatchObject({ perDay: 100, days: 6, short: 0 })
+})

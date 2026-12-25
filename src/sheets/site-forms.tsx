@@ -35,9 +35,10 @@ export function Need({ site: first }: { site?: SiteId }) {
 }
 
 export function Late() {
+  const { state } = useApp()
   const [item, setItem] = useState<Item>('cement')
   const [site, setSite] = useState<SiteId>('')
-  const sites = useSites().filter((s) => s.stock[item]).map((s) => s.id)
+  const sites = useSites().filter((s) => ops.stockAt(state, s.id, item)).map((s) => s.id)
   const at = sites.includes(site) ? site : sites[0]
   return (
     <>
@@ -62,7 +63,7 @@ function TruckDay({ site, item }: { site: SiteId; item: Item }) {
     </>
   )
 }
-export const NoStock = ({ item }: { item: Item }) => <p className="note">No site keeps {item}. Choose another material.</p>
+export const NoStock = ({ item }: { item: Item }) => <p className="note">No {item} at any site yet. Record it with Material arrived first.</p>
 
 
 export function Buy({ site: firstSite, item: firstItem }: { site?: SiteId; item?: Item }) {
@@ -71,16 +72,28 @@ export function Buy({ site: firstSite, item: firstItem }: { site?: SiteId; item?
   const [site, setSite] = useState<SiteId>(firstSite ?? '')
   const [n, setN] = useState(0)
   const [paid, setPaid] = useState(0)
-  const sites = useSites().filter((s) => s.stock[item]).map((s) => s.id)
-  const at = sites.includes(site) ? site : sites[0]
+  const [use, setUse] = useState<number | null>(null)
+  const [truck, setTruck] = useState(ops.TRUCK_EVERY)
+  const sites = useSites()
+  // Start at a site that already keeps this material, if nobody chose one.
+  const at = site || (sites.find((s) => ops.stockAt(state, s.id, item)) ?? sites[0]).id
+  const known = !!ops.stockAt(state, at, item)
+  const perDay = use ?? ops.guessUse(n)
   return (
     <>
       <h2>Material arrived</h2>
-      <Pick label="Material" value={item} set={setItem} options={ITEMS.map((i) => [i, ITEM_NAME[i]])} />
-      {at ? <SitePick value={at} set={setSite} sites={sites} /> : <NoStock item={item} />}
+      <Pick label="Material" value={item} set={(i: Item) => { setItem(i); setUse(null) }} options={ITEMS.map((i) => [i, ITEM_NAME[i]])} />
+      <SitePick value={at} set={setSite} />
       <Digits id="buy-count" label={`How many ${ITEM_UNIT[item][1]}`} value={n} set={setN} most={6} />
       <Digits id="buy-paid" label="Paid today in rupees, if anything" value={paid} set={setPaid} />
-      <Confirm next={n && at ? ops.withBought(state, at, item, n, paid) : null}>{!at ? 'Choose another material' : n ? `Add ${ops.qty(n, item)} to ${ops.site(state, at).name}` : 'Enter how many first'}</Confirm>
+      {!known && n > 0 && (
+        <section className="part steppers">
+          <p className="soft">First {ITEM_NAME[item].toLowerCase()} at {ops.site(state, at).name}. A rough guess is fine. It is used to warn you before it runs out.</p>
+          <Stepper label="Used a day" value={perDay} set={setUse} min={1} max={5000} step={item === 'cement' ? 1 : 10} />
+          <Stepper label="Next truck" value={truck} show={ops.dateLabel(ops.calendarDays(truck))} set={setTruck} min={1} max={24} />
+        </section>
+      )}
+      <Confirm next={n ? ops.withBought(state, at, item, n, paid, known ? undefined : { perDay, days: truck }) : null}>{n ? `Add ${ops.qty(n, item)} to ${ops.site(state, at).name}` : 'Enter how many first'}</Confirm>
     </>
   )
 }

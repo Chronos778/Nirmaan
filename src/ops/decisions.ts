@@ -111,7 +111,7 @@ export function consequences(before: State, after: State, money = true): { text:
     for (const i of ITEMS) {
       const b = stockAt(after, s.id, i)
       if (!b) continue
-      const a = { short: old ? stockAt(before, s.id, i)!.short : 0 }
+      const a = { short: old ? stockAt(before, s.id, i)?.short ?? 0 : 0 }
       if (b.short > a.short) out.push({ text: `${s.name} runs out of ${i} before ${b.truck}, ${qty(b.short, i)} short`, bad: true })
       if (b.short < a.short) out.push({ text: b.short ? `${s.name} is still ${qty(b.short, i)} short` : `${s.name} has enough ${i} until ${b.truck}`, bad: b.short > 0 })
     }

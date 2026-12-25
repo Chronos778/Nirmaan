@@ -101,10 +101,11 @@ export function Stock() {
             {sent.map((t, i) => <p key={i} className="line"><span>{ops.site(state, t.from).name} → {ops.site(state, t.to).name} ({itemWord(t.item)})</span><b>{amountOf(t.qty, t.item)}</b></p>)}
           </section>
         )}
-        {entries.length > 0 ? <div className="moneyactions stockactions">
-          <button className="chipbtn" onClick={() => open({ kind: 'buy', item: item === 'all' ? 'cement' : item })}>{t('MaterialArrived')}</button>
-          <button className="chipbtn" onClick={() => open({ kind: 'late' })}>{t('ChangeDelivery')}</button>
-        </div> : <p className="empty">{say(`Say how much ${item === 'all' ? 'material' : item} a site uses when you add it, and it's tracked here.`, 'साईट जोडताना किती साहित्य लागते ते सांगा, मग त्याची नोंद इथे दिसेल.', 'साइट जोड़ते समय बताएं कितना सामान लगता है, फिर हिसाब यहां दिखेगा।')}</p>}
+        {!entries.length && <p className="empty">{say(`Record ${item === 'all' ? 'material' : item} when it arrives, and you'll be warned before it runs out.`, 'साहित्य आले की नोंदवा. संपण्याआधी इथे सूचना मिळेल.', 'सामान आए तो दर्ज करें. ख़त्म होने से पहले यहाँ चेतावनी मिलेगी.')}</p>}
+        <div className="moneyactions stockactions">
+          <button className="chipbtn" onClick={() => open({ kind: 'buy', item: item === 'all' ? undefined : item })}>{t('MaterialArrived')}</button>
+          {entries.length > 0 && <button className="chipbtn" onClick={() => open({ kind: 'late' })}>{t('ChangeDelivery')}</button>}
+        </div>
       </div>
     </>
   )

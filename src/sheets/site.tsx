@@ -75,6 +75,7 @@ export function Place({ place }: { place: PlaceId }) {
             )
           })}
         </ul>
+        <button className="textbtn" onClick={() => open({ kind: 'buy', site: place })}>Material arrived</button>
       </section>
       <section className="part">
         <h3>Finish</h3>

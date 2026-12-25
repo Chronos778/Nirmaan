@@ -152,7 +152,7 @@ export function Location({ site }: { site: SiteId }) {
       <header><h3>Location{s.sampleSpot && <small>Sample pin</small>}</h3>{spot && <button className="textbtn" onClick={set}>Change</button>}</header>
       {spot && <SiteMap station={stationOf(s)} sign={<Plate site={site} />} spot={spot} />}
       <div className="spotline">
-        <p>{spot ? describe(spot, stationOf(s)) : 'Not set yet. Add it for a map and directions.'}</p>
+        <p>{spot ? (ops.sites(state).length < 2 && !nearLine(spot, stationOf(s)) ? 'Pinned on the map.' : describe(spot, stationOf(s))) : 'Not set yet. Add it for a map and directions.'}</p>
         {spot ? <a className="btn small" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(spot.join())}`} target="_blank" rel="noreferrer"><Icon name="go" />Directions</a>
           : <button className="btn small" onClick={set}>Set pin</button>}
       </div>
