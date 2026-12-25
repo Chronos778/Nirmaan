@@ -1,0 +1,182 @@
+// Worker profile, shift/overtime attendance, past work history, and hiring dialogs.
+import { useState } from 'react'
+import { TRADES, TRADE_NAME, type PlaceId, type Site, type SiteId, type Trade, type Worker, toPayday } from '../data'
+import { monthYear } from '../dates'
+import { Icon } from '../Icon'
+import * as ops from '../ops'
+import { ofWorker, usePhotos } from '../photos'
+import { Face } from '../SitePhotos'
+import { cap, Confirm, hour, Pick, Stepper, TradePick, useApp, useSites } from '../shared'
+import { sent } from './helpers'
+
+function FaceButton({ worker }: { worker: Worker }) {
+  const { open } = useApp()
+  const has = usePhotos(ofWorker(worker)).length > 0
+  return (
+    <button className="facebtn" aria-label={has ? `Change ${worker.name}'s photo` : `Add a photo of ${worker.name}`} onClick={() => open({ kind: 'photos', of: { worker: worker.id } })}>
+      <Face worker={worker} trade={worker.trade} /><i><Icon name="camera" /></i>
+    </button>
+  )
+}
+
+export function Person({ id }: { id: number }) {
+  const { state, act, open, role, money } = useApp()
+  const [sure, setSure] = useState(false)
+  const w = ops.person(state, id)
+  const move = ops.moveFor(state, id)
+  const statusNow = ops.statusOf(state, w)
+  const otNow = ops.otOf(state, w)
+  const here = statusNow !== 'absent'
+  const at = ops.whereIs(state, w)
+  const free = ops.canMove(state, w) && role !== 'supervisor'
+  const [status, setStatus] = useState<ops.AttendanceStatus>(statusNow)
+  const [ot, setOt] = useState(otNow)
+  const detailChanged = status !== statusNow || ot !== otNow
+  const choices = ops.sites(state).filter((s) => s.id !== at).map((s) => ({ s, p: ops.tryMove(state, id, s.id) }))
+    .map((c) => ({ ...c, good: c.p.fills && !c.p.late && !c.p.leavesShort }))
+    .sort((a, b) => Number(b.good) - Number(a.good) || Number(b.p.fills) - Number(a.p.fills) || a.p.move.arrives - b.p.move.arrives)
+  return (
+    <>
+      <div className="face">
+        <FaceButton worker={w} />
+        <h2>{w.name}</h2>
+        <p>{cap(TRADE_NAME[w.trade][0])}{w.also && ` and ${TRADE_NAME[w.also][0]}`} · {at === 'camp' ? 'Labour camp' : ops.site(state, at).name}</p>
+      </div>
+      <dl className="trio">
+        {money && <div><dt>Day rate</dt><dd>{ops.rupees(ops.ratesOf(state)[w.trade])}</dd></div>}
+        <div><dt>Days this week</dt><dd>{ops.daysWorked(state, w)}</dd></div>
+        {money ? <div><dt>{toPayday() ? 'Due so far' : 'Due today'}</dt><dd>{ops.rupees(ops.weekPay(state, w))}</dd></div> : <div><dt>Today</dt><dd>{statusNow === 'full' ? 'In' : statusNow === 'half' ? 'Half' : 'Absent'}</dd></div>}
+      </dl>
+      <PastWork worker={w} />
+      {move && <p className="note">Sent to {ops.site(state, move.to).name}, there by {ops.clock(move.arrives)}.</p>}
+      {!here && <p className="note bad">Absent today.</p>}
+      {statusNow === 'half' && <p className="note">Marked half day today{money && ` (${ops.rupees(ops.ratesOf(state)[w.trade] * 0.5)})`}.</p>}
+      {otNow > 0 && <p className="note">Overtime today: +{otNow}h{money && ` (${ops.rupees(ops.otPay(state, w.trade, otNow))})`}.</p>}
+      {here && !move && !ops.canMove(state, w) && <p className="note">{ops.placeName(state, at)} hasn't sent attendance, so {ops.firstName(state, id)} can't be moved yet.</p>}
+      {free && (
+        <>
+          <h3 className="ask">{move ? 'Send on to' : 'Send to'}</h3>
+          <ul className="list choices">
+            {choices.map(({ s, p, good }) => (
+              <li key={s.id}>
+                <button className={good ? 'good' : ''} onClick={() => open({ kind: 'preview', title: `Send ${w.name} to ${s.name}`, next: p.after, cta: `Confirm, send to ${s.name}` })}>
+                  <span className="main"><b>{s.name}</b><span className={good ? 'ok' : ''}>{p.late ? 'Gets there too late' : p.leavesShort ? `${p.fills ? 'Needed, but leaves' : 'Not needed, and leaves'} ${ops.placeName(state, at)} short` : p.fills ? 'Needed there' : ops.stopped(state, s.id) ? 'Stopped today' : 'Not needed there'}</span></span>
+                  <span className="end">{hour(p.move.arrives)}<em>{ops.rupees(p.move.cost)}</em></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <section className="part">
+        <h3>Today's attendance & overtime</h3>
+        <Pick label="Shift" value={status} set={(s) => { setStatus(s); if (s === 'absent') setOt(0) }} options={[['full', 'Full day'], ['half', 'Half day'], ['absent', 'Absent']]} />
+        {status !== 'absent' && <Stepper label="Overtime hours (1.5×)" value={ot} set={setOt} min={0} max={8} unit="h" />}
+        {detailChanged && <button className="btn go" onClick={() => act(ops.withMarkDetail(state, id, status, ot))}>Save attendance{ot > 0 && money ? ` (+${ops.rupees(ops.otPay(state, w.trade, ot))})` : ''}</button>}
+      </section>
+      {role !== 'supervisor' && (ops.isLeaving(state, w)
+        ? <p className="note">{ops.firstName(state, id)} is leaving. They come off the list once Saturday's wages are paid.</p>
+        : <button className={`textbtn lone danger ${sure ? 'sure' : ''}`} onClick={() => (sure ? act(ops.withLeft(state, id)) : setSure(true))}>{sure ? `Tap again: today is ${ops.firstName(state, id)}'s last day` : 'Has left the company'}</button>)}
+    </>
+  )
+}
+
+export function Came({ worker, kind }: { worker: Worker; kind: Site['kind'] }) {
+  const r = ops.record(worker), like = worker.past?.filter((p) => p.kind === kind).length
+  if (!r) return <span className="came">No attendance history</span>
+  return <span className="came"><b>{r.pct}%</b> attendance{like ? ` · ${like} similar ${like === 1 ? 'job' : 'jobs'}` : ''}</span>
+}
+
+
+function PastWork({ worker }: { worker: Worker }) {
+  const r = ops.record(worker), past = worker.past ?? []
+  if (!r) return <p className="note soft">No attendance recorded on previous projects.</p>
+  return (
+    <details className="pastwork">
+      <summary>
+        <svg className="ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" /><circle cx="24" cy="24" r="21" pathLength="100" strokeDasharray={`${r.pct} 100`} /><text x="24" y="29">{r.pct}%</text></svg>
+        <span className="main"><b>Attendance{worker.samplePast && <small>Sample</small>}</b><span className="sr-only">{r.pct}%. </span>{r.came} of {r.days} days · <span className="jobcount">{past.length} {past.length === 1 ? 'project' : 'projects'}</span></span>
+        <Icon name="next" />
+      </summary>
+      <ul>
+        {past.map((p) => (
+          <li key={p.name + p.from}>
+            <img src={`/sites/${p.kind}.jpg`} alt="" />
+            <span className="main"><b>{p.name}</b>{monthYear(p.from)} – {monthYear(p.to)}</span>
+            <span className="end"><b>{Math.round((p.came / p.days) * 100)}%</b>{p.came} of {p.days}</span>
+          </li>
+        ))}
+      </ul>
+      <p>Only working days on completed projects count.</p>
+    </details>
+  )
+}
+
+export function Who() {
+  const { state, open } = useApp()
+  const sites = useSites()
+  return (
+    <>
+      <h2>Take attendance</h2>
+      <ul className="list menu">
+        {sites.map((s) => (
+          <li key={s.id}><button onClick={() => open({ kind: 'attendance', site: s.id })}>
+            <span className="main"><b>{s.name}</b>
+              <span className={ops.hasReported(state, s.id) ? '' : 'bad'}>
+                {sent(state, s)}
+              </span>
+            </span>
+            <Icon name="next" />
+          </button></li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+export function Attendance({ site }: { site: SiteId }) {
+  const { state } = useApp()
+  const crew = ops.everyone(state).filter((w) => ops.whereIs(state, w) === site)
+  const [marks, setMarks] = useState<Record<number, boolean>>(() => Object.fromEntries(crew.map((w) => [w.id, ops.isIn(state, w)])))
+  const here = crew.filter((w) => marks[w.id]).length
+  return (
+    <>
+      <h2>{ops.site(state, site).name} attendance</h2>
+      <p className="soft">Tap anyone who is not here.</p>
+      {TRADES.map((t) => {
+        const list = crew.filter((w) => w.trade === t)
+        return list.length > 0 && (
+          <section className="row" key={t}>
+            <h3>{cap(TRADE_NAME[t][1])} <b>{list.filter((w) => marks[w.id]).length} of {list.length}</b></h3>
+            <div className="big-hats">
+              {list.map((w) => (
+                <button key={w.id} aria-pressed={marks[w.id]} aria-label={`${w.name}, ${marks[w.id] ? 'in' : 'absent'}`} className={marks[w.id] ? '' : 'out'} onClick={() => setMarks((m) => ({ ...m, [w.id]: !m[w.id] }))}>
+                  <Face worker={w} trade={t} empty={!marks[w.id]} /><span>{w.name.split(' ')[0]}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )
+      })}
+      <Confirm next={ops.withAttendance(state, site, marks)}>Send attendance, {here} of {crew.length} in</Confirm>
+    </>
+  )
+}
+
+export function Hire() {
+  const { state, open } = useApp()
+  const [name, setName] = useState('')
+  const [trade, setTrade] = useState<Trade>('helper')
+  const [place, setPlace] = useState<PlaceId>('camp')
+  const ok = name.trim().length > 1, rate = ops.rupees(ops.ratesOf(state)[trade])
+  return (
+    <>
+      <h2>Add a worker</h2>
+      <label className="field"><span>Name</span><input id="hire-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
+      <TradePick value={trade} set={setTrade} />
+      <Pick label="Starts at" value={place} set={setPlace} options={[['camp', 'Labour camp'], ...ops.sites(state).map((s) => [s.id, s.name] as [PlaceId, string])]} />
+      <Confirm next={ok ? ops.withHire(state, name.trim(), trade, place) : null}>{ok ? `Add ${name.trim()}, ${rate} a day` : 'Enter a name first'}</Confirm>
+      <button className="textbtn lone" onClick={() => open({ kind: 'rates' })}>{cap(TRADE_NAME[trade][1])} get {rate} a day. Change</button>
+    </>
+  )
+}

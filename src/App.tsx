@@ -32,7 +32,7 @@ function Office() {
         <nav aria-label="Main">
           {navTabs.map((p) => <button key={p} aria-current={p === activePage ? 'page' : undefined} onClick={() => setPage(p)}>{t(p)}</button>)}
         </nav>
-        <span className="when"><b>{role === 'supervisor' ? sites.map((s) => s.name).join(', ') : company.name}</b><i className={`syncdot ${live ? 'on' : 'off'}`} aria-hidden="true" />{t(live ? 'Live' : 'Offline')} · {dateShort()}, {clock(now)}</span>
+        <span className="when"><b>{role === 'supervisor' ? sites.map((s) => s.name).join(', ') : company.name}</b><i className={`syncdot ${live ? 'on' : 'off'}`} aria-hidden="true" /> {live ? '' : `${t('Offline')} · `}{dateShort()}, {clock(now)}</span>
         <div className="langmini" role="group" aria-label={t('Language')}>
           {(['en', 'mr', 'hi'] as Lang[]).map((l) => (
             <button key={l} aria-pressed={lang === l} onClick={() => setLang(l)}>{LANG_SHORT[l]}</button>
