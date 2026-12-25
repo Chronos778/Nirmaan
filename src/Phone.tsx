@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Calendar } from './Calendar'
-import { DATE_SHORT, NOW } from './data'
+import { dateShort } from './data'
 import { Icon } from './Icon'
 import * as ops from './ops'
-import { AppProvider, Drawer, Offline, useApp } from './shared'
+import { AppProvider, Drawer, Offline, useApp, useSites } from './shared'
 import { SheetBody } from './sheets'
 import { Today } from './Today'
 import { Workers, type WorkerFilter } from './Workers'
@@ -18,14 +18,17 @@ export type Tab = (typeof TABS)[number] | 'Calendar'
 
 export const Phone = () => <AppProvider><Shell /></AppProvider>
 
+export const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
+
 function Shell() {
   const [tab, setTab] = useState<Tab>('Today')
   const [filter, setFilter] = useState<WorkerFilter>(null)
-  const { sheet, state, open, role, roleSite } = useApp()
+  const { sheet, state, open, role, me } = useApp()
+  const sites = useSites()
   const isSup = role === 'supervisor'
   const tabs = isSup ? TABS.filter((t) => t !== 'Money') : TABS
   const activeTab = isSup && tab === 'Money' ? 'Today' : tab
-  const low = ops.siteDecisions(state, isSup ? roleSite : undefined).some((d) => d.kind === 'stock')
+  const low = sites.some((s) => ops.siteDecisions(state, s.id).some((d) => d.kind === 'stock'))
   const { lowest } = ops.cashbook(state)
   const cash = ops.cashToday(state)
   const go = (t: Tab, f: WorkerFilter = null) => { setFilter(f); setTab(t) }
@@ -33,10 +36,9 @@ function Shell() {
     <div className="phone">
       <header className="ptop">
         {activeTab === 'Today' ? <><img className="logo" src="/icon.svg" alt="" width="42" height="42" /><span className="pbrand">Nirmaan</span></> : activeTab === 'Calendar' ? <><button className="round backhome" aria-label="Back to Today" onClick={() => go('Today')}><Icon name="back" /></button><h1>{activeTab}</h1></> : <h1>{activeTab}</h1>}
-        {isSup ? (
-          <button className="rolepill" onClick={() => open({ kind: 'report' })}>{ops.site(state, roleSite)?.name ?? 'Site'}</button>
-        ) : activeTab === 'Money' ? <button className="onsea" onClick={() => open({ kind: 'expense' })}><Icon name="plus" />Expense</button> : <button className={`wallet ${lowest.balance < 0 ? 'bad' : ''}`} aria-label={`Cash after today's wages, ${ops.rupees(cash)}`} onClick={() => open({ kind: 'cash' })}><Icon name="rupee" />{ops.rupees(cash).replace('₹', '')}</button>}
-        <small>{DATE_SHORT}, {ops.clock(NOW)}{role !== 'owner' ? ` · ${role}` : ''}</small>
+        {isSup ? <span className="rolepill">{sites.length === 1 ? sites[0].name : `${sites.length} sites`}</span> : activeTab === 'Money' ? <button className="onsea" onClick={() => open({ kind: 'expense' })}><Icon name="plus" />Expense</button> : <button className={`wallet ${lowest.balance < 0 ? 'bad' : ''}`} aria-label={`Cash left after today, ${ops.rupees(cash)}`} onClick={() => open({ kind: 'cash' })}><Icon name="rupee" />{ops.rupees(cash).replace('₹', '')}</button>}
+        <button className="mebtn" aria-label={`Your account, ${me.name}`} onClick={() => open({ kind: 'account' })}>{initials(me.name)}</button>
+        <small>{dateShort()}</small>
       </header>
       <Offline />
       {activeTab === 'Today' && <Today showWorkers={(f) => go('Workers', f)} showCalendar={() => go('Calendar')} />}
@@ -60,12 +62,12 @@ function Shell() {
 
 /** The change just made, with Undo if it was made here. */
 export function News() {
-  const { news, mine, undo } = useApp()
+  const { news, mine, undo, money, live } = useApp()
   if (!news) return null
   const cost = ops.actionCost(news)
   return (
     <div className="toast" role="status">
-      <span><strong>{news.label}</strong>{news.lost ?? (!mine ? `From ${news.by}` : cost ? `${ops.rupees(cost)} added to costs` : 'Every screen is updated')}</span>
+      <span><strong>{news.label}</strong>{news.lost ?? (!mine ? `From ${news.by}` : cost && money ? `${ops.rupees(cost)} added to costs` : live ? 'Every screen is updated' : "Will be sent when you're back online")}</span>
       {mine && <button onClick={() => undo(news.id)}>Undo</button>}
     </div>
   )

@@ -1,54 +1,45 @@
 import { useSyncExternalStore } from 'react'
+import { cloud, problem, type Problem } from './cloud'
 import type { SiteId, Worker } from './data'
+import { companyId, onPhotos } from './store'
 
 /*
- * Photos of sites and workers, kept in this browser's file storage. Each one is shrunk before saving, which also
- * drops the hidden details a phone adds, such as the exact location. A shared server would replace only this file.
+ * Photos of sites and workers, shared with the company. The files are private: each one is shown through a link that
+ * stops working after some hours. Each photo is shrunk before it is sent, which also drops the hidden details a phone
+ * adds, such as the exact location.
  */
-export interface Photo { id: string; of: string; at: number; coverAt: number; url: string }
-interface Saved { id: string; of: string; at: number; coverAt: number; blob: Blob }
+export interface Photo { id: string; of: string; at: number; coverAt: number; url: string; path: string }
 
 export const ofSite = (id: SiteId) => `site:${id}`
 /** The name is part of the key: if an added worker is undone, the next one can reuse the number but not the face. */
-export const ofWorker = (w: Worker) => `worker:${w.id}:${w.name}`
+export const ofWorker = (w: Worker) => `worker:${w.id}:${w.name}`.slice(0, 160)
 
-const LONGEST = 1600
+const LONGEST = 1600, LINK_HOURS = 12
 let list: Photo[] = []
-let ready = false
+/** crypto.randomUUID only exists on https pages, and phones on the same wifi open this over http. */
+const uuid = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-')
+let asked = false
+const links = new Map<string, { url: string; until: number }>()
 const listeners = new Set<() => void>()
-const publish = (next: Photo[]) => { list = next.sort((a, b) => b.at - a.at); listeners.forEach((l) => l()) }
-const channel = 'BroadcastChannel' in window ? new BroadcastChannel('nirmaanops-photos') : null
+const publish = (next: Photo[]) => { list = next; listeners.forEach((l) => l()) }
 
-const open = () => new Promise<IDBDatabase>((ok, no) => {
-  const r = indexedDB.open('nirmaanops', 1)
-  r.onupgradeneeded = () => r.result.createObjectStore('photos', { keyPath: 'id' })
-  r.onsuccess = () => ok(r.result)
-  r.onerror = () => no(r.error)
-})
-async function run<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const db = await open()
-  try {
-    return await new Promise<T>((ok, no) => {
-      const t = db.transaction('photos', mode)
-      const r = work(t.objectStore('photos'))
-      t.oncomplete = () => ok(r.result)
-      t.onerror = () => no(t.error)
-      t.onabort = () => no(t.error)
-    })
-  } finally { db.close() }
-}
+
 
 async function load() {
-  try {
-    const saved = await run<Saved[]>('readonly', (s) => s.getAll())
-    const known = new Map(list.map((p) => [p.id, p]))
-    const next = saved.map(({ blob, ...p }) => ({ ...p, url: known.get(p.id)?.url ?? URL.createObjectURL(blob) }))
-    for (const p of list) if (!next.some((n) => n.id === p.id)) URL.revokeObjectURL(p.url)
-    publish(next)
-  } catch { /* No file storage here, such as a private window. Photos last until the page closes. */ }
-  ready = true
+  asked = true
+  const { data, error } = await cloud.from('photos').select('id, subject, path, at, cover_at').order('at', { ascending: false }).limit(1000)
+  if (error) { asked = false; return }
+  const old = data.map((p) => p.path as string).filter((p) => (links.get(p)?.until ?? 0) < Date.now())
+  for (let i = 0; i < old.length; i += 200) {
+    const { data: made } = await cloud.storage.from('photos').createSignedUrls(old.slice(i, i + 200), LINK_HOURS * 3600)
+    for (const m of made ?? []) if (m.path && m.signedUrl) links.set(m.path, { url: m.signedUrl, until: Date.now() + (LINK_HOURS - 1) * 3600_000 })
+  }
+  publish(data.flatMap((p) => {
+    const link = links.get(p.path)
+    return link ? [{ id: p.id, of: p.subject, at: Date.parse(p.at), coverAt: Date.parse(p.cover_at), url: link.url, path: p.path }] : []
+  }))
 }
-channel?.addEventListener('message', load)
+onPhotos(() => { if (asked) void load() })
 
 async function shrink(file: File): Promise<Blob> {
   const picture = await createImageBitmap(file, { imageOrientation: 'from-image' })
@@ -60,44 +51,44 @@ async function shrink(file: File): Promise<Blob> {
   picture.close()
   return new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('empty'))), 'image/jpeg', 0.82))
 }
+const sorry = (p: Problem) => (p.code === 'offline' ? "No connection, so the photo wasn't saved. Try again when you have signal." : "The photo couldn't be saved. Try again in a minute.")
 
 /** Adds what it can and says in plain words what it could not. */
 export async function addPhotos(of: string, files: File[], only = false): Promise<string | null> {
-  let unread = 0, unsaved = false
-  for (const [i, file] of files.entries()) {
+  let unread = 0
+  for (const file of files) {
     let blob: Blob
     try { blob = await shrink(file) } catch { unread++; continue }
-    const at = Date.now() + i
-    const photo = { id: `${of}-${at}-${Math.random().toString(36).slice(2, 7)}`, of, at, coverAt: at }
+    const id = uuid(), company = companyId(), path = `${company}/${id}.jpg`
     const older = only ? list.filter((p) => p.of === of) : []
-    publish([...list, { ...photo, url: URL.createObjectURL(blob) }])
-    try { await run('readwrite', (s) => s.put({ ...photo, blob })) } catch { unsaved = true }
+    const up = await cloud.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' })
+    if (up.error) { await load(); return sorry(problem(up.error)) }
+    const { error } = await cloud.from('photos').insert({ id, company_id: company, subject: of, path })
+    if (error) { void cloud.storage.from('photos').remove([path]); await load(); return sorry(problem(error)) }
     for (const p of older) await removePhoto(p.id)
   }
-  channel?.postMessage('changed')
-  if (unread) return unread === files.length ? "Couldn't open that file. Use a JPG or PNG photo." : `${unread} of ${files.length} files couldn't be opened. The rest were added.`
-  return unsaved ? "This phone's storage is full, so the photo will disappear when you close the app." : null
+  await load()
+  return !unread ? null : unread === files.length ? "Couldn't open that file. Use a JPG or PNG photo." : `${unread} of ${files.length} files couldn't be opened. The rest were added.`
 }
 
-export async function removePhoto(id: string) {
+/** Says what went wrong, or null. A supervisor can only remove photos they added. */
+export async function removePhoto(id: string): Promise<string | null> {
   const gone = list.find((p) => p.id === id)
+  const { data, error } = await cloud.from('photos').delete().eq('id', id).select('id')
+  if (error) return "The photo couldn't be removed. Try again in a minute."
+  if (!data.length) return 'Only the office, or whoever added this photo, can remove it.'
+  if (gone) await cloud.storage.from('photos').remove([gone.path])
   publish(list.filter((p) => p.id !== id))
-  if (gone) URL.revokeObjectURL(gone.url)
-  try { await run('readwrite', (s) => s.delete(id)) } catch { /* only held in memory */ }
-  channel?.postMessage('changed')
+  return null
 }
 
 export async function makeCover(id: string) {
-  const coverAt = Date.now()
-  publish(list.map((p) => (p.id === id ? { ...p, coverAt } : p)))
-  try {
-    const saved = await run<Saved | undefined>('readonly', (s) => s.get(id))
-    if (saved) await run('readwrite', (s) => s.put({ ...saved, coverAt }))
-  } catch { /* only held in memory */ }
-  channel?.postMessage('changed')
+  const at = new Date()
+  const { error } = await cloud.from('photos').update({ cover_at: at.toISOString() }).eq('id', id)
+  if (!error) publish(list.map((p) => (p.id === id ? { ...p, coverAt: at.getTime() } : p)))
 }
 
-const useAll = () => useSyncExternalStore((l) => { listeners.add(l); if (!ready) void load(); return () => listeners.delete(l) }, () => list)
+const useAll = () => useSyncExternalStore((l) => { listeners.add(l); if (!asked) void load(); return () => listeners.delete(l) }, () => list)
 export const usePhotos = (of: string) => useAll().filter((p) => p.of === of)
 /** The chosen cover, else the newest photo. */
 export function useCover(of: string): string | null {

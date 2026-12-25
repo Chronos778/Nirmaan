@@ -10,23 +10,23 @@ import { cap, hour, useApp } from './shared'
 export type WorkerFilter = Trade | 'free' | 'absent' | null
 
 export function Workers({ start = null }: { start?: WorkerFilter }) {
-  const { state, open, role, roleSite } = useApp()
+  const { state, open, role, me } = useApp()
   const [find, setFind] = useState('')
   const [only, setOnly] = useState<'free' | 'absent' | null>(start === 'free' || start === 'absent' ? start : null)
   const [trade, setTrade] = useState<Trade | null>(start === 'free' || start === 'absent' ? null : start)
-  const visiblePlaces = role === 'supervisor' ? [roleSite] : ops.places(state)
-  const all = ops.everyone(state).filter((w) => role !== 'supervisor' || ops.whereIs(state, w) === roleSite)
+  const visiblePlaces = ops.places(state).filter((p) => role !== 'supervisor' || me.sites.includes(p))
+  const all = ops.everyone(state).filter((w) => role !== 'supervisor' || me.sites.includes(ops.whereIs(state, w)))
   const has = (w: Worker, t: Trade) => w.trade === t || w.also === t
   const text = find.trim().toLowerCase()
   const shown = all.filter((w) => (only !== 'free' || (ops.isIn(state, w) && ops.whereIs(state, w) === 'camp')) && (only !== 'absent' || !ops.isIn(state, w)) && (!trade || has(w, trade)) && (!text || w.name.toLowerCase().includes(text)))
-  const waiting = ops.sites(state).filter((s) => (role !== 'supervisor' || s.id === roleSite) && !ops.hasReported(state, s.id))
+  const waiting = ops.sites(state).filter((s) => (role !== 'supervisor' || me.sites.includes(s.id)) && !ops.hasReported(state, s.id))
   const sure = all.filter((w) => ops.isIn(state, w) && (ops.whereIs(state, w) === 'camp' || ops.hasReported(state, ops.whereIs(state, w) as string))).length
 
   return (
     <>
       <div className="band">
-        <p className="figure"><b>{sure}</b><span>of {all.length} workers<br />confirmed in today</span></p>
-        <button className="onsea" onClick={() => open({ kind: 'hire' })}><Icon name="plus" />Add</button>
+        <p className="figure"><b>{sure}</b><span>of {all.length} {all.length === 1 ? 'worker' : 'workers'}<br />confirmed in today</span></p>
+        {role !== 'supervisor' && <button className="onsea" onClick={() => open({ kind: 'hire' })}><Icon name="plus" />Add</button>}
       </div>
       <div className="paper">
         {waiting.map((s) => (
@@ -47,7 +47,7 @@ export function Workers({ start = null }: { start?: WorkerFilter }) {
           ))}
         </div>
         {only && <button className="filter" onClick={() => setOnly(null)}>{only === 'free' ? 'Free today' : 'Absent today'}<Icon name="close" /></button>}
-        {!shown.length && <p className="empty">Nobody matches. Clear the name or the filter.</p>}
+        {!shown.length && <p className="empty">{all.length ? 'Nobody matches. Clear the name or the filter.' : role === 'supervisor' ? 'Nobody is at your site today. The office sends people here.' : 'No workers yet. Tap Add to put the first one on the list.'}</p>}
         <div className="roll">
           {visiblePlaces.map((p) => <Group key={p} place={p} list={shown.filter((w) => ops.whereIs(state, w) === p)} />)}
         </div>
@@ -57,7 +57,7 @@ export function Workers({ start = null }: { start?: WorkerFilter }) {
 }
 
 function Group({ place, list }: { place: PlaceId; list: Worker[] }) {
-  const { state, open } = useApp()
+  const { state, open, money } = useApp()
   if (!list.length) return null
   return (
     <section>
@@ -80,8 +80,8 @@ function Group({ place, list }: { place: PlaceId; list: Worker[] }) {
                   <span>{cap(TRADE_NAME[w.trade][0])}{w.also && ` and ${TRADE_NAME[w.also][0]}`}</span>
                 </span>
                 <span className="end">
-                  {ops.rupees(ops.weekPay(state, w))}
-                  {!here ? <em className="bad">Absent</em> : move ? <em className="way">Due {hour(move.arrives)}</em> : (status === 'half' || ot > 0) ? <em>{status === 'half' ? 'Half day' : ''}{status === 'half' && ot > 0 ? ', ' : ''}{ot > 0 ? `+${ot}h OT` : ''}</em> : null}
+                  {money ? ops.rupees(ops.weekPay(state, w)) : `${ops.daysWorked(state, w)} ${ops.daysWorked(state, w) === 1 ? 'day' : 'days'}`}
+                  {!here ? <em className="bad">{ops.isLeaving(state, w) ? 'Left' : 'Absent'}</em> : move ? <em className="way">Due {hour(move.arrives)}</em> : (status === 'half' || ot > 0) ? <em>{status === 'half' ? 'Half day' : ''}{status === 'half' && ot > 0 ? ', ' : ''}{ot > 0 ? `+${ot}h OT` : ''}</em> : null}
                 </span>
               </button>
             </li>

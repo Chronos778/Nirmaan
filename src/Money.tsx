@@ -1,4 +1,4 @@
-import { CASH, DAY_RATE, RULES, TODAY } from './data'
+import { RULES, TODAY, toPayday } from './data'
 import * as ops from './ops'
 import { Icon } from './Icon'
 import { useApp } from './shared'
@@ -17,8 +17,9 @@ const brief = (n: number) => {
 export function CashSteps() {
   const { state, open } = useApp()
   const { rows, lowest } = ops.cashbook(state)
-  const top = Math.max(CASH.bank, ...rows.map((r) => r.balance))
-  const steps = [{ id: 'bank', inDays: 0, day: 'Today', what: 'In the bank', amount: 0, balance: CASH.bank }, ...rows]
+  const bank = ops.bankOf(state)
+  const top = Math.max(1, bank, ...rows.map((r) => r.balance))
+  const steps = [{ id: 'bank', inDays: 0, day: 'Today', what: 'In the bank', amount: 0, balance: bank }, ...rows]
   const short: Record<string, string> = { bank: 'Bank', wages: 'Wages', moves: 'Travel', spent: 'Spent' }
   return (
     <>
@@ -38,13 +39,13 @@ export function CashSteps() {
           const body = (
             <>
               <span className="day">{date ? <>{month ?? weekday}<b>{date}</b></> : <>{todayParts().weekday}<b>{todayParts().day}</b></>}</span>
-              <span><b>{r.what}</b>{r.amount !== 0 ? <em className={r.amount > 0 ? 'ok' : ''}>{r.amount > 0 ? '+' : ''}{ops.rupees(r.amount)}</em> : 'This morning'}</span>
+              <span><b>{r.what}</b>{r.amount !== 0 ? <em className={r.amount > 0 ? 'ok' : ''}>{r.amount > 0 ? '+' : ''}{ops.rupees(r.amount)}</em> : r.id === 'bank' ? 'This morning. Tap to correct' : 'Nothing due'}</span>
               <strong>{ops.rupees(r.balance)}</strong>
             </>
           )
           return (
             <li key={r.id} className={r.id === lowest.id || r.balance < 0 ? 'lowest' : ''}>
-              {bill ? <button onClick={() => open({ kind: 'payment', id: r.id })}>{body}</button> : <div>{body}</div>}
+              {bill || r.id === 'bank' ? <button onClick={() => open(bill ? { kind: 'payment', id: r.id } : { kind: 'bank' })}>{body}</button> : <div>{body}</div>}
             </li>
           )
         })}
@@ -71,7 +72,7 @@ export function CashAlert() {
 
 export function Money() {
   const { state, open } = useApp()
-  const { lowest } = ops.cashbook(state)
+  const { lowest } = ops.cashbook(state), rates = ops.ratesOf(state)
   const all = ops.everyone(state)
   const wages = ops.places(state).map((p) => ({ p, due: all.filter((w) => ops.whereIs(state, w) === p).reduce((n, w) => n + ops.weekPay(state, w), 0) }))
   const most = Math.max(1, ...wages.map((w) => w.due))
@@ -91,12 +92,13 @@ export function Money() {
         <button className="textbtn lone" onClick={() => open({ kind: 'bill' })}>Add a bill or a payment coming in</button>
       </section>
       <section className="block">
-        <h2>Wages to pay today <b>{ops.rupees(ops.weeklyWages(state))}</b></h2>
+        <h2>{toPayday() ? 'Wages earned this week' : 'Wages to pay today'} <b>{ops.rupees(ops.weeklyWages(state))}</b></h2>
         <ul className="bars">
           {wages.map(({ p, due }) => (
             <li key={p}><span>{p === 'camp' ? 'Camp' : ops.site(state, p).name}</span><i><u style={{ width: `${(due / most) * 100}%` }} /></i><b>{ops.rupees(due)}</b></li>
           ))}
         </ul>
+        <button className="textbtn lone" onClick={() => open({ kind: 'rates' })}>Day rates, {ops.rupees(Math.min(...Object.values(rates)))} to {ops.rupees(Math.max(...Object.values(rates)))}</button>
       </section>
       <section className="block across">
         <h2>Client money against spending</h2>
@@ -124,8 +126,8 @@ export function Money() {
       )}
       <details className="how">
         <summary>How these numbers are worked out</summary>
-        <p>Wages are days worked this week times the day rate, from {ops.rupees(DAY_RATE.helper)} for a helper to {ops.rupees(DAY_RATE.electrician)} for an electrician. Half day counts as 0.5 day, absent as 0, and overtime hours pay 1.5× the hourly rate (day rate ÷ 8).</p>
-        <p>Next week's wages assume everyone works all {RULES.workWeek} days. The forecast runs to next Saturday, or to the last payment on the list, and counts every payday on the way. Money due the same day goes out before it comes in.</p>
+        <p>Wages are paid on Saturday: days worked this week times the day rate you set for the trade. Half day counts as 0.5 day, absent as 0, and overtime hours pay 1.5× the hourly rate (day rate ÷ 8).</p>
+        <p>Next week's wages assume everyone works all {RULES.workWeek} days. The forecast runs to the Saturday after this one, or to the last payment on the list, and counts every payday on the way. Money due the same day goes out before it comes in.</p>
         <p>A project's spending is what was recorded up to last night, plus today's pay for the people working there and any other cost added today. People at the camp are paid by the company, not a project.</p>
         <p>Moving a worker costs {ops.rupees(RULES.travelShort)} for up to 30 minutes by train and {ops.rupees(RULES.travelLong)} beyond that. A worker covering a better-paid trade gets that trade's rate for the day.</p>
         <p>Sending stock costs one tempo trip, {ops.rupees(RULES.tempoTrip)}. Expenses, moves and trips are added to the site that receives them.</p>

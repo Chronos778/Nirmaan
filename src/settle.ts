@@ -4,7 +4,7 @@ import * as ops from './ops'
 import { validSpot } from './spot'
 
 /*
- * The list of changes comes from several phones over the site wifi, so nothing in it is taken on trust: one wrong value
+ * The list of changes comes from several phones, so nothing in it is taken on trust: one wrong value
  * would stop every screen at once. Anything this app could not have written is left out.
  */
 type Check = (v: any, state: ops.State) => boolean
@@ -17,8 +17,8 @@ const each = (c: Check): Check => (v, s) => Array.isArray(v) && v.every((x) => c
 const shape = (fields: Record<string, Check>): Check => (v, s) => !!v && typeof v === 'object' && Object.entries(fields).every(([k, c]) => c(v[k], s))
 
 /** The last date the calendar and forms accept. A slip like the year 9999 would draw thousands of paydays. */
-export const LAST_DATE = addDays(TODAY, 3 * 365)
-const date: Check = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && v >= TODAY && v <= LAST_DATE
+export const lastDate = () => addDays(TODAY, 3 * 365)
+const date: Check = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && v >= TODAY && v <= lastDate()
 const site: Check = (v, s) => ops.sites(s).some((x) => x.id === v)
 const place: Check = (v, s) => v === 'camp' || site(v, s)
 const workerId: Check = (v, s) => !!ops.person(s, v)
@@ -47,6 +47,10 @@ const valid = shape({
   progress: maybe(shape({ site, done: num(0, 100) })),
   stop: maybe(shape({ site, why: text, days: num(0, 60) })),
   spot: maybe(shape({ site, at: validSpot })),
+  work: maybe(shape({ site, text })),
+  bank: maybe(shape({ amount: num(-1e10, 1e10) })),
+  rates: maybe(shape(Object.fromEntries(TRADES.map((t) => [t, num(1, 1e5)])))),
+  left: maybe(shape({ workerId })),
   hired: maybe(each(shape({ id: num(1, Number.MAX_SAFE_INTEGER), name: text, trade, place, present: yesNo, daysThisWeek: num(0, 7), past: never }))),
   opened: maybe(shape({
     id: (v) => /^site[a-zA-Z0-9_-]+$/.test(v), name: text, marathi: text, project: text, today: text, stop: oneOf(STOPS.map(([name]) => name)), kind: oneOf(Object.keys(KIND_NAME)),

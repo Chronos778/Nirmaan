@@ -37,7 +37,7 @@ test('QA: morning-absent worker switched to half-day/OT updates pay and headcoun
   const half = ops.withMarkDetail([], pintu, 'half', 3)
   expect(ops.isIn(half, ops.person(half, pintu))).toBe(true)
   expect(ops.headcount(half, 'virar') - ops.headcount([], 'virar')).toBe(1)
-  const expectedAdd = DAY_RATE.bar * 0.5 + ops.otPay('bar', 3)
+  const expectedAdd = DAY_RATE.bar * 0.5 + ops.otPay([], 'bar', 3)
   expect(ops.weeklyWages(half) - ops.weeklyWages([])).toBe(expectedAdd)
   expect(ops.wagesAt(half, 'virar') - ops.wagesAt([], 'virar')).toBe(expectedAdd)
   expect(ops.project(half, 'virar').today - ops.project([], 'virar').today).toBe(expectedAdd)

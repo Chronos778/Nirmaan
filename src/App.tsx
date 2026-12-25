@@ -1,12 +1,11 @@
 import { useState } from 'react'
-import { DATE, NOW } from './data'
+import { dateShort } from './data'
 import { clock } from './ops'
-import * as ops from './ops'
 import { Calendar } from './Calendar'
 import { Home } from './Home'
 import { Money } from './Money'
-import { News, TABS, type Tab } from './Phone'
-import { AppProvider, Drawer, Offline, useApp } from './shared'
+import { initials, News, TABS, type Tab } from './Phone'
+import { AppProvider, Drawer, Offline, useApp, useSites } from './shared'
 import { SheetBody } from './sheets'
 import { Sites } from './Sites'
 import { Stock } from './Stock'
@@ -18,7 +17,8 @@ export const App = () => <AppProvider><Office /></AppProvider>
 
 function Office() {
   const [page, setPage] = useState<Tab>('Today')
-  const { sheet, open, role, roleSite, state } = useApp()
+  const { sheet, open, role, company, me, now } = useApp()
+  const sites = useSites()
   const isSup = role === 'supervisor'
   const navTabs = [...(isSup ? TABS.filter((t) => t !== 'Money') : TABS), 'Calendar' as const]
   const activePage = isSup && page === 'Money' ? 'Today' : page
@@ -29,9 +29,9 @@ function Office() {
         <nav aria-label="Main">
           {navTabs.map((p) => <button key={p} aria-current={p === activePage ? 'page' : undefined} onClick={() => setPage(p)}>{p}</button>)}
         </nav>
-        {role !== 'owner' && <button className="rolechip" onClick={() => open({ kind: 'report' })}>{role === 'supervisor' ? `Supervisor: ${ops.site(state, roleSite)?.name ?? ''}` : 'Manager'}</button>}
-        <span className="when">{DATE}, {clock(NOW)}</span>
+        <span className="when"><b>{role === 'supervisor' ? sites.map((s) => s.name).join(', ') : company.name}</b>{dateShort()}, {clock(now)}</span>
         <button className="btn small change" onClick={() => open({ kind: 'report' })}>Report a change</button>
+        <button className="mebtn" aria-label={`Your account, ${me.name}`} onClick={() => open({ kind: 'account' })}>{initials(me.name)}</button>
       </header>
       <Offline />
       {activePage === 'Today' ? <Home /> : (

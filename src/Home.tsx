@@ -4,17 +4,18 @@ import * as ops from './ops'
 import { Hat } from './Hat'
 import { LineMap } from './LineMap'
 import { Bars, useApp } from './shared'
+import { NoSites } from './Sites'
 import { Tray } from './Tray'
 
 const Trades = (t: Trade) => TRADE_NAME[t][1][0].toUpperCase() + TRADE_NAME[t][1].slice(1)
 
 export function Home() {
-  const { state, trip, act: commit, undo, open, role, roleSite } = useApp()
+  const { state, trip, act: commit, undo, open, role, me } = useApp()
   const [picked, setPicked] = useState<number | null>(null)
   const [dragging, setDragging] = useState(false)
   const [over, setOver] = useState<SiteId | null>(null)
 
-  const places = role === 'supervisor' ? [roleSite] : ops.places(state)
+  const places = ops.places(state).filter((p) => role !== 'supervisor' || me.sites.includes(p))
   // Someone else may have taken this person off the list, or sent them, since they were picked up.
   const worker = (picked !== null && ops.person(state, picked)) || null
   const at = worker && ops.whereIs(state, worker)
@@ -23,6 +24,7 @@ export function Home() {
   const act = (next: ops.State) => { commit(next); letGo() }
   const send = (to: SiteId) => { if (worker && at !== to && ops.canMove(state, worker)) act(ops.tryMove(state, worker.id, to).after) }
   const todo = ops.siteDecisions(state)
+  if (!places.some((p) => p !== 'camp')) return <main className="page p-start"><NoSites /></main>
 
   return (
     <main>
@@ -38,7 +40,7 @@ export function Home() {
       </nav>
       <div className="scroller">
         <div className="coast" style={{ minWidth: places.length * 168 }}>
-          <LineMap state={state} trip={trip} route={at && over ? { from: at, to: over } : null} />
+          <LineMap state={state} trip={trip} columns={places} route={at && over ? { from: at, to: over } : null} />
           <div className="columns" style={{ gridTemplateColumns: `repeat(${places.length}, minmax(0, 1fr))` }}>
             {places.map((p) => (
               <Column
@@ -51,7 +53,7 @@ export function Home() {
               />
             ))}
           </div>
-          <p className="credit">{DATASET_NAME}, approximate train times. Map © OpenStreetMap contributors.</p>
+          <p className="credit">{DATASET_NAME && `${DATASET_NAME}. `}Approximate train times. Map © OpenStreetMap contributors.</p>
         </div>
       </div>
       {role !== 'supervisor' && <Tray state={state} worker={dragging ? null : worker} send={send} hover={setOver} close={letGo} undo={undo} money={() => open({ kind: 'cash' })} />}
@@ -112,7 +114,8 @@ function Landing({ plan, from, trade }: { plan: ReturnType<typeof ops.tryMove>; 
 }
 
 function Alerts({ site, state, act }: { site: SiteId; state: ops.State; act: (s: ops.State) => void }) {
-  const { open } = useApp()
+  const { open, role } = useApp()
+  const office = role !== 'supervisor'
   const mine = ops.siteDecisions(state, site)
   const stop = ops.stopped(state, site)
   return (
@@ -125,7 +128,7 @@ function Alerts({ site, state, act }: { site: SiteId; state: ops.State; act: (s:
           return (
             <div className="alert" key={d.item}>
               <strong>{ITEM_NAME[d.item]} runs out before {ops.workday(ops.stockAt(state, site, d.item)!.days)}</strong>
-              {from ? <button onClick={() => open({ kind: 'preview', title: `Send ${ITEM_NAME[d.item].toLowerCase()} to ${ops.site(state, site).name}`, next: ops.withStock(state, from.id, site, d.item, d.short), cta: `Confirm, send ${ops.qty(d.short, d.item)}` })}>Send {ops.qty(d.short, d.item)} from {from.name}</button>
+              {!office ? <span>{ops.qty(d.short, d.item)} short. The office can see this</span> : from ? <button onClick={() => open({ kind: 'preview', title: `Send ${ITEM_NAME[d.item].toLowerCase()} to ${ops.site(state, site).name}`, next: ops.withStock(state, from.id, site, d.item, d.short), cta: `Confirm, send ${ops.qty(d.short, d.item)}` })}>Send {ops.qty(d.short, d.item)} from {from.name}</button>
                 : <span>No site can spare {ops.qty(d.short, d.item)}</span>}
             </div>
           )
@@ -135,7 +138,7 @@ function Alerts({ site, state, act }: { site: SiteId; state: ops.State; act: (s:
           <div className="alert" key={d.trade}>
             <strong>{ops.count(d.short, d.trade)} short</strong>
             <span>{ops.stakes(state, site, d.trade).risk}</span>
-            {ids.length ? <button onClick={() => open({ kind: 'preview', title: `Send ${ids.length} to ${ops.site(state, site).name}`, next: ops.withMoves(state, site, d.trade, ids), cta: `Confirm, send ${ops.listOf(ids.map((i) => ops.firstName(state, i)))}` })}>Send {ops.listOf(ids.map((i) => ops.firstName(state, i)))}</button>
+            {!office ? <span>The office can see this</span> : ids.length ? <button onClick={() => open({ kind: 'preview', title: `Send ${ids.length} to ${ops.site(state, site).name}`, next: ops.withMoves(state, site, d.trade, ids), cta: `Confirm, send ${ops.listOf(ids.map((i) => ops.firstName(state, i)))}` })}>Send {ops.listOf(ids.map((i) => ops.firstName(state, i)))}</button>
               : <span>Everyone else is needed where they are</span>}
           </div>
         )
@@ -146,6 +149,8 @@ function Alerts({ site, state, act }: { site: SiteId; state: ops.State; act: (s:
 }
 
 function Crew({ place, trade, state, worker, pick, startDrag, endDrag }: ColumnProps & { trade: Trade }) {
+  const { role, open } = useApp()
+  const office = role !== 'supervisor'
   const c = ops.cell(state, place, trade)
   if (!c.need && !c.crew.length) return <div className="crew" />
   const coming = c.crew.filter((p) => p.move)
@@ -154,13 +159,13 @@ function Crew({ place, trade, state, worker, pick, startDrag, endDrag }: ColumnP
     <div className="crew">
       <div className="hats">
         {c.crew.map((p) => {
-          const free = ops.canMove(state, p.worker)
+          const free = office && ops.canMove(state, p.worker)
           const cls = `${p.move ? 'coming' : ''} ${place !== 'camp' && !ops.hasReported(state, place) ? 'old' : ''} ${worker?.id === p.worker.id ? 'held' : ''}`
           return (
             <button
-              key={p.worker.id} className={cls} draggable={free} aria-disabled={!free} aria-pressed={worker?.id === p.worker.id}
+              key={p.worker.id} className={cls} draggable={free} aria-disabled={office && !free} aria-pressed={worker?.id === p.worker.id}
               data-name={p.worker.name} aria-label={`${p.worker.name}, ${TRADE_NAME[trade][0]}`}
-              onClick={() => free && pick(p.worker.id)}
+              onClick={() => (office ? free && pick(p.worker.id) : open({ kind: 'person', id: p.worker.id }))}
               onDragStart={(e) => {
                 e.dataTransfer.setData('text/plain', p.worker.name)
                 e.dataTransfer.effectAllowed = 'move'
@@ -184,13 +189,14 @@ function Crew({ place, trade, state, worker, pick, startDrag, endDrag }: ColumnP
 }
 
 function Foot({ site, state }: { site?: SiteId; state: ops.State }) {
+  const { money: seesMoney } = useApp()
   if (!site) return <div className="foot"><p className="fact"><span>Paid to wait</span><b>{ops.rupees(ops.wagesAt(state, 'camp'))}</b></p></div>
   const cement = ops.stockAt(state, site, 'cement')
   const { done, spentPct: money, today } = ops.project(state, site)
   return (
     <div className="foot">
-      <p className="fact"><span>Wages today</span><b>{ops.rupees(ops.wagesAt(state, site))}</b></p>
-      <p className="fact"><span>All costs today</span><b>{ops.rupees(today)}</b></p>
+      {seesMoney && <p className="fact"><span>Wages today</span><b>{ops.rupees(ops.wagesAt(state, site))}</b></p>}
+      {seesMoney && <p className="fact"><span>All costs today</span><b>{ops.rupees(today)}</b></p>}
       {cement && <p className="fact"><span>Cement</span><b className={cement.short ? 'bad' : ''}>{ops.qty(cement.have, 'cement')}</b></p>}
       <Bars done={done} spent={money} />
     </div>

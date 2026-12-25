@@ -27,7 +27,7 @@ export function Slider({ points, at, set }: { points: ops.Point[]; at: number; s
 
 /** What a past month was like, or what a coming stage looks like at today's pace. */
 export function PointFacts({ site, point: p }: { site: SiteId; point: ops.Point }) {
-  const { state } = useApp()
+  const { state, money } = useApp()
   if (p.when === 'now') return null
   const budget = ops.site(state, site).budget, over = p.spent - budget, behind = p.planned - p.built
   const people = p.when === 'past' ? TRADES.filter((t) => p.month.crew[t]) : []
@@ -38,8 +38,8 @@ export function PointFacts({ site, point: p }: { site: SiteId; point: ops.Point 
       {p.when === 'past' ? (
         <>
           <p className="line"><span>Against the plan</span><b className={behind > 3 ? 'bad' : ''}>{behind > 0 ? `${behind}% behind` : behind < 0 ? `${-behind}% ahead` : 'On plan'}</b></p>
-          <p className="line"><span>Spent that month</span><b>{ops.crore(p.cost)}</b></p>
-          <p className="line"><span>Spent since the start</span><b>{ops.crore(p.spent)}</b></p>
+          {money && <p className="line"><span>Spent that month</span><b>{ops.crore(p.cost)}</b></p>}
+          {money && <p className="line"><span>Spent since the start</span><b>{ops.crore(p.spent)}</b></p>}
           <section className="part">
             <h3>Crew on a usual day <small>{people.reduce((n, t) => n + p.month.crew[t], 0)}</small></h3>
             <ul className="thencrew">{people.map((t) => <li key={t}><Portrait trade={t} /><b>{p.month.crew[t]}</b><span>{cap(TRADE_NAME[t][p.month.crew[t] === 1 ? 0 : 1])}</span></li>)}</ul>
@@ -49,8 +49,8 @@ export function PointFacts({ site, point: p }: { site: SiteId; point: ops.Point 
         <>
           <p className="line"><span>Planned for</span><b>{shortDate(p.due, true)}</b></p>
           <p className="line"><span>At today's pace</span><b className={p.late > 0 ? 'bad' : 'ok'}>{p.late > 0 ? `${p.late} ${p.late === 1 ? 'day' : 'days'} late` : p.late < 0 ? `${-p.late} ${p.late === -1 ? 'day' : 'days'} early` : 'On time'}</b></p>
-          <p className="line"><span>Spent by then</span><b>{ops.crore(p.spent)}</b></p>
-          {over > 0 && <p className="line"><span>Over the budget of {ops.crore(budget)}</span><b className="bad">{ops.crore(over)}</b></p>}
+          {money && <p className="line"><span>Spent by then</span><b>{ops.crore(p.spent)}</b></p>}
+          {money && over > 0 && <p className="line"><span>Over the budget of {ops.crore(budget)}</span><b className="bad">{ops.crore(over)}</b></p>}
           <p className="soft">An estimate. It assumes work and spending go on as they have so far.</p>
         </>
       )}

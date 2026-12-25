@@ -5,14 +5,18 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:local": "vite --mode localdb",
     "phone": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:access": "node supabase/checks/access.mjs",
+    "functions": "esbuild supabase/source/join.ts --bundle --format=esm --target=es2022 --charset=utf8 --outfile=supabase/functions/join/index.ts && esbuild supabase/source/open-day.ts --bundle --format=esm --target=es2022 --charset=utf8 --minify-syntax --minify-whitespace --outfile=supabase/functions/open-day/index.ts"
   },
   "dependencies": {
     "@fontsource-variable/anek-devanagari": "^5.3.1",
     "@fontsource-variable/anek-latin": "^5.3.1",
+    "@supabase/supabase-js": "^2.121.0",
     "maplibre-gl": "^5.24.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -21,6 +25,8 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "esbuild": "^0.28.2",
+    "supabase": "^3.8.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

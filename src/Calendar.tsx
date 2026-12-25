@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
-import { TODAY } from './data'
+import { TODAY, type SiteId } from './data'
 import { calendar, chartScale, groupOf, monthRange, withTrucksGrouped, type CalEvent, type Group } from './events'
 import { addDays, addMonths, dayName, longDate, monthGrid, monthName, monthShort, shortDate, weekday } from './dates'
 import { Icon } from './Icon'
 import * as ops from './ops'
-import { Plate, useApp, type Sheet } from './shared'
+import { Plate, useApp, useSites, type Sheet } from './shared'
 
 const FILTERS: [Group | 'all', string][] = [['all', 'All'], ['projects', 'Projects'], ['money', 'Money'], ['trucks', 'Trucks'], ['other', 'Holidays, notes']]
 
@@ -12,13 +12,16 @@ export const eventSheet = (e: CalEvent): Sheet | null =>
   e.kind === 'finish' || e.kind === 'late' ? { kind: 'progress', site: e.site! }
     : e.kind === 'stage' ? { kind: 'place', place: e.site! }
       : e.kind === 'truck' ? { kind: 'stock', site: e.site!, item: e.item! }
-        : e.kind === 'wages' && e.date === TODAY ? { kind: 'cash' }
+        : e.key === 'wages' ? { kind: 'cash' }
           : e.payment ? { kind: 'payment', id: e.payment } : null
+
+/** What a supervisor's calendar holds: their own sites, holidays and dates for everyone. No money. */
+const forSites = (e: CalEvent, sites: SiteId[]) => (e.site ? sites.includes(e.site) && !e.payment : e.kind === 'holiday' || e.kind === 'note')
 
 export function Calendar() {
   const [view, setView] = useState<'month' | 'projects'>('month')
-  const { state, open } = useApp()
-  const events = useMemo(() => calendar(state), [state])
+  const { state, open, money, me } = useApp()
+  const events = useMemo(() => calendar(state).filter((e) => money || forSites(e, me.sites)), [state, money, me])
   return (
     <div className="paper calendar">
       <div className="calbar">
@@ -34,7 +37,7 @@ export function Calendar() {
 }
 
 function Month({ events }: { events: CalEvent[] }) {
-  const { open } = useApp()
+  const { open, money } = useApp()
   const [month, setMonth] = useState(TODAY.slice(0, 7))
   const [day, setDay] = useState<string | null>(null)
   const [filter, setFilter] = useState<Group | 'all'>('all')
@@ -45,7 +48,7 @@ function Month({ events }: { events: CalEvent[] }) {
   const go = (m: string) => { setMonth(m); setDay(null) }
   const listed = withTrucksGrouped(shown.filter((e) => (day ? e.date === day : e.date.startsWith(month))))
   // Every Saturday is payday, so the month list says it once.
-  const later = day ? listed : listed.filter((e) => !(e.kind === 'wages' && e.date !== TODAY && filter !== 'money'))
+  const later = day ? listed : listed.filter((e) => !(e.kind === 'wages' && e.key !== 'wages' && filter !== 'money'))
   return (
     <>
       <div className="monthbar">
@@ -71,7 +74,7 @@ function Month({ events }: { events: CalEvent[] }) {
         })}
       </div>
       <div className="calfilter" role="group" aria-label="Show">
-        {FILTERS.map(([f, label]) => <button key={f} aria-pressed={f === filter} onClick={() => setFilter(f)}>{f !== 'all' && <i className={`mark ${f}`} />}{label}</button>)}
+        {FILTERS.filter(([f]) => money || f !== 'money').map(([f, label]) => <button key={f} aria-pressed={f === filter} onClick={() => setFilter(f)}>{f !== 'all' && <i className={`mark ${f}`} />}{label}</button>)}
       </div>
       <section className="agenda">
         <header><h3>{day ? longDate(day) : `Important in ${monthName(month).split(' ')[0]}`}</h3>{day && <button className="textbtn" onClick={() => setDay(null)}>Whole month</button>}</header>
@@ -99,12 +102,13 @@ export function EventRow({ e }: { e: CalEvent }) {
 /** Which project finishes when, soonest first, on one shared line of months. */
 function Projects({ events }: { events: CalEvent[] }) {
   const { state, open } = useApp()
+  const sites = useSites()
   const { months, at } = chartScale(events)
-  const rows = ops.sites(state).map((s) => ({ s, f: ops.finishDate(state, s.id), p: ops.project(state, s.id) })).sort((a, b) => a.f.planned.localeCompare(b.f.planned))
+  const rows = sites.map((s) => ({ s, f: ops.finishDate(state, s.id), p: ops.project(state, s.id) })).sort((a, b) => a.f.planned.localeCompare(b.f.planned))
   const late = rows.filter((r) => (r.f.late ?? 0) > 0).length
   return (
     <>
-      <p className="hint lead">{late ? `${late} of ${rows.length} projects are heading past their handover date.` : 'Every project is on course for its handover date.'}</p>
+      <p className="hint lead">{!rows.length ? 'Add a site to see when it should finish.' : late ? `${late} of ${rows.length} projects are heading past their handover date.` : 'Every project is on course for its handover date.'}</p>
       <ul className="gantt">
         {rows.map(({ s, f, p }) => {
           const next = s.stages.find(([d]) => d >= TODAY)
@@ -137,5 +141,5 @@ function Projects({ events }: { events: CalEvent[] }) {
 }
 
 /** The next two weeks, for the home screen. */
-export const comingSoon = (state: ops.State) =>
-  withTrucksGrouped(calendar(state).filter((e) => e.date >= TODAY && e.date <= addDays(TODAY, 14) && e.kind !== 'late')).slice(0, 14)
+export const comingSoon = (state: ops.State, only?: SiteId[]) =>
+  withTrucksGrouped(calendar(state).filter((e) => !only || forSites(e, only)).filter((e) => e.date >= TODAY && e.date <= addDays(TODAY, 14) && e.kind !== 'late')).slice(0, 14)

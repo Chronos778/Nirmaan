@@ -4,7 +4,7 @@ import { Hat } from './Hat'
 import { Icon } from './Icon'
 import type { Trip } from './LineMap'
 import * as ops from './ops'
-import { clear, commit, remove, useShared, type Shared } from './store'
+import { clear, commit, gotRefused, remove, useShared, type Shared } from './store'
 
 export type Sheet =
   | { kind: 'place'; place: PlaceId }
@@ -28,6 +28,11 @@ export type Sheet =
   | { kind: 'todo' }
   | { kind: 'photos'; of: { site: SiteId } | { worker: number } }
   | { kind: 'date'; date?: string }
+  | { kind: 'work'; site: SiteId }
+  | { kind: 'bank' }
+  | { kind: 'rates' }
+  | { kind: 'team' }
+  | { kind: 'account' }
   | { kind: 'data' }
   | { kind: 'preview'; title: string; next: ops.State; cta: string }
 
@@ -98,10 +103,13 @@ export function Plate({ site }: { site: PlaceId }) {
 }
 
 export function SitePick({ value, set, sites }: { value?: SiteId; set: (s: SiteId) => void; sites?: SiteId[] }) {
-  const { state } = useApp()
+  const { state, role, me } = useApp()
+  const all = sites ?? ops.sites(state).map((s) => s.id)
+  // A supervisor records things only for the sites they look after.
+  const shown = role === 'supervisor' ? all.filter((s) => me.sites.includes(s)) : all
   return (
     <fieldset className="pick sites"><legend>Site</legend>
-      {(sites ?? ops.sites(state).map((s) => s.id)).map((s) => <button key={s} type="button" aria-pressed={s === value} onClick={() => set(s)}>{ops.site(state, s).name}</button>)}
+      {shown.map((s) => <button key={s} type="button" aria-pressed={s === value} onClick={() => set(s)}>{ops.site(state, s).name}</button>)}
     </fieldset>
   )
 }
@@ -136,15 +144,23 @@ export function Stepper({ label, value, set, min, max, step = 1, unit = '', show
 
 /** Says so when this screen may be behind the others. */
 export function Offline() {
-  const { live, waiting } = useApp()
-  if (live !== false) return null
+  const { live, waiting, refused } = useApp()
+  if (refused.length) {
+    return (
+      <div className="offline refused" role="alert">
+        <p><b>{refused.length === 1 ? "A change wasn't saved." : `${refused.length} changes weren't saved.`}</b> {refused.slice(0, 3).map((r) => `${r.label}: ${r.why[0].toLowerCase()}${r.why.slice(1)}.`).join(' ')}</p>
+        <button className="textbtn" onClick={gotRefused}>OK</button>
+      </div>
+    )
+  }
+  if (live) return null
   return <p className="offline" role="status"><b>No connection.</b> {waiting ? `${waiting} ${waiting === 1 ? 'change' : 'changes'} will be sent when it's back.` : 'Others may have changed things since.'}</p>
 }
 
 /** What the change does to everything else, then the button that makes it. */
 export function Confirm({ next, quiet, children }: { next: ops.State | null; quiet?: boolean; children: ReactNode }) {
-  const { state, act } = useApp()
-  const list = next ? ops.consequences(state, next) : []
+  const { state, act, money } = useApp()
+  const list = next ? ops.consequences(state, next, money) : []
   return (
     <div className="confirm">
       {next && !quiet && (
@@ -159,9 +175,15 @@ export function Confirm({ next, quiet, children }: { next: ops.State | null; qui
 }
 
 /** How much is built against how much of the budget is spent. Red when spending is well ahead. */
-export const Bars = ({ done, spent }: { done: number; spent: number }) => (
-  <>
+export const Bars = ({ done, spent }: { done: number; spent: number }) => {
+  const { money } = useApp()
+  return <>
     <span className="built"><span>Built</span><i><u style={{ width: `${Math.min(100, done)}%` }} /></i><b>{done}%</b></span>
-    <span className={`built spent ${spent - done > 5 ? 'too' : ''}`}><span>Spent</span><i><u style={{ width: `${Math.min(100, spent)}%` }} /></i><b>{spent}%</b></span>
+    {money && <span className={`built spent ${spent - done > 5 ? 'too' : ''}`}><span>Spent</span><i><u style={{ width: `${Math.min(100, spent)}%` }} /></i><b>{spent}%</b></span>}
   </>
-)
+}
+/** The sites someone works with: all of them for the office, their own for a supervisor. */
+export function useSites() {
+  const { state, role, me } = useApp()
+  return ops.sites(state).filter((s) => role !== 'supervisor' || me.sites.includes(s.id))
+}

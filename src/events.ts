@@ -1,4 +1,4 @@
-import { HOLIDAYS, ITEMS, TODAY, type Item, type SiteId } from './data'
+import { HOLIDAYS, ITEMS, NOTES, TODAY, toPayday, type Item, type SiteId } from './data'
 import { addDays, addMonths, daysBetween, shortDate, weekday } from './dates'
 import * as ops from './ops'
 
@@ -38,19 +38,22 @@ export function calendar(state: ops.State): CalEvent[] {
       if (k) out.push({ key: `${s.id}-${item}`, date: addDays(TODAY, ops.calendarDays(k.days)), kind: 'truck', title: `${item[0].toUpperCase()}${item.slice(1)} truck`, sub: s.name, site: s.id, item })
     }
   }
-  out.push({ key: 'wages', date: TODAY, kind: 'wages', title: 'Weekly wages', sub: ops.rupees(-ops.weeklyWages(state)) })
+  const payday = addDays(TODAY, toPayday())
+  out.push({ key: 'wages', date: payday, kind: 'wages', title: 'Weekly wages', sub: ops.rupees(-ops.weeklyWages(state)) })
   for (const p of ops.payments(state)) {
     out.push({ key: p.id, date: addDays(TODAY, p.inDays), kind: p.amount > 0 ? 'income' : 'bill', title: p.what, sub: `${p.amount > 0 ? '+' : ''}${ops.rupees(p.amount)}`, payment: p.id })
   }
   const end = `${lastMonth(out)}-28`
-  for (let d = addDays(TODAY, 7); d <= end; d = addDays(d, 7)) out.push({ key: `wages${d}`, date: d, kind: 'wages', title: 'Weekly wages', sub: 'Every Saturday' })
+  for (let d = addDays(payday, 7); d <= end; d = addDays(d, 7)) out.push({ key: `wages${d}`, date: d, kind: 'wages', title: 'Weekly wages', sub: 'Every Saturday' })
   for (const [date, name] of HOLIDAYS) out.push({ key: date, date, kind: 'holiday', title: name, sub: weekday(date) === 6 ? 'Holiday, on a Sunday' : 'Holiday' })
-  state.forEach((a, i) => { if (a.event) out.push({ key: `note${i}`, date: a.event.date, kind: 'note', title: a.event.title, sub: a.event.site ? ops.site(state, a.event.site).name : 'Your date', site: a.event.site }) })
+  ;[...NOTES, ...state.flatMap((a) => a.event ?? [])].forEach((n, i) => {
+    out.push({ key: `note${i}`, date: n.date, kind: 'note', title: n.title, sub: (n.site && ops.site(state, n.site)?.name) ?? 'Your date', site: n.site })
+  })
   const order: EventKind[] = ['holiday', 'finish', 'late', 'stage', 'note', 'wages', 'bill', 'income', 'truck']
   return out.sort((a, b) => a.date.localeCompare(b.date) || order.indexOf(a.kind) - order.indexOf(b.kind))
 }
 
-const lastMonth = (events: CalEvent[]) => events.reduce((m, e) => (e.date > m ? e.date : m), '2027-10-01').slice(0, 7)
+const lastMonth = (events: CalEvent[]) => events.reduce((m, e) => (e.date > m ? e.date : m), addDays(TODAY, 279)).slice(0, 7)
 /** First and last month worth showing. */
 export const monthRange = (events: CalEvent[]) => ({ first: TODAY.slice(0, 7), last: lastMonth(events) })
 

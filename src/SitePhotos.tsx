@@ -89,7 +89,7 @@ export function PhotoSheet({ of: about }: { of: PhotoOf }) {
               <button className="btn go" onClick={close}>Done</button>
               <button
                 className={`photodelete ${sure ? 'confirming' : ''}`}
-                onClick={() => { if (!sure) return setSure(true); void removePhoto(mine.id); setSure(false) }}
+                onClick={() => { if (!sure) return setSure(true); void removePhoto(mine.id).then(setProblem); setSure(false) }}
               >
                 {sure ? 'Tap again to remove photo' : 'Remove photo'}
               </button>
@@ -119,7 +119,7 @@ export function PhotoSheet({ of: about }: { of: PhotoOf }) {
             <button className="btn go" onClick={close}>Done</button>
             <button
               className={`photodelete ${sure ? 'confirming' : ''}`}
-              onClick={() => { if (!sure) return setSure(true); void removePhoto(shown.id); pick(null) }}
+              onClick={() => { if (!sure) return setSure(true); void removePhoto(shown.id).then(setProblem); pick(null) }}
             >
               {sure ? 'Tap again to remove photo' : 'Remove photo'}
             </button>

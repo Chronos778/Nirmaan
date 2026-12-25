@@ -1,30 +1,24 @@
 import { useSyncExternalStore } from 'react'
-import { SITES, type SiteId } from './data'
+import { call, cloud, getBook, Problem, type Book, type Me, type Refused, type Role, type Saved } from './cloud'
+import { load, NOW, tick, type SiteId } from './data'
 import type { Action, Entry } from './ops'
 import { settle } from './settle'
 
-export type Role = 'owner' | 'manager' | 'supervisor'
+export type { Role }
 
 /*
- * Today's changes, shared by every phone and the office through server/changes.js. A change shows here at once and waits
- * in the outbox until the server has it, so a site with no signal can keep working and nothing is lost on a reload.
+ * Today's changes, shared by everyone in the company through Supabase. A change shows here at once and waits in the
+ * outbox until the server has it, so a site with no signal can keep working and nothing is lost on a reload.
  */
-const KEY = 'nirmaanops-shared-2026-12-26'
-const PATH = '/api/changes'
-const WHO = `nirmaanops-who${location.hash}`
-const ROLE_KEY = `nirmaan-role${location.hash}`
-const ROLE_SITE_KEY = `nirmaan-role-site${location.hash}`
-const PIN_KEY = 'nirmaan-owner-pin'
-const SOMEONE = location.hash === '#office' ? 'Office' : 'Phone'
-const DEFAULT_PIN = '1234'
-
-interface Box { version: number; list: Entry[]; add: Entry[]; remove: string[] }
-const EMPTY: Box = { version: 0, list: [], add: [], remove: [] }
+interface Box { add: Entry[]; remove: string[] }
+const EMPTY: Box = { add: [], remove: [] }
 const get = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
-const put = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* private window: keep going in memory */ } }
-function read(): Box {
-  try { return { ...EMPTY, ...JSON.parse(get(KEY) ?? '{}') } } catch { return EMPTY }
+const put = (key: string, value: string | null) => {
+  try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value) } catch { /* private window: keep going in memory */ }
 }
+/** Each person has their own outbox for each day, so signing in as someone else on this phone never sends the wrong name. */
+const boxKey = (user: string, day: string) => `nirmaan-out-${user}-${day}`
+const readBox = (key: string): Box => { try { return { ...EMPTY, ...JSON.parse(get(key) ?? '{}') } } catch { return EMPTY } }
 
 export interface Shared {
   state: Entry[]
@@ -32,45 +26,44 @@ export interface Shared {
   news: Entry | null
   /** The news was made on this screen, so it can be undone from the message. */
   mine: boolean
-  /** Whether the server is answering. Null until the first try is over. */
-  live: boolean | null
+  /** Whether the server is answering. */
+  live: boolean
   /** Changes made here that the server doesn't have yet. */
   waiting: number
-  who: string
+  /** Changes the server would not take, until someone has read about them. */
+  refused: Refused[]
+  company: { id: string; name: string }
+  me: Me
   role: Role
-  /** Assigned site when role is 'supervisor'. */
+  /** The first site a supervisor looks after. */
   roleSite: SiteId
+  /** Whether this person may see money. The server never sends it to a supervisor. */
+  money: boolean
+  now: number
 }
 
-const readRole = (): Role => {
-  const v = get(ROLE_KEY)
-  return v === 'manager' || v === 'supervisor' || v === 'owner' ? v : 'owner'
-}
-const readRoleSite = (): SiteId => {
-  const v = get(ROLE_SITE_KEY)
-  return v && SITES.some((s) => s.id === v) ? v : (SITES[0]?.id ?? 'virar')
-}
-
-let box = read()
-let live: boolean | null = null
-let who = get(WHO) ?? SOMEONE
-let role: Role = readRole()
-let roleSite: SiteId = readRoleSite()
+let book: Book
+let version = 0, list: Entry[] = [], box: Box = EMPTY, refused: Refused[] = []
+let live = true
 let newsId: string | null = null
 let timer = 0
 const mine = new Set<string>()
 const listeners = new Set<() => void>()
 
-let seen: Box | undefined, state: Entry[] = []
+let view: Shared
+let seen: Entry[] = [], seenBox: Box | undefined, state: Entry[] = []
 function look(): Shared {
   // The same list has to stay the same object, or everything worked out from it is worked out again.
-  if (seen !== box) { seen = box; state = settle([...box.list, ...box.add].filter((a) => !box.remove.includes(a.id))) }
+  if (seen !== list || seenBox !== box) { seen = list; seenBox = box; state = settle([...list, ...box.add].filter((a) => !box.remove.includes(a.id))) }
   const news = state.find((a) => a.id === newsId) ?? null
-  return { state, news, mine: !!news && mine.has(news.id), live, waiting: box.add.length + box.remove.length, who, role, roleSite }
+  const { company, me } = book
+  return {
+    state, news, mine: !!news && mine.has(news.id), live, waiting: box.add.length + box.remove.length, refused, company, me, role: me.role,
+    roleSite: me.sites[0] ?? '', money: me.role !== 'supervisor', now: NOW,
+  }
 }
-let view = look()
 const publish = () => { view = look(); listeners.forEach((l) => l()) }
-const save = () => { put(KEY, JSON.stringify(box)); publish() }
+const save = () => { put(boxKey(book.me.id, book.day), box.add.length + box.remove.length ? JSON.stringify(box) : null); publish() }
 function announce(id: string) {
   newsId = id
   clearTimeout(timer)
@@ -80,101 +73,143 @@ function announce(id: string) {
 // Changes made here
 
 export function commit(change: Action) {
-  // crypto.randomUUID is missing on a phone that opens the app over plain http.
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
   mine.add(id)
-  box = { ...box, add: [...box.add, { ...change, id, by: who.trim() || SOMEONE, at: Date.now() }] }
+  box = { ...box, add: [...box.add, { ...change, id, by: book.me.name, at: Date.now(), own: true }] }
   announce(id)
   save()
   void send()
 }
 export function remove(ids: string[]) {
-  box = { ...box, add: box.add.filter((a) => !ids.includes(a.id)), remove: [...box.remove, ...ids] }
+  box = { add: box.add.filter((a) => !ids.includes(a.id)), remove: [...box.remove, ...ids] }
   save()
   void send()
 }
-const all = () => [...box.list, ...box.add].map((a) => a.id)
+const all = () => [...list, ...box.add].map((a) => a.id).filter((id) => !box.remove.includes(id))
 export const clear = () => remove(all())
 /** From the raw list, for when a change stops the screens from drawing. */
-export const undoLatest = () => remove(all().filter((id) => !box.remove.includes(id)).slice(-1))
-export function setWho(name: string) { who = name; put(WHO, name); publish() }
-export function setRole(next: Role, site?: SiteId) {
-  role = next
-  put(ROLE_KEY, next)
-  if (site) { roleSite = site; put(ROLE_SITE_KEY, site) }
-  publish()
-}
-export function ownerPin() { return get(PIN_KEY) ?? DEFAULT_PIN }
-export function setOwnerPin(pin: string) { if (/^\d{4,6}$/.test(pin)) put(PIN_KEY, pin) }
-export function verifyOwnerPin(pin: string) { return pin.trim() === ownerPin() }
+export const undoLatest = () => remove(all().slice(-1))
+export function gotRefused() { refused = []; publish() }
 
 // Talking to the server
 
-let started = false
-/** Takes in the server's list. `sent` is what it has just confirmed, so that can leave the outbox. */
-function take(got: { version: number; list: Entry[] }, sent = EMPTY) {
-  const known = new Set([...box.list, ...box.add].map((a) => a.id))
-  const waiting = new Set(box.add.map((a) => a.id))
-  const list = got.version >= box.version ? got.list : box.list
-  const done = new Set([...list, ...sent.add].map((a) => a.id))
-  box = {
-    version: Math.max(got.version, box.version), list,
-    add: box.add.filter((a) => !done.has(a.id)),
-    remove: box.remove.filter((id) => !sent.remove.includes(id)),
+/** Takes in the server's list. `sent` is what it has just dealt with, so that can leave the outbox. */
+function take(got: { version: number; edition: number; list: Entry[] }, sent = EMPTY) {
+  // The records changed: a new day, an import, or someone's access. Everything has to be read again.
+  if (got.edition !== book.edition) return reload()
+  const known = new Set([...list, ...box.add].map((a) => a.id)), waiting = new Set(box.add.map((a) => a.id))
+  const newer = got.version >= version
+  if (got.version > version || sent !== EMPTY) {
+    if (newer) { version = got.version; list = got.list }
+    const done = new Set([...list, ...sent.add].map((a) => a.id))
+    box = { add: box.add.filter((a) => !done.has(a.id)), remove: box.remove.filter((id) => !sent.remove.includes(id)) }
+    const fresh = list.findLast((a) => !known.has(a.id))
+    if (fresh) announce(fresh.id)
+    save()
+    // A change made here can reach the server too late to apply, such as after hours without signal. Say so.
+    const late = view.state.findLast((a) => a.lost && waiting.has(a.id))
+    if (late) { announce(late.id); publish() }
   }
-  // What was already there when the page opened is not news.
-  const fresh = started ? list.findLast((a) => !known.has(a.id)) : undefined
-  started = true
-  if (fresh) announce(fresh.id)
-  save()
-  // A change made here can reach the server too late to apply, such as after hours without signal. Say so.
-  const late = view.state.findLast((a) => a.lost && waiting.has(a.id))
-  if (late) { announce(late.id); publish() }
 }
+let leaving = false
+function reload() { if (!leaving) { leaving = true; location.reload() } }
+function setLive(on: boolean) { if (live !== on) { live = on; publish() } }
 
 let sending = false
 async function send() {
-  if (sending || !(box.add.length + box.remove.length)) return
+  if (sending || leaving || !(box.add.length + box.remove.length)) return
   sending = true
-  const { add, remove } = box
+  const add = box.add.slice(0, 200), gone = box.remove.slice(0, 1000)
   let ok = false
   try {
-    const r = await fetch(PATH, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ add, remove }), signal: AbortSignal.timeout(8000),
-    })
-    if (r.ok) { take(await r.json(), { ...EMPTY, add, remove }); ok = true }
-  } catch { /* no signal or no server: it stays in the outbox and goes with the next message from the server */ }
+    const got = await call<Saved>('save_changes', { p_day: book.day, p_add: add, p_remove: gone })
+    if (got.refused.length) refused = [...refused, ...got.refused]
+    take(got, { add, remove: gone })
+    setLive(true)
+    ok = true
+  } catch (e) { failed(e) }
   sending = false
   if (ok) void send()
 }
-
-let line: EventSource | undefined
-let heard = 0
-function setLive(on: boolean) { if (live !== on) { live = on; publish() } }
-function hear() { heard = Date.now(); setLive(true); void send() }
-function connect() {
-  line?.close()
-  heard = Date.now()
-  line = new EventSource(PATH)
-  line.onmessage = (e) => { take(JSON.parse(e.data)); hear() }
-  line.addEventListener('ping', hear)
-  line.onerror = () => setLive(false)
+function failed(e: unknown) {
+  const code = e instanceof Problem ? e.code : 'server'
+  // The day moved on, or this person was taken off the team. Starting again sorts out which.
+  if (code === 'day_closed' || code === 'not_a_member') return reload()
+  setLive(false)
 }
-connect()
-// A dropped wifi connection can look open for minutes. The server speaks every 10 seconds, so silence means it's gone.
-setInterval(() => { if (Date.now() - heard > 25_000) { setLive(false); connect() } }, 5000)
-window.addEventListener('online', connect)
-window.addEventListener('offline', () => setLive(false))
-document.addEventListener('visibilitychange', () => { if (!document.hidden) connect() })
 
-// Another tab in this browser. Each tab keeps what it is still sending, so neither can lose the other's change.
-window.addEventListener('storage', (e) => {
-  if (e.key !== KEY) return
-  const other = read()
-  const newer = other.version > box.version ? other : box
-  const add = [...box.add, ...other.add.filter((a) => !box.add.some((b) => b.id === a.id))].filter((a) => !newer.list.some((x) => x.id === a.id))
-  box = { version: newer.version, list: newer.list, add, remove: [...new Set([...box.remove, ...other.remove])] }
-  publish()
-})
+let asking = false
+/** Asks for the list again. Realtime says when to, and a slow timer covers for it. */
+export async function refresh() {
+  if (asking || leaving) return
+  asking = true
+  try {
+    const got = await call<Book | null>('get_book')
+    if (!got || got.today > book.day || got.me.id !== book.me.id) return reload()
+    take(got)
+    setLive(true)
+    void send()
+  } catch (e) { failed(e) } finally { asking = false }
+}
+
+const photoWatchers = new Set<() => void>()
+/** Runs when someone in the company adds or removes a photo. */
+export const onPhotos = (l: () => void) => { photoWatchers.add(l) }
+let photosAt = 0
+
+/** Loads a book and starts keeping it up to date. Runs once per page: whatever replaces the records reloads the page. */
+function start(got: Book) {
+  book = got
+  load({ ...got.records, today: got.day, name: got.records.name ?? '' })
+  version = got.version; list = got.list; box = readBox(boxKey(got.me.id, got.day))
+  view = look()
+
+  cloud.channel(`company-${got.company.id}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'pulses', filter: `company_id=eq.${got.company.id}` }, ({ new: row }) => {
+      const now = row as { version?: number; photos?: number }
+      if ((now.version ?? 0) > version) void refresh()
+      if (now.photos && now.photos !== photosAt) { photosAt = now.photos; photoWatchers.forEach((l) => l()) }
+    })
+    .subscribe((status) => { if (status === 'SUBSCRIBED') void refresh() })
+  setInterval(() => { if (!document.hidden) void refresh() }, 30_000)
+  setInterval(() => { if (tick()) publish() }, 5_000)
+  window.addEventListener('online', () => void refresh())
+  window.addEventListener('offline', () => setLive(false))
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { void refresh(); photoWatchers.forEach((l) => l()) } })
+  // Another tab as the same person. Both send what they have, and the server ignores what it already knows.
+  void send()
+}
+
+/** Changes left over from an earlier day. They still count if that day is open, so they go before anyone closes it. */
+async function sendLeftovers(user: string, today: string) {
+  const prefix = boxKey(user, '')
+  const keys = (() => { try { return Object.keys(localStorage).filter((k) => k.startsWith(prefix) && k.slice(prefix.length) < today) } catch { return [] } })()
+  for (const key of keys) {
+    const { add, remove } = readBox(key)
+    try {
+      const got = await call<Saved>('save_changes', { p_day: key.slice(prefix.length), p_add: add, p_remove: remove })
+      refused = [...refused, ...got.refused]
+    } catch (e) {
+      if (!(e instanceof Problem) || e.code !== 'day_closed') throw e
+      refused = [...refused, ...add.map((a) => ({ id: a.id, label: a.label, why: 'It arrived after the day was closed' }))]
+    }
+    put(key, null)
+  }
+}
+
+/** Everything needed before the first screen. Says whether this person is in a company. */
+export async function openBook(user: string): Promise<boolean> {
+  await sendLeftovers(user, await call<string>('today'))
+  const got = await getBook()
+  if (got) start(got)
+  return !!got
+}
+
+/** Changes the server doesn't have yet would be lost on a shared phone, so signing out asks about them first. */
+export async function signOut() {
+  await cloud.auth.signOut({ scope: 'local' }).catch(() => {})
+  location.reload()
+}
 
 export const useShared = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l) }, () => view)
+export const companyId = () => book.company.id

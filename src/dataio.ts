@@ -1,8 +1,10 @@
 import {
-  CASH, DAY_RATE, HAS_CUSTOM_DATA, NOW, SITES, TODAY, TRADES, WORKERS,
-  type Dataset, type Payment, type Site, type Trade, type Worker,
+  DATASET_NAME, NOW, STOPS, TODAY, TRADES,
+  type Dataset, type Payment, type Rates, type Site, type Trade, type Worker,
 } from './data'
+import { recordsNow } from './day'
 import * as ops from './ops'
+import { SAMPLE } from './sample'
 
 /** Safely quote one CSV cell (escapes commas, quotes, newlines and guards formula injection). */
 function cell(v: string | number | undefined | null): string {
@@ -37,7 +39,7 @@ export function exportAttendanceCsv(state: ops.State) {
       at === 'camp' ? 'Labour camp' : ops.site(state, at).name,
       status,
       ot,
-      DAY_RATE[w.trade],
+      ops.ratesOf(state)[w.trade],
       ops.daysWorked(state, w),
       ops.weekPay(state, w),
     ]
@@ -49,20 +51,21 @@ export function exportAttendanceCsv(state: ops.State) {
 }
 
 export function exportPayrollCsv(state: ops.State) {
-  const all = ops.everyone(state)
+  const all = ops.everyone(state), rates = ops.ratesOf(state)
   const rows: (string | number)[][] = all.map((w) => {
     const at = ops.whereIs(state, w)
     const ot = ops.otOf(state, w)
     const days = ops.daysWorked(state, w)
-    const base = DAY_RATE[w.trade] * days
-    const overtime = ops.otPay(w.trade, ot)
+    const base = rates[w.trade] * days
+    // Today's overtime and what is owed from earlier in the week, so each row adds up to what the app shows.
+    const overtime = ops.otPay(state, w.trade, ot) + (w.owed ?? 0)
     return [
       w.id, w.name, w.trade,
       at === 'camp' ? 'Labour camp' : ops.site(state, at).name,
-      DAY_RATE[w.trade], days, base, ot, overtime, base + overtime,
+      rates[w.trade], days, base, ot, overtime, base + overtime,
     ]
   })
-  rows.push(['', 'TOTAL', '', '', '', '', all.reduce((n, w) => n + DAY_RATE[w.trade] * ops.daysWorked(state, w), 0), '', all.reduce((n, w) => n + ops.otPay(w.trade, ops.otOf(state, w)), 0), ops.weeklyWages(state)])
+  rows.push(['', 'TOTAL', '', '', '', '', all.reduce((n, w) => n + rates[w.trade] * ops.daysWorked(state, w), 0), '', all.reduce((n, w) => n + ops.otPay(state, w.trade, ops.otOf(state, w)) + (w.owed ?? 0), 0), ops.weeklyWages(state)])
   return toCsv(
     ['ID', 'Name', 'Trade', 'Site', 'Day rate (INR)', 'Days worked', 'Base pay (INR)', 'OT hours', 'OT pay (INR)', 'Total due (INR)'],
     rows,
@@ -82,23 +85,28 @@ export function exportLogCsv(state: readonly ops.Entry[]) {
 
 export function exportScenarioJson(state?: readonly ops.Entry[]): string {
   const pack: Dataset & { changes?: readonly ops.Entry[] } = {
-    name: HAS_CUSTOM_DATA ? 'Imported scenario' : 'Nirmaan sample scenario',
+    ...recordsNow(),
+    name: DATASET_NAME,
     today: TODAY,
     now: NOW,
-    sites: SITES,
-    workers: WORKERS,
-    cash: CASH,
     ...(state ? { changes: state } : {}),
   }
   return JSON.stringify(pack, null, 2)
 }
 
-export const templateScenarioJson = () => exportScenarioJson()
+export const templateScenarioJson = () => JSON.stringify(SAMPLE, null, 2)
 
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const isTrade = (v: unknown): v is Trade => typeof v === 'string' && (TRADES as readonly string[]).includes(v)
 const isKind = (v: unknown): v is Site['kind'] => ['flats', 'school', 'office', 'shed', 'clinic'].includes(String(v))
+
+/** The listed station a site belongs to: its own, the one it is named after, or the closest by train time. */
+function stationFor(s: Partial<Site>) {
+  if (STOPS.some(([n]) => n === s.stop)) return s.stop
+  if (STOPS.some(([n]) => n === s.name)) return undefined
+  return STOPS.reduce((a, b) => (Math.abs(b[1] - Number(s.railMin)) < Math.abs(a[1] - Number(s.railMin)) ? b : a))[0]
+}
 
 /** Validates an uploaded JSON scenario before replacing local data. */
 export function validateScenarioJson(raw: string): { ok: true; dataset: Dataset; summary: string } | { ok: false; errors: string[] } {
@@ -136,6 +144,7 @@ export function validateScenarioJson(raw: string): { ok: true; dataset: Dataset;
       project: typeof s.project === 'string' ? s.project : String(s.name),
       today: typeof s.today === 'string' ? s.today : 'Scheduled work',
       railMin: Number(s.railMin ?? 0),
+      stop: stationFor(s),
       need: { mason: 0, bar: 0, carpenter: 0, electrician: 0, plumber: 0, helper: 0, ...(s.need ?? {}) },
       attendance: s.attendance === null ? null : (s.attendance ?? { by: '', at: '' }),
       kind: isKind(s.kind) ? s.kind : 'flats',
@@ -186,6 +195,12 @@ export function validateScenarioJson(raw: string): { ok: true; dataset: Dataset;
     coming.push({ id: p.id, what: p.what, amount: p.amount, inDays: p.inDays, ...(p.site && siteIds.has(p.site) ? { site: p.site } : {}) })
   }
 
+  const rates: Partial<Rates> = {}
+  for (const [t, v] of Object.entries(obj.rates ?? {})) {
+    if (isTrade(t) && isNum(v) && v >= 1 && v <= 1e5) rates[t] = v
+    else errors.push(`Day rate for "${t}": must be a listed trade and a number of rupees from 1 to 1,00,000.`)
+  }
+
   if (obj.today !== undefined && (!isStr(obj.today) || !/^\d{4}-\d{2}-\d{2}$/.test(obj.today))) {
     errors.push('"today" must be YYYY-MM-DD when provided.')
   }
@@ -199,6 +214,8 @@ export function validateScenarioJson(raw: string): { ok: true; dataset: Dataset;
     sites,
     workers,
     cash: { bank: obj.cash!.bank, coming },
+    rates,
+    ...(Array.isArray(obj.notes) ? { notes: obj.notes.filter((n) => isStr(n?.date) && isStr(n?.title)) } : {}),
   }
   return {
     ok: true,

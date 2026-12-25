@@ -1,0 +1,82 @@
+import { CASH, DAY_RATE, ITEMS, load, NOTES, SITES, STAKES, TODAY, toPayday, type Dataset, type Item, type Month, type Site, type Stock, type Worker } from './data'
+import { addDays, daysBetween, weekday } from './dates'
+import * as ops from './ops'
+import { settle } from './settle'
+
+/*
+ * Closing a day: what was recorded today becomes the records for the next working day. It runs on the server, with the
+ * same rules as the screens, so the figures everyone saw in the evening are the ones they start with in the morning.
+ */
+
+export const nextWorkday = (day: string) => addDays(day, weekday(day) === 5 ? 2 : 1)
+/** Sunday is off, so it belongs to Saturday. */
+export const bookDay = (date: string) => (weekday(date) === 6 ? addDays(date, -1) : date)
+
+/** Material comes about once a week, so that is the guess for the next truck once one has come. */
+const TRUCK_EVERY = 6
+
+/** The records for the next working day. On an `idle` day nobody opened the app, so no work, pay or material is counted. */
+export function closeDay(state: ops.State, idle = false): Dataset {
+  const next = nextWorkday(TODAY), gap = daysBetween(TODAY, next), payday = toPayday() === 0
+  const settled = ops.settledPayments(state)
+
+  const sites = ops.sites(state).map((s): Site => {
+    const p = ops.project(state, s.id), stop = ops.stopped(state, s.id)
+    // A bill that was due but not marked paid stays on the list, so it isn't spending yet.
+    const spent = s.spent + (idle ? 0 : p.today - p.unpaid)
+    const from = s.planFrom ?? { date: TODAY, planned: s.planned }, whole = daysBetween(from.date, s.finish)
+    const month: Month = { month: TODAY.slice(0, 7), built: p.done, spent, crew: s.need, what: s.today }
+    const stock: Partial<Record<Item, Stock>> = {}
+    for (const item of ITEMS) {
+      const k = ops.stockAt(state, s.id, item)
+      if (!k) continue
+      const came = k.days === 0 && state.some((a) => a.bought?.site === s.id && a.bought.item === item)
+      stock[item] = { have: Math.max(0, k.have - (idle ? 0 : k.today)), perDay: k.perDay, days: came ? TRUCK_EVERY : Math.max(0, k.days - 1) }
+    }
+    return {
+      ...s, stock, spent, planFrom: from, attendance: null, workDone: p.done, started: s.started ?? TODAY,
+      planned: whole > 0 ? Math.min(100, Math.round(from.planned + ((100 - from.planned) * daysBetween(from.date, next)) / whole)) : 100,
+      received: s.received + settled.reduce((n, x) => n + (x.site === s.id ? Math.max(0, x.amount) : 0), 0),
+      paused: stop && stop.days > 1 ? { why: stop.why, days: stop.days - 1 } : undefined,
+      history: next.slice(0, 7) === TODAY.slice(0, 7) ? s.history : [...(s.history ?? []), month],
+    }
+  })
+
+  const pay = (w: Worker) => (idle ? ops.weekPay([], w) - ops.basePayToday([], w) : ops.weekPay(state, w))
+  const all = ops.everyone(state)
+  const workers = all.filter((w) => !(payday && ops.isLeaving(state, w))).map((w): Worker => {
+    const present = !ops.isLeaving(state, w)
+    const worked = payday ? 0 : idle ? w.daysThisWeek - Number(w.present) : ops.daysWorked(state, w)
+    return {
+      ...w, present, place: ops.whereIs(state, w), daysThisWeek: worked + Number(present),
+      owed: payday ? 0 : (w.owed ?? 0) + (idle ? 0 : ops.otPay(state, w.trade, ops.otOf(state, w))),
+      leaving: present ? undefined : true,
+    }
+  })
+
+  const out = state.reduce((n, a) => n + ops.actionCost(a), 0) + (payday ? all.reduce((n, w) => n + pay(w), 0) : 0)
+  return {
+    today: next, sites, workers,
+    cash: {
+      bank: ops.bankOf(state) + settled.reduce((n, p) => n + p.amount, 0) - out,
+      coming: ops.payments(state).map((p) => ({ ...p, inDays: Math.max(0, p.inDays - gap) })),
+    },
+    rates: ops.ratesOf(state),
+    notes: [...NOTES, ...state.flatMap((a) => a.event ?? [])].filter((n) => n.date >= next),
+  }
+}
+
+/** Closes every working day up to `to`. Days in between, when nobody opened the app, count as idle. */
+export function rollTo(records: Dataset, day: string, list: ops.Entry[], to: string): Dataset {
+  const name = records.name
+  let pack: Dataset = { ...records, today: day }, changes = list
+  for (let d = day, idle = false; d < to; d = nextWorkday(d), idle = true) {
+    load(pack)
+    pack = { ...closeDay(settle(changes), idle), name }
+    changes = []
+  }
+  return pack
+}
+
+/** The records as they stand, for a backup. */
+export const recordsNow = (): Dataset => ({ today: TODAY, sites: SITES, workers: ops.everyone([]) as Worker[], cash: CASH, notes: NOTES, stakes: STAKES, rates: DAY_RATE })

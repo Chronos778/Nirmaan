@@ -496,7 +496,7 @@ test('half-day attendance and overtime adjust wages accurately', () => {
   expect(ops.wagesAt([], 'virar') - ops.wagesAt(half, 'virar')).toBe(450)
 
   const ot = ops.withMarkDetail([], ramesh, 'full', 2) // 2h * (900/8) * 1.5 = 337.5 -> 338
-  expect(ops.otPay('mason', 2)).toBe(338)
+  expect(ops.otPay([], 'mason', 2)).toBe(338)
   expect(ops.weeklyWages(ot) - ops.weeklyWages([])).toBe(338)
   expect(ops.wagesAt(ot, 'virar') - ops.wagesAt([], 'virar')).toBe(338)
 })

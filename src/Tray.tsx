@@ -1,4 +1,4 @@
-import { CASH, TRADE_NAME, type SiteId, type Worker } from './data'
+import { TRADE_NAME, type SiteId, type Worker } from './data'
 import * as ops from './ops'
 import { Hat } from './Hat'
 
@@ -43,13 +43,13 @@ export function Tray({ state, worker, send, hover, close, undo, money }: Props) 
   const last = state.at(-1)
   const extra = last ? ops.actionCost(last) : 0
   // There is room for about eight. Today's own costs share a step, and the day cash runs out and the lowest point always show.
-  const own = rows.filter((r) => ['wages', 'moves', 'spent'].includes(r.id))
+  const own = rows.filter((r) => r.inDays === 0 && ['wages', 'moves', 'spent'].includes(r.id)), rest = rows.filter((r) => !own.includes(r))
   const steps = [
-    { id: 'bank', day: 'Today', what: 'In the bank', balance: CASH.bank },
-    { ...own.at(-1)!, what: own.length > 1 ? 'Wages and costs' : own[0].what },
-    ...rows.slice(own.length).filter((r, i) => i < 5 || r === lowest || r === first),
+    { id: 'bank', day: 'Today', what: 'In the bank', balance: ops.bankOf(state) },
+    ...(own.length ? [{ ...own.at(-1)!, what: own.length > 1 ? 'Wages and costs' : own[0].what }] : []),
+    ...rest.filter((r, i) => i < 5 || r === lowest || r === first),
   ]
-  const top = Math.max(...steps.map((r) => r.balance))
+  const top = Math.max(1, ...steps.map((r) => r.balance))
   return (
     <div className="tray cash">
       {last && (

@@ -12,26 +12,45 @@ npm run dev
 - `http://localhost:5173` is the phone app, the main screen.
 - `http://localhost:5173/#office` is the wide view for the office.
 - `npm run phone` also lets phones on the same wifi open it. Use the "Network" address it prints. If a phone can't reach it, allow Node through the Windows firewall, or put everyone on one phone's hotspot: some venue wifi keeps devices apart.
-- `npm test` checks the rules behind the numbers, and the sharing.
+- `npm test` checks the rules behind the numbers.
+- `npm run build` makes the site in `dist`. Any static host works. There is no server of our own to run.
 
-## Sharing
+## Accounts
 
-- Every phone and the office see a change within a second, with who made it and when. The laptop running the app keeps the list in `changes.json`, so a restart loses nothing.
-- A phone that loses signal keeps working and sends its changes when the signal is back. It can't open the app afresh until then.
+- **Contractor**: signs up with an email, confirms it, then names the company. Sees and changes everything, and runs the team.
+- **Office manager**: sees and changes everything except the team.
+- **Site supervisor**: sees only their own sites. Marks attendance and reports material, progress and problems. The server never sends them budgets, bills, the bank balance or spending.
+- Supervisors and managers are optional: a contractor can run everything alone. Workers never use the app. To let someone in, the contractor sends them a link from Account, then Supervisors and managers. It works once, for a week.
+- Every phone and the office see a change within a second or two, with who made it and when. A phone that loses signal keeps working and sends its changes when the signal is back. It can't open the app afresh until then.
 - If two people send the same worker to different places, the first to arrive wins and the other is told.
-- "Report", then "Start the day again", clears the list for everyone. Do this before a demo.
-- There is no login. Anyone on the same wifi with the address can see and change everything.
-- Photos stay on the device that added them.
+- The day closes by itself. The first person to open the app on a new working day (India time) turns yesterday's changes into records: wages, stock used, progress and payments. Sunday belongs to Saturday. Days when nobody opened the app cost nothing and use nothing. On a day it was opened, workers nobody marked count as present.
+
+## The backend
+
+Supabase holds the accounts, records and photos. The app points at the live project unless `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` say otherwise. The key in `src/cloud.ts` is the publishable one and is safe to share.
+
+- `supabase/migrations`: the tables, who may do what, and the functions the app calls.
+- `supabase/source`: the two edge functions. `join` makes an account from a code. `open-day` closes yesterday with the same rules the app uses. After changing them, or `src/ops.ts`, `src/settle.ts`, `src/day.ts` or `src/data.ts`, run `npm run functions` and deploy again.
+- To work without touching the live project, start Docker, run `npx supabase start`, then `npm run dev:local`. Emails land at `http://127.0.0.1:54324`.
+- `npm run test:access` signs up made-up people on that local copy and tries everything they shouldn't be able to do.
+
+Before real customers use it, set these in the Supabase dashboard:
+
+1. Authentication, URL Configuration: the Site URL and redirect URL of the deployed app. Links in emails go there.
+2. Authentication, Emails, SMTP: your own email service. The built-in one only reaches members of the Supabase organisation, a few emails an hour.
+3. Authentication, Sign In / Providers, Email: minimum password length 8.
 
 ## Where things are
 
-- `src/data.ts`: the contractor's records. Sample data for now; replace it with the organiser's.
+- `src/data.ts`: the shape of a contractor's records, and the set that is open now. `src/sample.ts` is the made-up company offered at setup.
+- `src/Gate.tsx`: signing in, joining and setting up. `src/Team.tsx`: the team and your account.
 - `src/ops.ts`: every rule and calculation. Each change is one entry in a list, and headcount, stock, wages and cash are worked out from the records plus that list.
-- `server/changes.js`: the shared list. Vite runs it with the app, so there is nothing else to start.
-- `src/store.ts`: this device's copy of the list, what it still has to send, and its connection to the server.
+- `src/cloud.ts`: the connection to Supabase.
+- `src/day.ts`: closing a day and opening the next.
+- `src/store.ts`: this device's copy of the list, what it still has to send, and what the server refused.
 - `src/settle.ts`: checks every change that arrives and settles clashes, the same way on every screen.
 - `src/events.ts` and `src/Calendar.tsx`: every important date, worked out from the records.
-- `src/photos.ts` and `src/SitePhotos.tsx`: real site photos, saved in the browser. To ship a photo with the app instead, put it in `public/sites` and set `photo` on the site in `src/data.ts`. Until a site has its own photo it shows a sample from the same folder, picked by kind of building. Those samples are AI-generated, not real sites.
+- `src/photos.ts` and `src/SitePhotos.tsx`: real site photos, kept in a private Supabase bucket for the company. Until a site has its own photo it shows a sample from the same folder, picked by kind of building. Those samples are AI-generated, not real sites.
 - `src/geo.ts`: the coast, railway and main roads for the maps, from OpenStreetMap contributors (ODbL).
 - `src/SiteMap.tsx`: the map in New site and on each site page. MapLibre loads [OpenFreeMap](https://openfreemap.org/) street tiles on demand. If street tiles or WebGL are unavailable, the app can still place a pin using the local roads in `src/geo.ts`. Directions opens Google Maps with the saved coordinates.
 - `src/People.tsx` and `src/Art.tsx`: the workers and other pictures, drawn in code so they work offline. The cement, steel and block pictures in `src/items` are computer-made samples, built into the app.
@@ -42,7 +61,7 @@ npm run dev
 - Nobody is moved from a site that has not sent attendance.
 - Travel pays ₹100 up to 30 minutes by train, ₹150 beyond. Someone covering a better-paid trade gets that trade's rate for the day.
 - Someone already sent today can be sent on once that trip is over. The better rate is paid only once.
-- Weekly wages are days worked times day rate. An absence today removes today's pay.
+- Each contractor sets a day rate for each trade, in Money. Until then the usual rates in `src/data.ts` count. A new rate applies to the whole of the current week's wages. Weekly wages are days worked times day rate. An absence today removes today's pay.
 - The cash forecast runs to next Saturday, or to the last payment on the list, and counts every payday on the way. Coming weeks assume everyone works all six days. Money due the same day goes out before it comes in.
 - A project's spending is last night's record plus today: pay for the people working there, travel, tempo trips, expenses and new bills. People waiting at the camp are paid by the company, not a project.
 - A stopped site needs nobody and uses no material. Its people are still paid and can be sent elsewhere, and its finish moves by the days lost.

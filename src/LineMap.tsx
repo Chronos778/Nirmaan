@@ -14,7 +14,7 @@ export function pins(state: ops.State) {
   const names: { x: number; y: number; half: number }[] = []
   // Sites from the records go first, so it's the new one that moves.
   for (const s of [...ops.sites(state)].sort((a, b) => Number(!!a.stop) - Number(!!b.stop))) {
-    const [x0, y] = stationAt(s.stop ?? s.id)
+    const [x0, y] = stationAt(s.stop ?? s.name)
     const n = used[x0] ?? 0, x = x0 + n * 28
     used[x0] = n + 1
     const name = { x, y: -20, half: s.name.length * 5.5 + 5 }
@@ -36,9 +36,9 @@ function leader(p: PlaceId, { x, y }: { x: number; y: number }, places: PlaceId[
 }
 
 export interface Trip { id: string; hats: { from: PlaceId; to: PlaceId; as: Trade }[] }
-interface Props { state: ops.State; route: { from: PlaceId; to: PlaceId } | null; trip: Trip | null }
+interface Props { state: ops.State; route: { from: PlaceId; to: PlaceId } | null; trip: Trip | null; columns?: PlaceId[] }
 
-export function LineMap({ state, route, trip }: Props) {
+export function LineMap({ state, route, trip, columns }: Props) {
   const rail = useRef<SVGPathElement>(null)
   const places = ops.places(state), sites = ops.sites(state)
   const spot = pins(state)
@@ -71,7 +71,7 @@ export function LineMap({ state, route, trip }: Props) {
       <path d={RIVERS} className="river" />
       <path d={HIGHWAY} className="road-edge" />
       <path d={HIGHWAY} className="road" />
-      {places.map((p) => <path key={p} d={leader(p, spot.get(p)!, places)} className="leader" />)}
+      {(columns ?? places).map((p) => <path key={p} d={leader(p, spot.get(p)!, columns ?? places)} className="leader" />)}
       <path d={RAIL} className="rail" ref={rail} />
       <path d={RAIL} className="sleepers" />
       {lit && <path d={RAIL} className="route" strokeDasharray={`0 ${lit[0]} ${lit[1] - lit[0]} 9999`} />}
