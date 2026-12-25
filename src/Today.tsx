@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { DATASET_NAME, ITEMS, ITEM_NAME, TRADES, TRADE_NAME, type SiteId, type Trade } from './data'
+import { useT } from './i18n'
 import { calendar } from './events'
 import { comingSoon, eventSheet } from './Calendar'
 import { dayName } from './dates'
@@ -62,24 +63,25 @@ function ComingUp() {
 
 export function Today({ showWorkers, showCalendar }: { showWorkers: (f: WorkerFilter) => void; showCalendar: () => void }) {
   const { state, open, role, roleSite } = useApp()
+  const t = useT()
   const [find, setFind] = useState('')
   const onlySite = role === 'supervisor' ? roleSite : undefined
   const todo = todoList(state, onlySite)
   const filled = [...todo, ...calmList(state, onlySite)].slice(0, 6)
   const tiles = filled.length >= 3 ? filled.slice(0, filled.length - (filled.length % 3)) : filled
   const quick: [IconName, string, Sheet | null][] = [
-    ['plus', 'Report', { kind: 'report' }], ['roll', 'Attendance', onlySite ? { kind: 'attendance', site: onlySite } : { kind: 'who' }], ['rupee', 'Expense', { kind: 'expense', site: onlySite }],
-    ['truck', 'Late truck', { kind: 'late' }], ['calendar', 'Calendar', null],
+    ['plus', t('Report'), { kind: 'report' }], ['roll', t('Attendance'), onlySite ? { kind: 'attendance', site: onlySite } : { kind: 'who' }], ['rupee', t('Expense'), { kind: 'expense', site: onlySite }],
+    ['truck', t('LateTruck'), { kind: 'late' }], ['calendar', t('Calendar'), null],
   ]
   const sites = ops.sites(state).filter((s) => !onlySite || s.id === onlySite), running = sites.filter((s) => !ops.stopped(state, s.id)).length
   const all = ops.everyone(state).filter((w) => !onlySite || ops.whereIs(state, w) === onlySite)
-  const inNow = (t: Trade) => all.filter((w) => w.trade === t && ops.isIn(state, w)).length
+  const inNow = (tr: Trade) => all.filter((w) => w.trade === tr && ops.isIn(state, w)).length
 
   return (
     <main className="page home">
       <label className="search">
         <Icon name="search" />
-        <input type="search" id="find-any" placeholder="Worker, site or material" aria-label="Find a worker, site or material" value={find} onChange={(e) => setFind(e.target.value)} />
+        <input type="search" id="find-any" placeholder={t('SearchAny')} aria-label={t('SearchAny')} value={find} onChange={(e) => setFind(e.target.value)} />
       </label>
       {find.trim() ? <Results text={find.trim().toLowerCase()} /> : (
         <>
@@ -87,16 +89,16 @@ export function Today({ showWorkers, showCalendar }: { showWorkers: (f: WorkerFi
 
           <section>
             <header>
-              <h2>Today <span className={`tally ${todo.length ? '' : 'none'}`}>{todo.length ? `${todo.length} to fix` : 'All sorted'}</span></h2>
-              {todo.length > 0 && <button className="textbtn" onClick={() => open({ kind: 'todo' })}>See all</button>}
+              <h2>{t('Today')} <span className={`tally ${todo.length ? '' : 'none'}`}>{todo.length ? `${todo.length} ${t('ToFix')}` : t('AllSorted')}</span></h2>
+              {todo.length > 0 && <button className="textbtn" onClick={() => open({ kind: 'todo' })}>{t('SeeAll')}</button>}
             </header>
             <ul className="tiles">
-              {tiles.map((t, i) => (
-                <li key={t.key}>
-                  <button className={`tile ${t.tone} ${i === 0 && todo.length > 0 && t.tone !== 'roll' ? 'loud' : ''}`} onClick={() => open(t.to)}>
-                    <span className="flag">{t.flag}</span>
-                    <b>{t.big}</b><strong>{t.text}</strong>
-                    <span className="art">{t.art}</span>
+              {tiles.map((ti, i) => (
+                <li key={ti.key}>
+                  <button className={`tile ${ti.tone} ${i === 0 && todo.length > 0 && ti.tone !== 'roll' ? 'loud' : ''}`} onClick={() => open(ti.to)}>
+                    <span className="flag">{ti.flag}</span>
+                    <b>{ti.big}</b><strong>{ti.text}</strong>
+                    <span className="art">{ti.art}</span>
                   </button>
                 </li>
               ))}
@@ -104,21 +106,21 @@ export function Today({ showWorkers, showCalendar }: { showWorkers: (f: WorkerFi
           </section>
 
           <section>
-            <h2>Who's in today</h2>
+            <h2>{t('WhosIn')}</h2>
             <ul className="rounds">
-              {TRADES.map((t) => <li key={t}><button onClick={() => showWorkers(t)}><Portrait trade={t} /><b>{inNow(t)}</b>{cap(TRADE_NAME[t][1])}</button></li>)}
-              <li><button onClick={() => showWorkers('free')}><PairPortrait /><b>{ops.headcount(state, 'camp')}</b>Free</button></li>
-              <li><button onClick={() => showWorkers('absent')}><HookPortrait /><b>{all.filter((w) => !ops.isIn(state, w)).length}</b>Absent</button></li>
+              {TRADES.map((tr) => <li key={tr}><button onClick={() => showWorkers(tr)}><Portrait trade={tr} /><b>{inNow(tr)}</b>{cap(TRADE_NAME[tr][1])}</button></li>)}
+              <li><button onClick={() => showWorkers('free')}><PairPortrait /><b>{ops.headcount(state, 'camp')}</b>{t('Free')}</button></li>
+              <li><button onClick={() => showWorkers('absent')}><HookPortrait /><b>{all.filter((w) => !ops.isIn(state, w)).length}</b>{t('Absent')}</button></li>
             </ul>
           </section>
 
           <section>
-            <header><h2>Coming up</h2><button className="textbtn" onClick={showCalendar}>Calendar</button></header>
+            <header><h2>{t('ComingUp')}</h2><button className="textbtn" onClick={showCalendar}>{t('Calendar')}</button></header>
             <ComingUp />
           </section>
 
           <section>
-            <h2>{running === sites.length ? running : `${running} of ${sites.length}`} sites running</h2>
+            <h2>{running === sites.length ? running : `${running} / ${sites.length}`} {t('SitesRunning')}</h2>
             <ul className="feed">{sites.map((s) => <li key={s.id}><SiteCard id={s.id} /></li>)}</ul>
           </section>
           <p className="soft end-note">{DATASET_NAME}.</p>

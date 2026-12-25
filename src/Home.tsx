@@ -1,5 +1,6 @@
 import { useState, type DragEvent } from 'react'
 import { DATASET_NAME, ITEM_NAME, TRADES, TRADE_NAME, type PlaceId, type SiteId, type Trade, type Worker } from './data'
+import { useT } from './i18n'
 import * as ops from './ops'
 import { Hat } from './Hat'
 import { LineMap } from './LineMap'
@@ -10,11 +11,13 @@ const Trades = (t: Trade) => TRADE_NAME[t][1][0].toUpperCase() + TRADE_NAME[t][1
 
 export function Home() {
   const { state, trip, act: commit, undo, open, role, roleSite } = useApp()
+  const t = useT()
   const [picked, setPicked] = useState<number | null>(null)
   const [dragging, setDragging] = useState(false)
   const [over, setOver] = useState<SiteId | null>(null)
+  const [issuesOnly, setIssuesOnly] = useState(false)
 
-  const places = role === 'supervisor' ? [roleSite] : ops.places(state)
+  const allPlaces = role === 'supervisor' ? [roleSite] : ops.places(state)
   // Someone else may have taken this person off the list, or sent them, since they were picked up.
   const worker = (picked !== null && ops.person(state, picked)) || null
   const at = worker && ops.whereIs(state, worker)
@@ -23,9 +26,21 @@ export function Home() {
   const act = (next: ops.State) => { commit(next); letGo() }
   const send = (to: SiteId) => { if (worker && at !== to && ops.canMove(state, worker)) act(ops.tryMove(state, worker.id, to).after) }
   const todo = ops.siteDecisions(state)
+  const hasIssue = (p: PlaceId) => p !== 'camp' && (todo.some((d) => d.site === p) || !ops.hasReported(state, p) || !!ops.stopped(state, p))
+  const issueCount = allPlaces.filter(hasIssue).length
+  const places = issuesOnly ? allPlaces.filter((p) => p === 'camp' || hasIssue(p)) : allPlaces
 
   return (
     <main>
+      <div className="boardbar">
+        {role !== 'supervisor' && issueCount > 0 && (
+          <div className="boardfilter" role="group" aria-label="Filter board sites">
+            <button aria-pressed={!issuesOnly} onClick={() => setIssuesOnly(false)}>{t('AllSites')} <span>{allPlaces.filter((p) => p !== 'camp').length}</span></button>
+            <button aria-pressed={issuesOnly} onClick={() => setIssuesOnly(true)}>{t('NeedsFix')} <span>{issueCount}</span></button>
+          </div>
+        )}
+        <button className="boardfilter-share" onClick={() => open({ kind: 'summary' })}>{t('ShareSummary')}</button>
+      </div>
       <nav className="jump" aria-label="Go to site">
         {places.map((p) => {
           const n = todo.filter((d) => d.site === p).length

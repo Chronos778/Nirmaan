@@ -80,6 +80,47 @@ export function exportLogCsv(state: readonly ops.Entry[]) {
   return toCsv(['Time', 'By', 'Change', 'Extra cost (INR)', 'Conflict / note'], rows)
 }
 
+/** Builds a clean, WhatsApp-ready daily operational summary for sharing. */
+export function dailySummaryText(state: ops.State, onlySite?: string): string {
+  const sites = ops.sites(state).filter((s) => !onlySite || s.id === onlySite)
+  const all = ops.everyone(state).filter((w) => !onlySite || ops.whereIs(state, w) === onlySite)
+  const inCount = all.filter((w) => ops.isIn(state, w)).length
+  const lines: string[] = [
+    `*Nirmaan Daily Summary — ${TODAY}*`,
+    `Workers in: ${inCount} of ${all.length} (${all.length - inCount} absent)`,
+  ]
+  const alerts = onlySite ? ops.siteDecisions(state, onlySite) : ops.decisions(state)
+  if (alerts.length) {
+    lines.push('', '*Open actions:*')
+    for (const d of alerts) {
+      if (d.kind === 'cash') lines.push(`• Cash short ${ops.rupees(d.short)} on ${d.day}`)
+      else if (d.kind === 'gap') lines.push(`• ${ops.site(state, d.site).name}: ${ops.count(d.short, d.trade)} short`)
+      else lines.push(`• ${ops.site(state, d.site).name}: ${ops.qty(d.short, d.item)} ${d.item} short`)
+    }
+  } else {
+    lines.push('', 'All sites & materials look sorted.')
+  }
+  const unsent = sites.filter((s) => !ops.hasReported(state, s.id))
+  if (unsent.length) lines.push(`Pending attendance: ${unsent.map((s) => s.name).join(', ')}`)
+  if (!onlySite) {
+    const { lowest } = ops.cashbook(state)
+    lines.push(
+      '',
+      `Wages due today: ${ops.rupees(ops.weeklyWages(state))}`,
+      `Cash left today: ${ops.rupees(ops.cashToday(state))}`,
+      `Lowest cash (${lowest.day}): ${ops.rupees(lowest.balance)}`,
+    )
+  }
+  lines.push('', '*Sites:*')
+  for (const s of sites) {
+    const p = ops.project(state, s.id)
+    const stop = ops.stopped(state, s.id)
+    const status = stop ? `STOPPED (${stop.why})` : `${p.done}% built`
+    lines.push(`• ${s.name}: ${ops.headcount(state, s.id)} in, ${status}`)
+  }
+  return lines.join('\n')
+}
+
 export function exportScenarioJson(state?: readonly ops.Entry[]): string {
   const pack: Dataset & { changes?: readonly ops.Entry[] } = {
     name: HAS_CUSTOM_DATA ? 'Imported scenario' : 'Nirmaan sample scenario',

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { DAY_RATE, SITES, WORKERS } from './data'
-import { exportAttendanceCsv, exportLogCsv, exportPayrollCsv, exportScenarioJson, templateScenarioJson, validateScenarioJson } from './dataio'
+import { dailySummaryText, exportAttendanceCsv, exportLogCsv, exportPayrollCsv, exportScenarioJson, templateScenarioJson, validateScenarioJson } from './dataio'
 import { calendar } from './events'
 import * as ops from './ops'
 import { settle } from './settle'
@@ -177,6 +177,18 @@ test('QA: data import validation catches every malformed field and supports CSV 
   expect(exportAttendanceCsv([]).split('\n').length).toBe(WORKERS.length + 1)
   expect(exportPayrollCsv([]).split('\n').length).toBe(WORKERS.length + 2)
   expect(JSON.parse(exportScenarioJson([])).sites.length).toBe(SITES.length)
+})
+
+test('QA: dailySummaryText formats full and site-scoped WhatsApp summaries', () => {
+  const full = dailySummaryText([])
+  expect(full).toContain('*Nirmaan Daily Summary')
+  expect(full).toContain('Workers in:')
+  expect(full).toContain('Wages due today:')
+  expect(full).toContain('Cash left today:')
+  const scoped = dailySummaryText([], 'virar')
+  expect(scoped).toContain('Virar:')
+  expect(scoped).not.toContain('Cash left today:')
+  expect(scoped).not.toContain('Saphale:')
 })
 
 test('QA: records with a site not named after a station, or a plan already at 100%, still work', () => {

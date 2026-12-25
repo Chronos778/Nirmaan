@@ -5,12 +5,13 @@ import {
   type Dataset, type Item, type PlaceId, type Site, type SiteId, type Trade, type Worker,
 } from './data'
 import {
-  downloadFile, exportAttendanceCsv, exportLogCsv, exportPayrollCsv, exportScenarioJson, templateScenarioJson, validateScenarioJson,
+  dailySummaryText, downloadFile, exportAttendanceCsv, exportLogCsv, exportPayrollCsv, exportScenarioJson, templateScenarioJson, validateScenarioJson,
 } from './dataio'
 import { ClipboardArt, ItemArt, Portrait } from './Art'
 import { calendar } from './events'
 import { addDays, daysBetween, longDate, monthYear, shortDate } from './dates'
 import { Hat } from './Hat'
+import { LANG_LABELS, setLang, useLang, useT, type Lang } from './i18n'
 import { Icon } from './Icon'
 import { CashAlert, CashSteps } from './Money'
 import * as ops from './ops'
@@ -54,6 +55,7 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
     case 'date': return <AddDate date={sheet.date} />
     case 'report': return <Report />
     case 'data': return <DataSheet />
+    case 'summary': return <SummarySheet />
     case 'preview': return <Preview title={sheet.title} next={sheet.next} cta={sheet.cta} />
     case 'cash': return <><h2>Cash coming up</h2><CashAlert /><CashSteps /></>
   }
@@ -349,7 +351,7 @@ function Person({ id }: { id: number }) {
       <div className="face">
         <FaceButton worker={w} />
         <h2>{w.name}</h2>
-        <p>{cap(TRADE_NAME[w.trade][0])}{w.also && ` and ${TRADE_NAME[w.also][0]}`}, {at === 'camp' ? 'at the labour camp' : ops.site(state, at).name}</p>
+        <p>{cap(TRADE_NAME[w.trade][0])}{w.also && ` and ${TRADE_NAME[w.also][0]}`} · {at === 'camp' ? 'Labour camp' : ops.site(state, at).name}</p>
       </div>
       <dl className="trio">
         <div><dt>Day rate</dt><dd>{ops.rupees(DAY_RATE[w.trade])}</dd></div>
@@ -483,6 +485,8 @@ function Attendance({ site }: { site: SiteId }) {
 
 function Report() {
   const { state, open, undo, clear, who, role, roleSite } = useApp()
+  const t = useT()
+  const lang = useLang()
   const [sure, setSure] = useState(false)
   const [pin, setPin] = useState('')
   const [pinErr, setPinErr] = useState('')
@@ -501,6 +505,7 @@ function Report() {
     ...(!isSup ? [[{ kind: 'bill' }, 'A new bill or payment', 'To pay later, or coming from a client'] as [Sheet, string, string]] : []),
     ...(!isSup ? [[{ kind: 'payment' }, 'A payment date changed', 'Or mark a bill paid / received'] as [Sheet, string, string]] : []),
     [{ kind: 'date' }, 'Add an important date', 'Inspection, visit, meeting or deadline'],
+    [{ kind: 'summary' }, 'Daily summary', 'Copy or share on WhatsApp'],
     ...(isOwner ? [[{ kind: 'data' }, 'Import or export data', 'CSV reports, backups & organiser scenarios'] as [Sheet, string, string]] : []),
   ]
   const tryClear = () => {
@@ -510,7 +515,7 @@ function Report() {
   }
   return (
     <>
-      <h2>What changed?</h2>
+      <h2>{t('WhatChanged')}</h2>
       <ul className="reportgrid">
         {rows.map(([to, title, sub]) => (
           <li key={title}>
@@ -523,7 +528,7 @@ function Report() {
       </ul>
       {state.length > 0 && (
         <section className="log">
-          <h3>Changed today</h3>
+          <h3>{t('ChangedToday')}</h3>
           <ol>
             {[...state].reverse().map((a) => {
               const deps = ops.dependents(state, a.id)
@@ -548,7 +553,7 @@ function Report() {
           {isOwner && (
             <div className="resetbox">
               {!sure ? (
-                <button className="btn quiet" onClick={() => setSure(true)}>Start the day again</button>
+                <button className="btn quiet" onClick={() => setSure(true)}>{t('StartDayAgain')}</button>
               ) : (
                 <div className="pinbox">
                   <label className="field"><span>Owner PIN to remove all {state.length} changes</span><input type="password" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => { setPin(e.target.value); setPinErr('') }} placeholder="1234" autoComplete="off" /></label>
@@ -564,8 +569,9 @@ function Report() {
         </section>
       )}
       <section className="part rolebox">
-        <h3>View & access</h3>
-        <Pick label="Role" value={role} set={(r: Role) => setRole(r, r === 'supervisor' ? roleSite : undefined)} options={[['owner', 'Owner'], ['manager', 'Manager'], ['supervisor', 'Supervisor']]} />
+        <h3>{t('ViewAccess')}</h3>
+        <Pick label={t('Language')} value={lang} set={(l: Lang) => setLang(l)} options={(['en', 'mr', 'hi'] as Lang[]).map((l) => [l, LANG_LABELS[l]])} />
+        <Pick label={t('Role')} value={role} set={(r: Role) => setRole(r, r === 'supervisor' ? roleSite : undefined)} options={[['owner', t('Owner')], ['manager', t('Manager')], ['supervisor', t('Supervisor')]]} />
         {role === 'supervisor' && <SitePick value={roleSite} set={(s) => setRole('supervisor', s)} />}
         <label className="field signed"><span>Your name, shown beside your changes</span><input id="who" value={who} maxLength={40} onChange={(e) => setWho(e.target.value)} autoComplete="off" /></label>
         {isOwner && (
@@ -575,6 +581,48 @@ function Report() {
           </div>
         )}
       </section>
+    </>
+  )
+}
+
+function SummarySheet() {
+  const { state, role, roleSite, close } = useApp()
+  const t = useT()
+  const [copied, setCopied] = useState(false)
+  const text = dailySummaryText(state, role === 'supervisor' ? roleSite : undefined)
+  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      const ta = document.createElement('textarea')
+      ta.value = text
+      document.body.appendChild(ta)
+      ta.select()
+      document.execCommand('copy')
+      ta.remove()
+    }
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2500)
+  }
+
+  const share = async () => {
+    try { await navigator.share({ title: 'Nirmaan Daily Summary', text }) } catch { /* cancelled */ }
+  }
+
+  return (
+    <>
+      <h2 className="phototitle">{t('DailySummary')}</h2>
+      <div className="photosheet">
+        <p className="photosub">Ready to paste into WhatsApp or email</p>
+        <pre className="summarybox">{text}</pre>
+        <div className={canShare ? 'pair' : ''}>
+          <button className="btn go" onClick={() => void copy()}>{copied ? t('Copied') : t('CopyWhatsApp')}</button>
+          {canShare && <button className="btn quiet photosecondary" onClick={() => void share()}>{t('Share')}</button>}
+        </div>
+        <button className="textbtn lone" onClick={close}>{t('Done')}</button>
+      </div>
     </>
   )
 }

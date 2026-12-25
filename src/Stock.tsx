@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ITEMS, ITEM_NAME, type Item, type SiteId } from './data'
+import { useT, type TextKey } from './i18n'
 import * as ops from './ops'
 import { useApp } from './shared'
 
@@ -10,6 +11,8 @@ const daysLeft = (n: number) => `${n < 1 ? n.toFixed(1) : Math.round(n * 10) / 1
 
 export function Stock() {
   const { state, open, role, roleSite } = useApp()
+  const t = useT()
+  const matLabel = (m: Item) => t(({ cement: 'Cement', steel: 'Steel', blocks: 'Blocks' } as Record<Item, TextKey>)[m])
   const [item, setItem] = useState<StockTab>('all')
   const isSup = role === 'supervisor'
   const visibleSites = ops.sites(state).filter((s) => !isSup || s.id === roleSite)
@@ -52,8 +55,8 @@ export function Stock() {
           )}
         </p>
         <div className="segment stockseg" role="group" aria-label="Material">
-          <button aria-pressed={item === 'all'} onClick={() => setItem('all')}>All{low.length > 0 && <i className="dot" aria-label="low" />}</button>
-          {ITEMS.map((i) => <button key={i} aria-pressed={i === item} onClick={() => setItem(i)}>{ITEM_NAME[i]}{low.some((d) => d.item === i) && <i className="dot" aria-label="low" />}</button>)}
+          <button aria-pressed={item === 'all'} onClick={() => setItem('all')}>{t('All')}{low.length > 0 && <i className="dot" aria-label="low" />}</button>
+          {ITEMS.map((i) => <button key={i} aria-pressed={i === item} onClick={() => setItem(i)}>{matLabel(i)}{low.some((d) => d.item === i) && <i className="dot" aria-label="low" />}</button>)}
         </div>
       </div>
       <div className="paper">
@@ -75,7 +78,7 @@ export function Stock() {
                   {k.short > 0 && <span className="bad">{ops.qty(k.short, mat)} short before {k.truck}</span>}
                 </button>
                 {k.short > 0 && !isSup && (
-                  <button className="btn small stockfixbtn" onClick={() => fixStock(s.id, mat, k.short)}>Fix</button>
+                  <button className="btn small stockfixbtn" onClick={() => fixStock(s.id, mat, k.short)}>{t('Fix')}</button>
                 )}
               </div>
             </li>
@@ -88,8 +91,8 @@ export function Stock() {
           </section>
         )}
         <div className="moneyactions stockactions">
-          <button className="chipbtn" onClick={() => open({ kind: 'buy', item: item === 'all' ? 'cement' : item })}>+ Material arrived</button>
-          <button className="chipbtn" onClick={() => open({ kind: 'late' })}>Change delivery date</button>
+          <button className="chipbtn" onClick={() => open({ kind: 'buy', item: item === 'all' ? 'cement' : item })}>{t('MaterialArrived')}</button>
+          <button className="chipbtn" onClick={() => open({ kind: 'late' })}>{t('ChangeDelivery')}</button>
         </div>
       </div>
     </>

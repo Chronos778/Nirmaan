@@ -289,8 +289,18 @@ button:disabled { cursor: default; }
 }
 
 /* Live sync dot */
+.ptop h1.pbrand { font-size: 21px; line-height: 1.1; font-weight: var(--w-title); font-stretch: 114%; letter-spacing: -0.02em; }
 .submeta { display: inline-flex; align-items: center; gap: 6px; }
 .office .when { display: inline-flex; align-items: center; gap: 6px; }
+.langmini {
+  display: inline-flex; padding: 2px; border-radius: var(--r-full);
+  background: var(--well); flex: none;
+}
+.langmini button {
+  min-height: 30px; padding: 2px 9px 0; border-radius: var(--r-full);
+  font-size: 12px; font-weight: var(--w-strong); color: var(--on-dark-2); line-height: 1;
+}
+.langmini button[aria-pressed='true'] { background: var(--surface); color: var(--act); }
 .syncdot {
   display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none;
   background: var(--ink-2); opacity: 0.45;
@@ -359,3 +369,48 @@ button:disabled { cursor: default; }
 .uploadzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
 .gscale.top { border-top: 0; border-bottom: 1px solid var(--line); margin: 10px 6px 4px 0; padding-bottom: 4px; }
 .gscale.top span { top: 0; }
+
+/* WhatsApp daily summary sheet */
+.summarybox {
+  margin: 0; padding: 14px; border-radius: 14px; border: 1px solid var(--hairline);
+  background: var(--surface-2); color: var(--ink);
+  font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap; word-break: break-word; max-height: 44dvh; overflow-y: auto;
+}
+
+/* Office board filter & share pill */
+.boardbar {
+  position: fixed; z-index: 3; top: 68px; right: 20px;
+  display: flex; align-items: center; gap: 8px;
+}
+.boardfilter {
+  display: inline-flex; padding: 3px; border-radius: var(--r-full);
+  background: rgb(255 255 255 / 0.92); box-shadow: var(--lift); backdrop-filter: blur(6px);
+}
+.boardfilter button {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 2px 12px 0;
+  border-radius: var(--r-full); font-size: var(--t1); font-weight: var(--w-strong); color: var(--ink-2);
+}
+.boardfilter button span { font-size: 11px; opacity: 0.78; }
+.boardfilter button[aria-pressed='true'] { background: var(--ink); color: var(--on-dark); }
+.boardfilter-share {
+  min-height: 40px; padding: 2px 14px 0; border-radius: var(--r-full);
+  background: rgb(255 255 255 / 0.92); color: var(--act); font-size: var(--t1); font-weight: var(--w-strong);
+  box-shadow: var(--lift); backdrop-filter: blur(6px);
+}
+.boardfilter-share:hover { background: var(--surface); }
+@media (max-width: 1180px) {
+  .boardbar { position: static; padding: 8px var(--s4) 0; background: var(--sea); justify-content: flex-end; }
+}
+
+/* Printable muster / payroll / cashflow view */
+@media print {
+  .ptop .wallet, .ptop .onsea, .ptop .rolepill, .tabs, .toast, .offline,
+  .office .top, .moneytoolbar, .moneyactions, .sitebar, .hatrow, .search,
+  .boardbar, .tray, .how, .btn, .textbtn, .chipbtn { display: none !important; }
+  body, .phone, .office .page, .paper { background: #fff !important; color: #000 !important; box-shadow: none !important; max-width: none !important; height: auto !important; overflow: visible !important; }
+  .office .page { min-height: 0 !important; padding: 0 !important; }
+  .office .page h1, .office .band { color: #000 !important; }
+  .cashband p { border: 1px solid #ccc; }
+  .wagebars li button > i > u { background: #333 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

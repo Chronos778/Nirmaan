@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Calendar } from './Calendar'
 import { DATE_SHORT, NOW } from './data'
+import { useT } from './i18n'
 import { Icon } from './Icon'
 import * as ops from './ops'
 import { AppProvider, Drawer, Offline, useApp } from './shared'
@@ -22,23 +23,24 @@ function Shell() {
   const [tab, setTab] = useState<Tab>('Today')
   const [filter, setFilter] = useState<WorkerFilter>(null)
   const { sheet, state, open, role, roleSite, live } = useApp()
+  const t = useT()
   const isSup = role === 'supervisor'
-  const tabs = isSup ? TABS.filter((t) => t !== 'Money') : TABS
+  const tabs = isSup ? TABS.filter((tb) => tb !== 'Money') : TABS
   const activeTab = isSup && tab === 'Money' ? 'Today' : tab
   const low = ops.siteDecisions(state, isSup ? roleSite : undefined).some((d) => d.kind === 'stock')
   const { lowest } = ops.cashbook(state)
   const cash = ops.cashToday(state)
-  const go = (t: Tab, f: WorkerFilter = null) => { setFilter(f); setTab(t) }
+  const go = (nextTab: Tab, f: WorkerFilter = null) => { setFilter(f); setTab(nextTab) }
   return (
     <div className="phone">
       <header className="ptop">
-        {activeTab === 'Today' ? <><img className="logo" src="/icon.svg" alt="" width="42" height="42" /><span className="pbrand">Nirmaan</span></> : activeTab === 'Calendar' ? <><button className="round backhome" aria-label="Back to Today" onClick={() => go('Today')}><Icon name="back" /></button><h1>{activeTab}</h1></> : <h1>{activeTab}</h1>}
+        {activeTab === 'Today' ? <><img className="logo" src="/icon.svg" alt="" width="42" height="42" /><h1 className="pbrand">Nirmaan</h1></> : activeTab === 'Calendar' ? <><button className="round backhome" aria-label="Back to Today" onClick={() => go('Today')}><Icon name="back" /></button><h1>{t(activeTab)}</h1></> : <h1>{t(activeTab)}</h1>}
         {isSup ? (
           <button className="rolepill" onClick={() => open({ kind: 'report' })}>{ops.site(state, roleSite)?.name ?? 'Site'}</button>
-        ) : activeTab === 'Money' ? <button className="onsea" onClick={() => open({ kind: 'expense' })}><Icon name="plus" />Expense</button> : <button className={`wallet ${lowest.balance < 0 ? 'bad' : ''}`} aria-label={`Cash after today's wages, ${ops.rupees(cash)}`} onClick={() => open({ kind: 'cash' })}><Icon name="rupee" />{ops.rupees(cash).replace('₹', '')}</button>}
+        ) : activeTab === 'Money' ? <button className="onsea" onClick={() => open({ kind: 'expense' })}><Icon name="plus" />{t('Expense')}</button> : <button className={`wallet ${lowest.balance < 0 ? 'bad' : ''}`} aria-label={`Cash after today's wages, ${ops.rupees(cash)}`} onClick={() => open({ kind: 'cash' })}><Icon name="rupee" />{ops.rupees(cash).replace('₹', '')}</button>}
         <small className="submeta">
           <i className={`syncdot ${live === false ? 'off' : live ? 'on' : ''}`} aria-hidden="true" />
-          {DATE_SHORT}, {ops.clock(NOW)}{role !== 'owner' ? ` · ${role}` : ''}{live === false ? ' · Offline' : ''}
+          {DATE_SHORT}, {ops.clock(NOW)}{role !== 'owner' ? ` · ${t(role === 'supervisor' ? 'Supervisor' : 'Manager')}` : ''}{live === false ? ` · ${t('Offline')}` : ''}
         </small>
       </header>
       <Offline />
@@ -50,9 +52,9 @@ function Shell() {
       {activeTab === 'Money' && !isSup && <main className="page"><Money /></main>}
       <News />
       <nav className="tabs" aria-label="Main" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
-        {tabs.map((t) => (
-          <button key={t} aria-current={t === activeTab || (t === 'Today' && activeTab === 'Calendar') ? 'page' : undefined} onClick={() => go(t)}>
-            <span><TabIcon tab={t} />{((t === 'Stock' && low) || (t === 'Money' && lowest.balance < 0)) && <i className="dot" aria-label="needs attention" />}</span>{t}
+        {tabs.map((tb) => (
+          <button key={tb} aria-current={tb === activeTab || (tb === 'Today' && activeTab === 'Calendar') ? 'page' : undefined} onClick={() => go(tb)}>
+            <span><TabIcon tab={tb} />{((tb === 'Stock' && low) || (tb === 'Money' && lowest.balance < 0)) && <i className="dot" aria-label="needs attention" />}</span>{t(tb)}
           </button>
         ))}
       </nav>
@@ -64,12 +66,13 @@ function Shell() {
 /** The change just made, with Undo if it was made here. */
 export function News() {
   const { news, mine, undo } = useApp()
+  const t = useT()
   if (!news) return null
   const cost = ops.actionCost(news)
   return (
     <div className="toast" role="status">
       <span><strong>{news.label}</strong>{news.lost ?? (!mine ? `From ${news.by}` : cost ? `${ops.rupees(cost)} added to costs` : 'Every screen is updated')}</span>
-      {mine && <button onClick={() => undo(news.id)}>Undo</button>}
+      {mine && <button onClick={() => undo(news.id)}>{t('Undo')}</button>}
     </div>
   )
 }

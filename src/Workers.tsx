@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { HAT, TRADES, TRADE_NAME, type PlaceId, type Trade, type Worker } from './data'
+import { useT } from './i18n'
 import { Hat } from './Hat'
 import { Icon } from './Icon'
 import * as ops from './ops'
@@ -11,6 +12,7 @@ export type WorkerFilter = Trade | 'free' | 'absent' | null
 
 export function Workers({ start = null }: { start?: WorkerFilter }) {
   const { state, open, role, roleSite } = useApp()
+  const t = useT()
   const [find, setFind] = useState('')
   const [only, setOnly] = useState<'free' | 'absent' | null>(start === 'free' || start === 'absent' ? start : null)
   const [trade, setTrade] = useState<Trade | null>(start === 'free' || start === 'absent' ? null : start)
@@ -38,7 +40,7 @@ export function Workers({ start = null }: { start?: WorkerFilter }) {
     <>
       <div className="band">
         <p className="figure"><b>{sure}</b><span>of {all.length} workers<br />confirmed in today</span></p>
-        <button className="onsea" onClick={() => open({ kind: 'hire' })}><Icon name="plus" />Add</button>
+        <button className="onsea" onClick={() => open({ kind: 'hire' })}><Icon name="plus" />{t('Add')}</button>
       </div>
       <div className="paper">
         {waiting.map((s) => (
@@ -49,7 +51,7 @@ export function Workers({ start = null }: { start?: WorkerFilter }) {
         ))}
         <label className="search">
           <Icon name="search" />
-          <input type="search" id="find-worker" placeholder="Find a name" aria-label="Find a name" value={find} onChange={(e) => setFind(e.target.value)} />
+          <input type="search" id="find-worker" placeholder={t('FindName')} aria-label={t('FindName')} value={find} onChange={(e) => setFind(e.target.value)} />
         </label>
         <div className="hatrow" role="group" aria-label="Filter by trade">
           {TRADES.map((t) => (
@@ -60,7 +62,7 @@ export function Workers({ start = null }: { start?: WorkerFilter }) {
         </div>
         {role !== 'supervisor' && (
           <div className="sitebar" role="group" aria-label="Filter by site">
-            <button aria-pressed={placePick === 'all'} onClick={() => setPlacePick('all')}>All <span>{all.length}</span></button>
+            <button aria-pressed={placePick === 'all'} onClick={() => setPlacePick('all')}>{t('All')} <span>{all.length}</span></button>
             {visiblePlaces.map((p) => (
               <button key={p} aria-pressed={placePick === p} onClick={() => setPlacePick(placePick === p ? 'all' : p)}>
                 {p === 'camp' ? 'Camp' : ops.site(state, p).name} <span>{countAt(p)}</span>
@@ -89,6 +91,7 @@ export function Workers({ start = null }: { start?: WorkerFilter }) {
 
 function Group({ place, list, expanded, onToggle, hidePay }: { place: PlaceId; list: Worker[]; expanded: boolean; onToggle: () => void; hidePay: boolean }) {
   const { state, open } = useApp()
+  const t = useT()
   if (!list.length) return null
   const label = place === 'camp' ? 'Labour camp' : ops.site(state, place).name
   const absent = list.filter((w) => !ops.isIn(state, w)).length
@@ -104,7 +107,7 @@ function Group({ place, list, expanded, onToggle, hidePay }: { place: PlaceId; l
             <span className="siteacc-title">
               <strong>{label}</strong>
               <span className="siteacc-count">{list.length}</span>
-              {absent > 0 ? <em className="bad">{absent} absent</em> : unsent ? <em className="way">Pending</em> : <em className="ok">All in</em>}
+              {absent > 0 ? <em className="bad">{absent} {t('Absent').toLowerCase()}</em> : unsent ? <em className="way">{t('Pending')}</em> : <em className="ok">{t('AllIn')}</em>}
             </span>
             <span className="siteacc-dots" aria-hidden="true">
               {tradeCounts.map(({ t, n }) => (
@@ -121,7 +124,7 @@ function Group({ place, list, expanded, onToggle, hidePay }: { place: PlaceId; l
           {place !== 'camp' && (
             <div className="siteacc-actions">
               <span className="soft">{list.filter((w) => ops.isIn(state, w)).length} in · {absent} absent</span>
-              <button className="textbtn" onClick={() => open({ kind: 'attendance', site: place })}>Mark attendance</button>
+              <button className="textbtn" onClick={() => open({ kind: 'attendance', site: place })}>{t('MarkAttendance')}</button>
             </div>
           )}
           <ul className="workergrid">

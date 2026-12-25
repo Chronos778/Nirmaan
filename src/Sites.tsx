@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { TRADES } from './data'
+import { useT } from './i18n'
 import * as ops from './ops'
 import { Icon } from './Icon'
 import { Bars, Plate, useApp } from './shared'
@@ -9,6 +10,7 @@ type SiteFilter = 'all' | 'behind' | 'ontrack' | 'stopped'
 
 export function Sites() {
   const { state, open, role, roleSite } = useApp()
+  const t = useT()
   const [filter, setFilter] = useState<SiteFilter>('all')
   const allSites = ops.sites(state).filter((s) => role !== 'supervisor' || s.id === roleSite)
   const isBehind = (id: string) => ops.project(state, id).behind > 3
@@ -32,10 +34,10 @@ export function Sites() {
       <div className="paper">
         {allSites.length > 1 && (
           <div className="sitebar sitesfilter" role="group" aria-label="Filter sites">
-            <button aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All <span>{allSites.length}</span></button>
-            <button aria-pressed={filter === 'behind'} onClick={() => setFilter('behind')}>Behind <span>{lateCount}</span></button>
-            <button aria-pressed={filter === 'ontrack'} onClick={() => setFilter('ontrack')}>On track <span>{Math.max(0, onTrackCount)}</span></button>
-            {stoppedCount > 0 && <button aria-pressed={filter === 'stopped'} onClick={() => setFilter('stopped')}>Stopped <span>{stoppedCount}</span></button>}
+            <button aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>{t('All')} <span>{allSites.length}</span></button>
+            <button aria-pressed={filter === 'behind'} onClick={() => setFilter('behind')}>{t('Behind')} <span>{lateCount}</span></button>
+            <button aria-pressed={filter === 'ontrack'} onClick={() => setFilter('ontrack')}>{t('OnTrack')} <span>{Math.max(0, onTrackCount)}</span></button>
+            {stoppedCount > 0 && <button aria-pressed={filter === 'stopped'} onClick={() => setFilter('stopped')}>{t('Stopped')} <span>{stoppedCount}</span></button>}
           </div>
         )}
         {!shown.length && <p className="empty">No sites match this filter.</p>}
@@ -55,7 +57,7 @@ export function Sites() {
                   <span className="facts">
                     <span className="factstop">
                       <Plate site={s.id} />
-                      {stop && <em className="sitechip wait">Stopped</em>}
+                      {stop && <em className="sitechip wait">{t('Stopped')}</em>}
                     </span>
                     <strong>{s.project}</strong>
                     <Bars done={p.done} spent={p.spentPct} />
@@ -72,7 +74,7 @@ export function Sites() {
                   <span className={p.behind > 3 ? 'bad' : 'soft'}>
                     {p.behind > 0 ? `${p.behind}% behind plan` : p.behind < 0 ? `${-p.behind}% ahead of plan` : 'On plan'}
                   </span>
-                  <button className="textbtn" onClick={() => open({ kind: 'progress', site: s.id })}>Update progress</button>
+                  <button className="textbtn" onClick={() => open({ kind: 'progress', site: s.id })}>{t('UpdateProgress')}</button>
                 </div>
               </li>
             )

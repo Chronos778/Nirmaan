@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { TRADE_NAME, WORKER_PHOTOS, type SiteId, type Trade, type Worker } from './data'
 import { Hat } from './Hat'
+import { useT } from './i18n'
 import { Icon } from './Icon'
 import * as ops from './ops'
 import { addPhotos, makeCover, ofSite, ofWorker, removePhoto, useCover, usePhotos } from './photos'
@@ -31,6 +32,7 @@ export type PhotoOf = { site: SiteId } | { worker: number }
 /** Photos of one site, or the one photo of a worker. */
 export function PhotoSheet({ of: about }: { of: PhotoOf }) {
   const { state, close } = useApp()
+  const t = useT()
   const worker = 'worker' in about ? ops.person(state, about.worker) : null
   const name = worker ? worker.name : ops.site(state, (about as { site: SiteId }).site).name
   const key = worker ? ofWorker(worker) : ofSite((about as { site: SiteId }).site)
@@ -55,8 +57,8 @@ export function PhotoSheet({ of: about }: { of: PhotoOf }) {
   const hasExisting = photos.length > 0
   const buttons = (
     <div className="pair photoadd">
-      <label className={`btn ${hasExisting ? 'photosecondary' : ''}`}><Icon name="camera" />Take photo<input type="file" accept="image/*" capture={worker ? 'user' : 'environment'} disabled={busy} onChange={(e) => void add(e.currentTarget)} /></label>
-      <label className="btn quiet photosecondary"><Icon name="picture" />Choose<input type="file" accept="image/*" multiple={!worker} disabled={busy} onChange={(e) => void add(e.currentTarget)} /></label>
+      <label className={`btn ${hasExisting ? 'photosecondary' : ''}`}><Icon name="camera" />{t('TakePhoto')}<input type="file" accept="image/*" capture={worker ? 'user' : 'environment'} disabled={busy} onChange={(e) => void add(e.currentTarget)} /></label>
+      <label className="btn quiet photosecondary"><Icon name="picture" />{t('Choose')}<input type="file" accept="image/*" multiple={!worker} disabled={busy} onChange={(e) => void add(e.currentTarget)} /></label>
     </div>
   )
   if (worker) {
@@ -86,12 +88,12 @@ export function PhotoSheet({ of: about }: { of: PhotoOf }) {
           </p>
           {mine && (
             <div className="photofooter">
-              <button className="btn go" onClick={close}>Done</button>
+              <button className="btn go" onClick={close}>{t('Done')}</button>
               <button
                 className={`photodelete ${sure ? 'confirming' : ''}`}
                 onClick={() => { if (!sure) return setSure(true); void removePhoto(mine.id); setSure(false) }}
               >
-                {sure ? 'Tap again to remove photo' : 'Remove photo'}
+                {sure ? 'Tap again to remove photo' : t('RemovePhoto')}
               </button>
             </div>
           )}

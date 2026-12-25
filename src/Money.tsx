@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CASH, DAY_RATE, RULES, TODAY } from './data'
+import { useT } from './i18n'
 import { downloadFile, exportPayrollCsv } from './dataio'
 import * as ops from './ops'
 import { Icon } from './Icon'
@@ -85,6 +86,7 @@ export function CashAlert() {
 
 export function Money() {
   const { state, open } = useApp()
+  const t = useT()
   const [tab, setTab] = useState<MoneyTab>('cashflow')
   const { rows, lowest, first } = ops.cashbook(state)
   const horizon = rows.at(-1)?.inDays ?? 7
@@ -101,25 +103,26 @@ export function Money() {
   return (
     <>
       <div className="band cashband">
-        <p className={cashNow < 0 ? 'bad' : ''}><span>{cashNow < 0 ? 'Short today' : 'Left after today'}</span><b>{ops.rupees(cashNow)}</b></p>
-        <p className={lowest.balance < 0 ? 'bad' : ''}><span>{lowest.balance < 0 ? 'Short' : 'Lowest'}, {lowest.day}</span><b>{ops.rupees(lowest.balance)}</b></p>
-        <button className="onsea" onClick={() => open({ kind: 'expense' })}><Icon name="plus" />Expense</button>
+        <p className={cashNow < 0 ? 'bad' : ''}><span>{cashNow < 0 ? t('ShortToday') : t('LeftAfterToday')}</span><b>{ops.rupees(cashNow)}</b></p>
+        <p className={lowest.balance < 0 ? 'bad' : ''}><span>{t('Lowest')}, {lowest.day}</span><b>{ops.rupees(lowest.balance)}</b></p>
+        <button className="onsea" onClick={() => open({ kind: 'expense' })}><Icon name="plus" />{t('Expense')}</button>
       </div>
       <div className="paper moneyview">
         <div className="moneytoolbar">
           <div className="moneytop">
             <div className="segment moneyseg" role="group" aria-label="Money views">
-              <button aria-pressed={tab === 'cashflow'} onClick={() => setTab('cashflow')}>Cashflow</button>
-              <button aria-pressed={tab === 'sites'} onClick={() => setTab('sites')}>Sites</button>
-              <button aria-pressed={tab === 'wages'} onClick={() => setTab('wages')}>Wages</button>
+              <button aria-pressed={tab === 'cashflow'} onClick={() => setTab('cashflow')}>{t('Cashflow')}</button>
+              <button aria-pressed={tab === 'sites'} onClick={() => setTab('sites')}>{t('Sites')}</button>
+              <button aria-pressed={tab === 'wages'} onClick={() => setTab('wages')}>{t('Wages')}</button>
             </div>
             <span className={`runwaypill ${first ? 'bad' : 'ok'}`}>
               {first ? `Short on ${first.day}` : `Safe for ${horizon} days`}
             </span>
           </div>
           <div className="moneyactions">
-            <button className="chipbtn" onClick={() => open({ kind: 'bill' })}><Icon name="plus" />Bill / Income</button>
+            <button className="chipbtn" onClick={() => open({ kind: 'bill' })}><Icon name="plus" />{t('BillIncome')}</button>
             <button className="chipbtn" onClick={() => downloadFile(`nirmaan-payroll-${TODAY}.csv`, exportPayrollCsv(state))}>Payroll CSV</button>
+            <button className="chipbtn" onClick={() => window.print()}>{t('Print')}</button>
           </div>
         </div>
 
@@ -127,14 +130,14 @@ export function Money() {
 
         {tab === 'cashflow' && (
           <section className="block moneyblock">
-            <h2>Cash after each payment</h2>
+            <h2>{t('CashAfterEach')}</h2>
             <CashSteps />
           </section>
         )}
 
         {tab === 'sites' && (
           <section className="block moneyblock">
-            <h2>Client money against spending</h2>
+            <h2>{t('ClientMoney')}</h2>
             <ul className="fundcards">
               {ops.sites(state).map((s) => {
                 const p = ops.project(state, s.id)
@@ -171,7 +174,7 @@ export function Money() {
         {tab === 'wages' && (
           <>
             <section className="block moneyblock">
-              <h2>Wages to pay today <b>{ops.rupees(ops.weeklyWages(state))}</b></h2>
+              <h2>{t('WagesToday')} <b>{ops.rupees(ops.weeklyWages(state))}</b></h2>
               <ul className="wagebars">
                 {wages.map(({ p, due, count }) => (
                   <li key={p}>
@@ -185,7 +188,7 @@ export function Money() {
               </ul>
             </section>
             <section className="block">
-              <h2>Site expenses today <b>{ops.rupees(expenses.reduce((n, e) => n + e.amount, 0))}</b></h2>
+              <h2>{t('ExpensesToday')} <b>{ops.rupees(expenses.reduce((n, e) => n + e.amount, 0))}</b></h2>
               {expenses.length > 0 ? (
                 expenses.map((e, i) => <p className="line" key={i}><span>{e.kind}, {ops.site(state, e.site).name}</span><b>{ops.rupees(e.amount)}</b></p>)
               ) : (
