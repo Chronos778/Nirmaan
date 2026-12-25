@@ -1,5 +1,5 @@
 import {
-  DATASET_NAME, NOW, STOPS, TODAY, TRADES,
+  DATASET_NAME, NOW, STOPS, TODAY, toPayday, TRADES,
   type Dataset, type Payment, type Rates, type Site, type Trade, type Worker,
 } from './data'
 import { recordsNow } from './day'
@@ -81,6 +81,49 @@ export function exportLogCsv(state: readonly ops.Entry[]) {
     a.lost ?? '',
   ])
   return toCsv(['Time', 'By', 'Change', 'Extra cost (INR)', 'Conflict / note'], rows)
+}
+
+/** Builds a clean, WhatsApp-ready daily operational summary for sharing. */
+export function dailySummaryText(state: ops.State, only?: readonly string[]): string {
+  const sites = ops.sites(state).filter((s) => !only || only.includes(s.id))
+  const all = ops.everyone(state).filter((w) => !only || only.includes(ops.whereIs(state, w)))
+  const inCount = all.filter((w) => ops.isIn(state, w)).length
+  const lines: string[] = [
+    `*Nirmaan Daily Summary — ${TODAY}*`,
+    `Workers in: ${inCount} of ${all.length} (${all.length - inCount} absent)`,
+  ]
+  if (!sites.length) return [`*Nirmaan Daily Summary — ${TODAY}*`, 'No sites yet.'].join('\n')
+  const alerts = only ? only.flatMap((id) => ops.siteDecisions(state, id)) : ops.decisions(state)
+  if (alerts.length) {
+    lines.push('', '*Open actions:*')
+    for (const d of alerts) {
+      if (d.kind === 'cash') lines.push(`• Cash short ${ops.rupees(d.short)} on ${d.day}`)
+      else if (d.kind === 'gap') lines.push(`• ${ops.site(state, d.site).name}: ${ops.count(d.short, d.trade)} short`)
+      else lines.push(`• ${ops.site(state, d.site).name}: ${ops.qty(d.short, d.item)} ${d.item} short`)
+    }
+  } else {
+    lines.push('', 'All sites & materials look sorted.')
+  }
+  const unsent = sites.filter((s) => !ops.hasReported(state, s.id))
+  if (unsent.length) lines.push(`Pending attendance: ${unsent.map((s) => s.name).join(', ')}`)
+  // Money is left out of a supervisor's summary.
+  if (!only) {
+    const { lowest } = ops.cashbook(state)
+    lines.push(
+      '',
+      `${toPayday() ? 'Wages earned this week' : 'Wages due today'}: ${ops.rupees(ops.weeklyWages(state))}`,
+      `Cash left today: ${ops.rupees(ops.cashToday(state))}`,
+      `Lowest cash (${lowest.day}): ${ops.rupees(lowest.balance)}`,
+    )
+  }
+  lines.push('', '*Sites:*')
+  for (const s of sites) {
+    const p = ops.project(state, s.id)
+    const stop = ops.stopped(state, s.id)
+    const status = stop ? `STOPPED (${stop.why})` : `${p.done}% built`
+    lines.push(`• ${s.name}: ${ops.headcount(state, s.id)} in, ${status}`)
+  }
+  return lines.join('\n')
 }
 
 export function exportScenarioJson(state?: readonly ops.Entry[]): string {

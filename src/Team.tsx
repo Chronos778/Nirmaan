@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { auth, call, cloud, explain, problem, type Role } from './cloud'
 import type { SiteId } from './data'
 import { shortDate } from './dates'
+import { LANG_LABELS, setLang, useLang, useT, type Lang } from './i18n'
 import { Icon } from './Icon'
 import * as ops from './ops'
 import { Password } from './Gate'
@@ -162,7 +163,7 @@ export function AccountSheet() {
   const [name, setName] = useState(me.name), [changing, setChanging] = useState(false), [password, setPassword] = useState('')
   const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null), [sure, setSure] = useState(false)
   const does = async (work: () => Promise<unknown>, text: string) => { try { await work(); setSaid({ text, bad: false }) } catch (e) { setSaid({ text: explain(e), bad: true }) } }
-  const office = location.hash === '#office'
+  const office = location.hash === '#office', t = useT(), lang = useLang()
   return (
     <>
       <div className="account">
@@ -175,6 +176,7 @@ export function AccountSheet() {
         {role === 'owner' && <li><button onClick={() => open({ kind: 'team' })}><span className="main"><b>Supervisors and managers</b><span>Optional. Let someone at a site report for you</span></span><Icon name="next" /></button></li>}
         {role !== 'supervisor' && <li><button onClick={() => { location.hash = office ? '' : '#office' }}><span className="main"><b>{office ? 'Phone view' : 'Wide view'}</b><span>{office ? 'The same records, made for a phone' : 'Every site side by side, for a computer'}</span></span><Icon name="next" /></button></li>}
       </ul>
+      <Pick label={t('Language')} value={lang} set={setLang} options={(['en', 'mr', 'hi'] as Lang[]).map((l) => [l, LANG_LABELS[l]])} />
       <label className="field"><span>Your name, shown beside your changes</span><input value={name} maxLength={40} autoComplete="name" onChange={(e) => setName(e.target.value)} /></label>
       {name.trim() !== me.name && <button className="btn wide" disabled={name.trim().length < 2} onClick={() => void does(async () => { await call('rename_me', { p_name: name.trim() }); location.reload() }, 'Saved')}>Save name</button>}
       {changing ? (

@@ -4,12 +4,13 @@ import {
   type Item, type PlaceId, type Rates, type Site, type SiteId, type Trade, type Worker,
 } from './data'
 import {
-  downloadFile, exportAttendanceCsv, exportLogCsv, exportPayrollCsv, exportScenarioJson, templateScenarioJson, validateScenarioJson,
+  dailySummaryText, downloadFile, exportAttendanceCsv, exportLogCsv, exportPayrollCsv, exportScenarioJson, templateScenarioJson, validateScenarioJson,
 } from './dataio'
 import { ClipboardArt, ItemArt, Portrait } from './Art'
 import { calendar } from './events'
 import { addDays, daysBetween, longDate, monthYear, shortDate } from './dates'
 import { Hat } from './Hat'
+import { useT } from './i18n'
 import { Icon } from './Icon'
 import { CashAlert, CashSteps } from './Money'
 import * as ops from './ops'
@@ -62,6 +63,7 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
     case 'rates': return <RatesSheet />
     case 'team': return <TeamSheet />
     case 'account': return <AccountSheet />
+    case 'summary': return <SummarySheet />
     case 'preview': return <Preview title={sheet.title} next={sheet.next} cta={sheet.cta} />
     case 'cash': return <><h2>Cash coming up</h2><CashAlert /><CashSteps /></>
   }
@@ -368,7 +370,7 @@ function Person({ id }: { id: number }) {
       <div className="face">
         <FaceButton worker={w} />
         <h2>{w.name}</h2>
-        <p>{cap(TRADE_NAME[w.trade][0])}{w.also && ` and ${TRADE_NAME[w.also][0]}`}, {at === 'camp' ? 'at the labour camp' : ops.site(state, at).name}</p>
+        <p>{cap(TRADE_NAME[w.trade][0])}{w.also && ` and ${TRADE_NAME[w.also][0]}`} · {at === 'camp' ? 'Labour camp' : ops.site(state, at).name}</p>
       </div>
       <dl className="trio">
         {money && <div><dt>Day rate</dt><dd>{ops.rupees(ops.ratesOf(state)[w.trade])}</dd></div>}
@@ -506,6 +508,7 @@ function Attendance({ site }: { site: SiteId }) {
 
 function Report() {
   const { state, open, undo, clear, role, roleSite, me, money } = useApp()
+  const t = useT()
   const [sure, setSure] = useState(false)
   const [pendingUndo, setPendingUndo] = useState<string | null>(null)
   const isOwner = role === 'owner'
@@ -522,19 +525,27 @@ function Report() {
     ...(!isSup ? [[{ kind: 'bill' }, 'A new bill or payment', 'To pay later, or coming from a client'] as [Sheet, string, string]] : []),
     ...(!isSup ? [[{ kind: 'payment' }, 'A payment date changed', 'Or mark a bill paid / received'] as [Sheet, string, string]] : []),
     [{ kind: 'date' }, 'Add an important date', 'Inspection, visit, meeting or deadline'],
+    [{ kind: 'summary' }, 'Daily summary', 'Copy or share on WhatsApp'],
     ...(!isSup ? [[{ kind: 'data' }, 'Reports and data', 'Attendance, wages and backups to download'] as [Sheet, string, string]] : []),
   ]
   // A supervisor sees their own changes here. The office sees everyone's.
   const log = isSup ? state.filter((a) => a.own) : state
   return (
     <>
-      <h2>What changed?</h2>
-      <ul className="list menu">
-        {rows.map(([to, title, sub]) => <li key={title}><button onClick={() => open(to)}><span className="main"><b>{title}</b><span>{sub}</span></span><Icon name="next" /></button></li>)}
+      <h2>{t('WhatChanged')}</h2>
+      <ul className="reportgrid">
+        {rows.map(([to, title, sub]) => (
+          <li key={title}>
+            <button onClick={() => open(to)}>
+              <b>{title}</b>
+              <span>{sub}</span>
+            </button>
+          </li>
+        ))}
       </ul>
       {log.length > 0 && (
         <section className="log">
-          <h3>{isSup ? 'You changed today' : 'Changed today'}</h3>
+          <h3>{isSup ? 'You changed today' : t('ChangedToday')}</h3>
           <ol>
             {[...log].reverse().map((a) => {
               const deps = ops.dependents(state, a.id)
@@ -556,7 +567,7 @@ function Report() {
           </ol>
           {isOwner && (
             <div className="resetbox">
-              {!sure ? <button className="btn quiet" onClick={() => setSure(true)}>Start the day again</button> : (
+              {!sure ? <button className="btn quiet" onClick={() => setSure(true)}>{t('StartDayAgain')}</button> : (
                 <div className="pinbox">
                   <p>This takes back all {state.length} of today's changes, for everyone.</p>
                   <div className="pair">
@@ -573,13 +584,56 @@ function Report() {
   )
 }
 
+function SummarySheet() {
+  const { state, role, me, close } = useApp()
+  const t = useT()
+  const [copied, setCopied] = useState(false)
+  const text = dailySummaryText(state, role === 'supervisor' ? me.sites : undefined)
+  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      const ta = document.createElement('textarea')
+      ta.value = text
+      document.body.appendChild(ta)
+      ta.select()
+      document.execCommand('copy')
+      ta.remove()
+    }
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2500)
+  }
+
+  const share = async () => {
+    try { await navigator.share({ title: 'Nirmaan Daily Summary', text }) } catch { /* cancelled */ }
+  }
+
+  return (
+    <>
+      <h2 className="phototitle">{t('DailySummary')}</h2>
+      <div className="photosheet">
+        <p className="photosub">Ready to paste into WhatsApp or email</p>
+        <pre className="summarybox">{text}</pre>
+        <div className={canShare ? 'pair' : ''}>
+          <button className="btn go" onClick={() => void copy()}>{copied ? t('Copied') : t('CopyWhatsApp')}</button>
+          {canShare && <button className="btn quiet photosecondary" onClick={() => void share()}>{t('Share')}</button>}
+        </div>
+        <button className="textbtn lone" onClick={close}>{t('Done')}</button>
+      </div>
+    </>
+  )
+}
+
 function DataSheet() {
   const { state, role } = useApp()
   const [read, setRead] = useState<ReturnType<typeof validateScenarioJson> | null>(null)
+  const [fileName, setFileName] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
-  const onFile = async (file: File | undefined) => { setProblem(null); setRead(file ? validateScenarioJson(await file.text()) : null) }
+  const onFile = async (file: File | undefined) => { setProblem(null); setFileName(file?.name ?? null); setRead(file ? validateScenarioJson(await file.text()) : null) }
   const replace = async () => {
     if (!read?.ok) return
     setBusy(true)
@@ -607,7 +661,11 @@ function DataSheet() {
         <section className="part">
           <h3>Load records from a file</h3>
           <p className="soft">Replaces every site, worker and payment with what is in the file.</p>
-          <label className="field"><span>JSON file</span><input type="file" accept=".json,application/json" onChange={(e) => void onFile(e.currentTarget.files?.[0])} /></label>
+          <label className="uploadzone">
+            <Icon name="plus" />
+            <span><b>{fileName ?? 'Choose a records file'}</b><small>{fileName ? 'Tap to choose another' : 'A backup or a JSON file'}</small></span>
+            <input type="file" accept=".json,application/json" onChange={(e) => void onFile(e.currentTarget.files?.[0])} />
+          </label>
           {read && !read.ok && <ul className="errlist">{read.errors.map((e) => <li key={e} className="bad">{e}</li>)}</ul>}
           {read?.ok && (
             <div className="pinbox">

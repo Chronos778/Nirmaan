@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { TRADES, TRADE_NAME, type Item, type PlaceId, type SiteId, type Trade } from './data'
 import { Hat } from './Hat'
+import { useT } from './i18n'
 import { Icon } from './Icon'
 import type { Trip } from './LineMap'
 import * as ops from './ops'
@@ -34,6 +35,7 @@ export type Sheet =
   | { kind: 'team' }
   | { kind: 'account' }
   | { kind: 'data' }
+  | { kind: 'summary' }
   | { kind: 'preview'; title: string; next: ops.State; cta: string }
 
 interface AppValue extends Shared {
@@ -160,12 +162,13 @@ export function Offline() {
 /** What the change does to everything else, then the button that makes it. */
 export function Confirm({ next, quiet, children }: { next: ops.State | null; quiet?: boolean; children: ReactNode }) {
   const { state, act, money } = useApp()
+  const t = useT()
   const list = next ? ops.consequences(state, next, money) : []
   return (
     <div className="confirm">
       {next && !quiet && (
         <div aria-live="polite">
-          <h3>What this changes</h3>
+          <h3>{t('WhatThisChanges')}</h3>
           {list.length ? <ul>{list.map((c) => <li key={c.text} className={c.bad ? 'worse' : 'fine'}>{c.text}</li>)}</ul> : <p>Nothing else is affected.</p>}
         </div>
       )}

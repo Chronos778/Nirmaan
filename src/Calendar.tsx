@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { TODAY, type SiteId } from './data'
+import { useT } from './i18n'
 import { calendar, chartScale, groupOf, monthRange, withTrucksGrouped, type CalEvent, type Group } from './events'
 import { addDays, addMonths, dayName, longDate, monthGrid, monthName, monthShort, shortDate, weekday } from './dates'
 import { Icon } from './Icon'
@@ -21,15 +22,16 @@ const forSites = (e: CalEvent, sites: SiteId[]) => (e.site ? sites.includes(e.si
 export function Calendar() {
   const [view, setView] = useState<'month' | 'projects'>('month')
   const { state, open, money, me } = useApp()
+  const t = useT()
   const events = useMemo(() => calendar(state).filter((e) => money || forSites(e, me.sites)), [state, money, me])
   return (
     <div className="paper calendar">
       <div className="calbar">
         <div className="segment" role="group" aria-label="View">
-          <button aria-pressed={view === 'month'} onClick={() => setView('month')}>Month</button>
-          <button aria-pressed={view === 'projects'} onClick={() => setView('projects')}>Projects</button>
+          <button aria-pressed={view === 'month'} onClick={() => setView('month')}>{t('Month')}</button>
+          <button aria-pressed={view === 'projects'} onClick={() => setView('projects')}>{t('Projects')}</button>
         </div>
-        <button className="onsea" onClick={() => open({ kind: 'date' })}><Icon name="plus" />Add date</button>
+        <button className="onsea" onClick={() => open({ kind: 'date' })}><Icon name="plus" />{t('AddDate')}</button>
       </div>
       {view === 'month' ? <Month events={events} /> : <Projects events={events} />}
     </div>
@@ -38,15 +40,18 @@ export function Calendar() {
 
 function Month({ events }: { events: CalEvent[] }) {
   const { open, money } = useApp()
+  const t = useT()
   const [month, setMonth] = useState(TODAY.slice(0, 7))
   const [day, setDay] = useState<string | null>(null)
   const [filter, setFilter] = useState<Group | 'all'>('all')
+  const [next7, setNext7] = useState(false)
   const { first, last } = monthRange(events)
-  const shown = events.filter((e) => filter === 'all' || groupOf(e.kind) === filter)
+  const weekEnd = addDays(TODAY, 7)
+  const shown = events.filter((e) => (filter === 'all' || groupOf(e.kind) === filter) && (!next7 || (e.date >= TODAY && e.date <= weekEnd)))
   const byDay = new Map<string, CalEvent[]>()
   for (const e of shown) byDay.set(e.date, [...(byDay.get(e.date) ?? []), e])
-  const go = (m: string) => { setMonth(m); setDay(null) }
-  const listed = withTrucksGrouped(shown.filter((e) => (day ? e.date === day : e.date.startsWith(month))))
+  const go = (m: string) => { setMonth(m); setDay(null); setNext7(false) }
+  const listed = withTrucksGrouped(shown.filter((e) => (day ? e.date === day : next7 || e.date.startsWith(month))))
   // Every Saturday is payday, so the month list says it once.
   const later = day ? listed : listed.filter((e) => !(e.kind === 'wages' && e.key !== 'wages' && filter !== 'money'))
   return (
@@ -74,12 +79,13 @@ function Month({ events }: { events: CalEvent[] }) {
         })}
       </div>
       <div className="calfilter" role="group" aria-label="Show">
-        {FILTERS.filter(([f]) => money || f !== 'money').map(([f, label]) => <button key={f} aria-pressed={f === filter} onClick={() => setFilter(f)}>{f !== 'all' && <i className={`mark ${f}`} />}{label}</button>)}
+        <button aria-pressed={next7} onClick={() => { setNext7(!next7); setMonth(TODAY.slice(0, 7)); setDay(null) }}>{t('Next7Days')}</button>
+        {FILTERS.filter(([f]) => money || f !== 'money').map(([f, label]) => <button key={f} aria-pressed={f === filter} onClick={() => setFilter(f)}>{f !== 'all' && <i className={`mark ${f}`} />}{f === 'all' ? t('All') : f === 'projects' ? t('Projects') : f === 'money' ? t('Money') : label}</button>)}
       </div>
       <section className="agenda">
-        <header><h3>{day ? longDate(day) : `Important in ${monthName(month).split(' ')[0]}`}</h3>{day && <button className="textbtn" onClick={() => setDay(null)}>Whole month</button>}</header>
+        <header><h3>{day ? longDate(day) : next7 ? t('Next7Days') : `Important in ${monthName(month).split(' ')[0]}`}</h3>{(day || next7) && <button className="textbtn" onClick={() => { setDay(null); setNext7(false) }}>{t('WholeMonth')}</button>}</header>
         {later.length ? <ul>{later.map((e) => <EventRow key={e.key} e={e} />)}</ul>
-          : <p className="empty">Nothing on this {day ? 'day' : 'month'}. {day && <button className="textbtn" onClick={() => open({ kind: 'date', date: day })}>Add a date</button>}</p>}
+          : <p className="empty">Nothing {day ? 'on this day' : next7 ? 'in the next 7 days' : 'on this month'}. {day && <button className="textbtn" onClick={() => open({ kind: 'date', date: day })}>Add a date</button>}</p>}
         {!day && filter === 'all' && <p className="hint">Wages are paid every Saturday. Sundays are off.</p>}
       </section>
     </>
@@ -109,6 +115,7 @@ function Projects({ events }: { events: CalEvent[] }) {
   return (
     <>
       <p className="hint lead">{!rows.length ? 'Add a site to see when it should finish.' : late ? `${late} of ${rows.length} projects are heading past their handover date.` : 'Every project is on course for its handover date.'}</p>
+      <div className="gscale top" aria-hidden="true">{months.map((m, i) => (i === 0 || (i > 1 && i % 2 === 1) ? <span key={m} style={{ left: `${at(`${m}-01`)}%` }}>{i === 0 ? 'Now' : monthShort(m)}</span> : null))}</div>
       <ul className="gantt">
         {rows.map(({ s, f, p }) => {
           const next = s.stages.find(([d]) => d >= TODAY)
@@ -130,7 +137,7 @@ function Projects({ events }: { events: CalEvent[] }) {
           )
         })}
       </ul>
-      <div className="gscale" aria-hidden="true">{months.map((m, i) => (i === 0 || i % 2 === 1 ? <span key={m} style={{ left: `${at(`${m}-01`)}%` }}>{i === 0 ? 'Now' : monthShort(m)}</span> : null))}</div>
+      <div className="gscale" aria-hidden="true">{months.map((m, i) => (i === 0 || (i > 1 && i % 2 === 1) ? <span key={m} style={{ left: `${at(`${m}-01`)}%` }}>{i === 0 ? 'Now' : monthShort(m)}</span> : null))}</div>
       <ul className="glegend"><li><i className="k plan" />Until handover</li><li><i className="k slip" />Likely delay</li><li><i className="k step" />Stage</li></ul>
       <details className="how">
         <summary>How finish dates are worked out</summary>

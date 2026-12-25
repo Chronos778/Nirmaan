@@ -1,4 +1,4 @@
-import { nearLine, nearestStation } from './spot'
+import { isStation, nearLine, nearestStation } from './spot'
 import { addDays, addMonths, daysBetween, shortDate, weekday } from './dates'
 import {
   CAMP, CASH, DAY_RATE, ITEMS, ITEM_NAME, ITEM_UNIT, NOW, RULES, SITES, STAKES, STOPS, TODAY, toPayday, TRADES, TRADE_NAME, WORKERS,
@@ -67,6 +67,11 @@ function once<T>(work: (state: State) => T) {
 
 // Words and numbers
 
+/** A site from other records may not be named after a station. The maps need one, so take the nearest by pin, or by train time. */
+const withStation = (s: Site): Site => isStation(s.stop ?? s.name) ? s : {
+  ...s, stop: s.spot && nearLine(s.spot) ? nearestStation(s.spot) : STOPS.reduce((a, b) => (Math.abs(b[1] - s.railMin) < Math.abs(a[1] - s.railMin) ? b : a))[0],
+}
+
 /** Every site along the line, south to north, with any that started today. */
 export const sites: (state: State) => readonly Site[] = once((state) => {
   const pins = new Map<SiteId, Spot>()
@@ -76,7 +81,7 @@ export const sites: (state: State) => readonly Site[] = once((state) => {
     if (a.work) work.set(a.work.site, a.work.text)
   }
   // Derive the station and travel time from the latest pin. Undo restores the previous route too.
-  return [...SITES, ...state.flatMap((a) => a.opened ?? [])].map((site) => {
+  return [...SITES, ...state.flatMap((a) => a.opened ?? [])].map(withStation).map((site) => {
     const s = work.has(site.id) ? { ...site, today: work.get(site.id)! } : site
     const spot = pins.get(s.id)
     if (!spot) return s
@@ -500,7 +505,8 @@ export function settledPayments(state: State): Payment[] {
     const p = base.get(a.billPaid.id)
     if (!p) continue
     const sign = p.amount < 0 ? -1 : 1
-    out.push({ id: `paid-${a.billPaid.id}-${out.length}`, inDays: 0, what: `${p.what} (${p.amount < 0 ? 'paid' : 'received'})`, amount: sign * a.billPaid.amount, site: p.site })
+    const clean = p.what.replace(/\s+(paid|received)$/i, '')
+    out.push({ id: `paid-${a.billPaid.id}-${out.length}`, inDays: 0, what: `${clean} · ${p.amount < 0 ? 'paid' : 'received'}`, amount: sign * a.billPaid.amount, site: p.site })
   }
   return out
 }
