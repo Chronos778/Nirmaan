@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Calendar } from './Calendar'
-import { dateShort } from './data'
 import { useT } from './i18n'
 import { Icon } from './Icon'
 import * as ops from './ops'
@@ -11,6 +10,7 @@ import { Workers, type WorkerFilter } from './Workers'
 import { Sites } from './Sites'
 import { Stock } from './Stock'
 import { Money } from './Money'
+import { say, todayShort } from './words'
 import './phone.css'
 import './phone-views.css'
 
@@ -39,9 +39,9 @@ function Shell() {
     <div className="phone">
       <header className="ptop">
         {activeTab === 'Today' ? <><img className="logo" src="/icon.svg" alt="" width="42" height="42" /><h1 className="pbrand">Nirmaan</h1></> : activeTab === 'Calendar' ? <><button className="round backhome" aria-label="Back to Today" onClick={() => go('Today')}><Icon name="back" /></button><h1>{t(activeTab)}</h1></> : <h1>{t(activeTab)}</h1>}
-        {isSup ? <span className="rolepill">{sites.length === 1 ? sites[0].name : `${sites.length} sites`}</span> : activeTab === 'Money' ? <button className="onsea" onClick={() => open({ kind: 'expense' })}><Icon name="plus" />{t('Expense')}</button> : <button className={`wallet ${lowest.balance < 0 ? 'bad' : ''}`} aria-label={`Cash left after today, ${ops.rupees(cash)}`} onClick={() => open({ kind: 'cash' })}><Icon name="rupee" />{ops.rupees(cash).replace('₹', '')}</button>}
+        {isSup ? <span className="rolepill">{sites.length === 1 ? sites[0].name : `${sites.length} ${say('sites', 'साईट', 'साइट')}`}</span> : activeTab === 'Money' ? <button className="onsea" onClick={() => open({ kind: 'expense' })}><Icon name="plus" />{t('Expense')}</button> : <button className={`wallet ${lowest.balance < 0 ? 'bad' : ''}`} aria-label={`Cash left after today, ${ops.rupees(cash)}`} onClick={() => open({ kind: 'cash' })}><Icon name="rupee" />{ops.rupees(cash).replace('₹', '')}</button>}
         <button className="mebtn" aria-label={`Your account, ${me.name}`} onClick={() => open({ kind: 'account' })}>{initials(me.name)}</button>
-        <small className="submeta"><i className={`syncdot ${live ? 'on' : 'off'}`} aria-hidden="true" />{dateShort()}{live ? '' : ` · ${t('Offline')}`}</small>
+        <small className="submeta"><i className={`syncdot ${live ? 'on' : 'off'}`} aria-hidden="true" />{todayShort()}{live ? '' : ` · ${t('Offline')}`}</small>
       </header>
       <Offline />
       {activeTab === 'Today' && <Today showWorkers={(f) => go('Workers', f)} showCalendar={() => go('Calendar')} />}

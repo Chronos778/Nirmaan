@@ -1,3 +1,4 @@
+import { chooseView, currentView } from './view'
 import { useEffect, useState } from 'react'
 import { auth, call, cloud, explain, problem, type Role } from './cloud'
 import type { SiteId } from './data'
@@ -163,7 +164,7 @@ export function AccountSheet() {
   const [name, setName] = useState(me.name), [changing, setChanging] = useState(false), [password, setPassword] = useState('')
   const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null), [sure, setSure] = useState(false)
   const does = async (work: () => Promise<unknown>, text: string) => { try { await work(); setSaid({ text, bad: false }) } catch (e) { setSaid({ text: explain(e), bad: true }) } }
-  const office = location.hash === '#office', t = useT(), lang = useLang()
+  const office = currentView() === 'office', t = useT(), lang = useLang()
   return (
     <>
       <div className="account">
@@ -174,7 +175,7 @@ export function AccountSheet() {
       </div>
       <ul className="list menu">
         {role === 'owner' && <li><button onClick={() => open({ kind: 'team' })}><span className="main"><b>Supervisors and managers</b><span>Optional. Let someone at a site report for you</span></span><Icon name="next" /></button></li>}
-        {role !== 'supervisor' && <li><button onClick={() => { location.hash = office ? '' : '#office' }}><span className="main"><b>{office ? 'Phone view' : 'Wide view'}</b><span>{office ? 'The same records, made for a phone' : 'Every site side by side, for a computer'}</span></span><Icon name="next" /></button></li>}
+        {role !== 'supervisor' && <li><button onClick={() => chooseView(office ? 'phone' : 'office')}><span className="main"><b>{office ? 'Phone view' : 'Wide view'}</b><span>{office ? 'The same records, made for a phone' : 'Every site side by side, for a computer'}</span></span><Icon name="next" /></button></li>}
       </ul>
       <Pick label={t('Language')} value={lang} set={setLang} options={(['en', 'mr', 'hi'] as Lang[]).map((l) => [l, LANG_LABELS[l]])} />
       <label className="field"><span>Your name, shown beside your changes</span><input value={name} maxLength={40} autoComplete="name" onChange={(e) => setName(e.target.value)} /></label>

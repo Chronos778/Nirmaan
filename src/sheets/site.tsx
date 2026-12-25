@@ -10,6 +10,7 @@ import { Face, SitePicture } from '../SitePhotos'
 import { Location } from '../SiteMap'
 import { PointFacts, PointPicture, Slider } from '../Timeline'
 import { cap, hour, Plate, useApp } from '../shared'
+import { say } from '../words'
 import { Came } from './people'
 import { Handover } from './site-forms'
 
@@ -111,7 +112,7 @@ function Camp() {
   return (
     <>
       <h2 className="where"><Plate site="camp" /></h2>
-      <p className="work"><strong>{n ? `${n} free to send` : 'Everyone is placed'}</strong>Waiting at Palghar</p>
+      <p className="work"><strong>{n ? `${n} free to send` : 'Everyone is placed'}</strong>{say('Not sent to a site yet', 'अजून साईटवर पाठवले नाहीत', 'अभी साइट पर नहीं भेजे')}</p>
       <ul className="crewlist">{TRADES.map((t) => <CrewRow key={t} place="camp" trade={t} start />)}</ul>
       <p className="line first"><span>Paid to wait today</span><b>{ops.rupees(ops.wagesAt(state, 'camp'))}</b></p>
     </>
@@ -156,15 +157,18 @@ function CrewRow({ place, trade, start = false }: { place: PlaceId; trade: Trade
 function Fixes({ site }: { site: SiteId }) {
   const { state, open, role } = useApp()
   const office = role !== 'supervisor'
-  const list = ops.siteDecisions(state, site)
+  const every = ops.siteDecisions(state, site)
+  // With no workers at all, the way to fill a gap is to add someone, not to move them.
+  const nobody = office && !ops.everyone(state).length, gaps = every.filter((d) => d.kind === 'gap')
+  const list = nobody ? every.filter((d) => d.kind !== 'gap') : every
   const reported = ops.hasReported(state, site)
-  if (!list.length && reported) return null
+  if (!every.length && reported) return null
   const all = ops.fixAll(state, site)
   const lost = Math.max(0, ...list.map((d) => (d.kind === 'gap' ? d.cost : 0)))
   const risk = list.find((d) => d.kind === 'gap' && d.cost === lost && lost > 0)
   return (
     <section className="fixes">
-      <h3>{list.length + (reported ? 0 : 1)} to fix</h3>
+      <h3>{list.length + (reported ? 0 : 1) + (nobody && gaps.length ? 1 : 0)} to fix</h3>
       {risk?.kind === 'gap' && <p className="risk">{ops.stakes(state, site, risk.trade).risk}</p>}
       <ul>
         {!reported && (
@@ -172,6 +176,12 @@ function Fixes({ site }: { site: SiteId }) {
             <span className="mini roll"><ClipboardArt /></span>
             <span className="main"><b>Attendance not sent</b><span>Nobody can be moved until it's marked</span></span>
             <button className="btn small" onClick={() => open({ kind: 'attendance', site })}>Mark</button>
+          </div></li>
+        )}
+        {nobody && gaps.length > 0 && (
+          <li><div className="fixrow">
+            <span className="fixinfo"><Portrait trade={gaps[0].trade} /><span className="main"><b>{gaps.reduce((n, d) => n + d.short, 0)} people needed</b><span>{gaps.map((d) => ops.count(d.short, d.trade)).join(', ')}</span></span></span>
+            <button className="btn small" onClick={() => open({ kind: 'hire', site })}>Add workers</button>
           </div></li>
         )}
         {list.map((d) => (d.kind === 'gap' ? <GapRow key={d.trade} site={site} trade={d.trade} short={d.short} /> : <StockRow key={d.item} site={site} item={d.item} />))}
@@ -195,7 +205,8 @@ function StockRow({ site, item }: { site: SiteId; item: Item }) {
   return (
     <li><div className="fixrow">
       <span className="mini stock"><ItemArt item={item} /></span>
-      <span className="main"><b>{ITEM_NAME[item]} <em>{ops.qty(k.short, item)} short</em></b><span>{!office ? `Runs out before ${cap(k.truck)}` : from ? `${from.name} can spare it, ${ops.rupees(RULES.tempoTrip)}` : 'No site can spare it. Ask for an early truck'}</span></span>
+      <span className="main"><b>{ITEM_NAME[item]} <em>{ops.qty(k.short, item)} short</em></b><span>{!office ? `Runs out before ${cap(k.truck)}` : from ? `${from.name} can spare it, ${ops.rupees(RULES.tempoTrip)}` : ops.sites(state).length > 1 ? 'No site can spare it. Ask for an early truck' : `Needed before the truck on ${cap(k.truck)}`}</span></span>
+      {office && !from && <button className="btn small" onClick={() => open({ kind: 'stock', site, item })}>Fix</button>}
       {office && from && <button className="btn small" onClick={() => open({ kind: 'preview', title: `Send ${ITEM_NAME[item].toLowerCase()} to ${ops.site(state, site).name}`, next: ops.withStock(state, from.id, site, item, k.short), cta: `Confirm, send ${ops.qty(k.short, item)}` })}>Send</button>}
     </div></li>
   )
@@ -264,7 +275,12 @@ export function StockFix({ site, item }: { site: SiteId; item: Item }) {
         <button className="btn go" onClick={() => open({ kind: 'preview', title: `Transfer ${ITEM_NAME[item].toLowerCase()}`, next: ops.withStock(state, from.id, site, item, k.short), cta: `Confirm, send ${ops.qty(k.short, item)}` })}>
           Send {ops.qty(k.short, item)} from {from.name}<span>One tempo trip, {ops.rupees(RULES.tempoTrip)}. {from.name} still lasts until its own truck.</span>
         </button>
-      ) : <p>No site can spare this much. Ask the supplier to come early.</p>}
+      ) : (
+        <>
+          <p>{ops.sites(state).length > 1 ? 'No site can spare this much. ' : ''}Ask the supplier to come early, or add what is already there.</p>
+          <button className="btn go" onClick={() => open({ kind: 'buy', site, item })}>Add material at the site</button>
+        </>
+      )}
     </div>
   )
 }

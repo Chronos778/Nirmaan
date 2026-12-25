@@ -3,12 +3,17 @@ import { ITEMS, ITEM_NAME, type Item, type SiteId } from './data'
 import { useT, type TextKey } from './i18n'
 import * as ops from './ops'
 import { useApp, useSites } from './shared'
+import { NoSites } from './Sites'
+import { amountOf, dayWord, itemWord, say, workdayShort } from './words'
 
 type StockTab = 'all' | Item
 /** Working days on the chart, today first. */
 const SPAN = 7
 const pct = (days: number) => `${(Math.min(SPAN, days) / SPAN) * 100}%`
-const daysLeft = (n: number) => `${n < 1 ? n.toFixed(1) : Math.round(n * 10) / 10}d left`
+const daysLeft = (n: number) => {
+  const d = Math.round(n * 10) / 10
+  return say(`${d} ${d === 1 ? 'day' : 'days'} left`, `${d} दिवस पुरेल`, `${d} दिन चलेगा`)
+}
 
 export function Stock() {
   const { state, open, role } = useApp()
@@ -17,7 +22,7 @@ export function Stock() {
   const [item, setItem] = useState<StockTab>('all')
   const isSup = role === 'supervisor'
   const visibleSites = useSites()
-  const days = Array.from({ length: SPAN }, (_, n) => (n ? ops.workday(n).slice(0, 3) : 'Today'))
+  const days = Array.from({ length: SPAN }, (_, n) => workdayShort(n))
   const low = visibleSites.flatMap((s) => ops.siteDecisions(state, s.id)).filter((d) => d.kind === 'stock')
 
   const entries = item === 'all'
@@ -46,16 +51,18 @@ export function Stock() {
     }
   }
 
+  if (!visibleSites.length) return <div className="paper"><NoSites /></div>
+
   return (
     <>
       <div className="band stack">
         <p className="figure words">
           {worst.length ? (
-            <><b>{worst.length} {worst.length === 1 ? 'shortage' : 'shortages'}</b><span>{ops.listOf([...new Set(worst.map((d) => ops.site(state, d.site).name))])} before next truck</span></>
+            <><b>{worst.length} {say(worst.length === 1 ? 'shortage' : 'shortages', 'ठिकाणी कमतरता', 'जगह कमी')}</b><span>{[...new Set(worst.map((d) => ops.site(state, d.site).name))].join(', ')}, {say('before the next truck', 'पुढची गाडी येण्याआधी', 'अगली गाड़ी से पहले')}</span></>
           ) : !entries.length ? (
-            <><b>No {item === 'all' ? 'stock' : item} yet</b><span>on any site</span></>
+            <><b>{say(`No ${item === 'all' ? 'stock' : item} yet`, 'अजून साठा नाही', 'अभी स्टॉक नहीं')}</b><span>{say('on any site', 'कोणत्याही साईटवर', 'किसी भी साइट पर')}</span></>
           ) : (
-            <><b>Enough {item === 'all' ? 'stock' : item}</b><span>at every site until the next truck</span></>
+            <><b>{say(`Enough ${item === 'all' ? 'stock' : item}`, 'साठा पुरेसा आहे', 'स्टॉक काफ़ी है')}</b><span>{say('at every site until the next truck', 'पुढची गाडी येईपर्यंत सर्व साईटवर', 'अगली गाड़ी तक हर साइट पर')}</span></>
           )}
         </p>
         <div className="segment stockseg" role="group" aria-label="Material">
@@ -64,22 +71,22 @@ export function Stock() {
         </div>
       </div>
       <div className="paper">
-        <div className="days" aria-hidden="true">{days.map((d) => <span key={d}>{d}</span>)}</div>
+        {entries.length > 0 && <div className="days" aria-hidden="true">{days.map((d) => <span key={d}>{d}</span>)}</div>}
         <ul className="runway">
           {entries.map(({ s, mat, k }) => (
             <li key={`${s.id}-${mat}`} className="runwayitem">
               <div className="runwayrow">
                 <button className="runwaybtn" onClick={() => open({ kind: 'stock', site: s.id, item: mat })}>
                   <span className="head">
-                    <strong>{s.name}{item === 'all' && <small className="matlabel"> · {ITEM_NAME[mat]}</small>}</strong>
-                    <span>{ops.qty(k.have, mat)} <small className="daysleft">({daysLeft(k.lasts)})</small></span>
+                    <strong>{s.name}{item === 'all' && <small className="matlabel">{itemWord(mat)}</small>}</strong>
+                    <span>{amountOf(k.have, mat)}<small className="daysleft">{daysLeft(k.lasts)}</small></span>
                   </span>
                   <span className="lane">
                     <i className={`has ${k.short ? 'cut' : ''}`} style={{ width: pct(k.lasts) }} />
                     {k.short > 0 && <i className="hole" style={{ left: pct(k.lasts), width: `calc(${pct(k.days)} - ${pct(k.lasts)})` }} />}
                     {k.days < SPAN && <Truck left={pct(k.days)} />}
                   </span>
-                  {k.short > 0 && <span className="bad">{ops.qty(k.short, mat)} short before {k.truck}</span>}
+                  {k.short > 0 && <span className="bad">{say(`${ops.qty(k.short, mat)} short before ${k.truck}`, `${dayWord(k.truck)}च्या आधी ${amountOf(k.short, mat)} कमी`, `${dayWord(k.truck)} से पहले ${amountOf(k.short, mat)} कम`)}</span>}
                 </button>
                 {k.short > 0 && !isSup && (
                   <button className="btn small stockfixbtn" onClick={() => fixStock(s.id, mat, k.short)}>{t('Fix')}</button>
@@ -90,14 +97,14 @@ export function Stock() {
         </ul>
         {sent.length > 0 && (
           <section className="block">
-            <h2>Sent between sites today</h2>
-            {sent.map((t, i) => <p key={i} className="line"><span>{ops.site(state, t.from).name} to {ops.site(state, t.to).name} ({ITEM_NAME[t.item]})</span><b>{ops.qty(t.qty, t.item)}</b></p>)}
+            <h2>{say('Sent between sites today', 'आज साईटमध्ये पाठवलेले', 'आज साइटों के बीच भेजा')}</h2>
+            {sent.map((t, i) => <p key={i} className="line"><span>{ops.site(state, t.from).name} → {ops.site(state, t.to).name} ({itemWord(t.item)})</span><b>{amountOf(t.qty, t.item)}</b></p>)}
           </section>
         )}
         {entries.length > 0 ? <div className="moneyactions stockactions">
           <button className="chipbtn" onClick={() => open({ kind: 'buy', item: item === 'all' ? 'cement' : item })}>{t('MaterialArrived')}</button>
           <button className="chipbtn" onClick={() => open({ kind: 'late' })}>{t('ChangeDelivery')}</button>
-        </div> : <p className="empty">Say how much {item === 'all' ? 'material' : item} a site uses when you add it, and it's tracked here.</p>}
+        </div> : <p className="empty">{say(`Say how much ${item === 'all' ? 'material' : item} a site uses when you add it, and it's tracked here.`, 'साईट जोडताना किती साहित्य लागते ते सांगा, मग त्याची नोंद इथे दिसेल.', 'साइट जोड़ते समय बताएं कितना सामान लगता है, फिर हिसाब यहां दिखेगा।')}</p>}
       </div>
     </>
   )

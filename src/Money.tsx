@@ -1,17 +1,14 @@
 import { useState } from 'react'
 import { RULES, TODAY, toPayday } from './data'
 import { useT } from './i18n'
+import { dayLabel, dayName, monthShort, phrase, say } from './words'
+import { addDays } from './dates'
 import { downloadFile, exportPayrollCsv } from './dataio'
 import * as ops from './ops'
 import { Icon } from './Icon'
 import { useApp } from './shared'
 
 type MoneyTab = 'cashflow' | 'sites' | 'wages'
-
-const todayParts = () => {
-  const [y, m, d] = TODAY.split('-').map(Number)
-  return { weekday: new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'short' }), day: d }
-}
 
 /** 31,550 as 31.6k and 7,85,000 as 7.85L, for tight spots. */
 const brief = (n: number) => {
@@ -23,42 +20,44 @@ export function CashSteps() {
   const { state, open } = useApp()
   const { rows, lowest } = ops.cashbook(state)
   const bank = ops.bankOf(state)
+  // The lowest point is only a problem, and only red, when the money runs out.
+  const isLow = (r: { id: string; balance: number }) => r.id === lowest.id && r.balance < 0
   const top = Math.max(1, bank, ...rows.map((r) => r.balance))
   const steps = [{ id: 'bank', inDays: 0, day: 'Today', what: 'In the bank', amount: 0, balance: bank }, ...rows]
-  const short: Record<string, string> = { bank: 'Bank', wages: 'Wages', moves: 'Travel', spent: 'Spent' }
+  const short: Record<string, string> = { bank: say("Bank", 'बँक', 'बैंक'), wages: say("Wages", 'मजुरी', 'मज़दूरी'), moves: say("Travel", 'प्रवास', 'सफ़र'), spent: say("Spent", 'खर्च', 'खर्च') }
   return (
     <>
       <div className="cashflowgrid">
         <div className="cashchart" role="img" aria-label={`Cash left after each payment. Lowest is ${ops.rupees(lowest.balance)}, ${lowest.day}.`}>
           {steps.map((r) => (
-            <div key={r.id} className={`${r.id === lowest.id ? 'lowest' : ''} ${r.balance < 0 ? 'under' : ''}`}>
+            <div key={r.id} className={`${isLow(r) ? 'lowest' : ''} ${r.balance < 0 ? 'under' : ''}`}>
               <span>{brief(r.balance)}</span>
               <i style={{ height: `${Math.max(3, (Math.max(0, r.balance) / top) * 100)}%` }} />
-              <small>{short[r.id] ?? r.day.split(' ').slice(-2).join(' ')}</small>
+              <small>{short[r.id] ?? (r.inDays > 7 ? dayLabel(r.inDays).split(' ').slice(-2).join(' ') : dayLabel(r.inDays))}</small>
             </div>
           ))}
         </div>
         <ol className="steps">
           {steps.map((r) => {
             const bill = ops.payments(state).some((c) => c.id === r.id)
-            const [weekday, date, month] = r.day.split(' ')
+            const date = addDays(TODAY, r.inDays)
             const body = (
               <>
-                <span className="day">{date ? <>{month ?? weekday}<b>{date}</b></> : <>{todayParts().weekday}<b>{todayParts().day}</b></>}</span>
+                <span className="day">{r.inDays > 7 ? monthShort(date.slice(0, 7)) : dayName(date)}<b>{Number(date.slice(8))}</b></span>
                 <span>
-                  <b>{r.what}</b>
+                  <b>{phrase(r.what)}</b>
                   {r.amount !== 0 ? (
                     <em className={r.amount > 0 ? 'ok' : ''}>
                       {r.amount > 0 ? '+' : ''}{ops.rupees(r.amount)}
-                      {bill && <small className="stephint"> · Move or pay</small>}
+                      {bill && <small className="stephint">{say('Move or pay', 'तारीख बदला / भरा', 'तारीख बदलें / भरें')}</small>}
                     </em>
-                  ) : r.id === 'bank' ? 'This morning. Tap to correct' : 'Nothing due'}
+                  ) : r.id === 'bank' ? say("This morning. Tap to correct", 'आज सकाळी. बदलण्यासाठी दाबा', 'आज सुबह। बदलने के लिए दबाएं') : say("Nothing due", 'काही देणे नाही', 'कुछ बाकी नहीं')}
                 </span>
                 <strong>{ops.rupees(r.balance)}</strong>
               </>
             )
             return (
-              <li key={r.id} className={r.id === lowest.id || r.balance < 0 ? 'lowest' : ''}>
+              <li key={r.id} className={isLow(r) || r.balance < 0 ? 'lowest' : ''}>
                 {bill || r.id === 'bank' ? <button onClick={() => open(bill ? { kind: 'payment', id: r.id } : { kind: 'bank' })}>{body}</button> : <div>{body}</div>}
               </li>
             )
@@ -77,7 +76,7 @@ export function CashAlert() {
   const fix = ops.billToDelay(state)
   return (
     <div className="fix">
-      <strong>Cash runs out on {first.day}</strong>
+      <strong>{say(`Cash runs out on ${first.day}`, `${dayLabel(first.inDays)} ला पैसे संपतील`, `${dayLabel(first.inDays)} को पैसे ख़त्म होंगे`)}</strong>
       <p>{ops.rupees(-first.balance)} short.{lowest !== first && ` By ${lowest.day} it's ${ops.rupees(-lowest.balance)}, unless more money comes in.`}</p>
       {fix ? <button className="btn go" onClick={() => act(fix.after)}>Pay {fix.bill.what.toLowerCase()} on {ops.dateLabel(fix.until)}<span>After the client's money arrives</span></button>
         : <p>Moving one bill isn't enough. Ask a client to pay early.</p>}
@@ -92,7 +91,7 @@ export function Money() {
   const { rows, lowest, first } = ops.cashbook(state), rates = Object.values(ops.ratesOf(state))
   const horizon = rows.at(-1)?.inDays ?? 7
   const all = ops.everyone(state)
-  const wages = ops.places(state).map((p) => ({
+  const wages = ops.places(state).filter((p) => p !== 'camp' || ops.headcount(state, p) > 0).map((p) => ({
     p,
     due: all.filter((w) => ops.whereIs(state, w) === p).reduce((n, w) => n + ops.weekPay(state, w), 0),
     count: all.filter((w) => ops.whereIs(state, w) === p).length,
@@ -105,7 +104,7 @@ export function Money() {
     <>
       <div className="band cashband">
         <p className={cashNow < 0 ? 'bad' : ''}><span>{cashNow < 0 ? t('ShortToday') : t('LeftAfterToday')}</span><b>{ops.rupees(cashNow)}</b></p>
-        <p className={lowest.balance < 0 ? 'bad' : ''}><span>{t('Lowest')}, {lowest.day}</span><b>{ops.rupees(lowest.balance)}</b></p>
+        <p className={lowest.balance < 0 ? 'bad' : ''}><span>{t('Lowest')}, {dayLabel(lowest.inDays)}</span><b>{ops.rupees(lowest.balance)}</b></p>
         <button className="onsea" onClick={() => open({ kind: 'expense' })}><Icon name="plus" />{t('Expense')}</button>
       </div>
       <div className="paper moneyview">
@@ -117,12 +116,12 @@ export function Money() {
               <button aria-pressed={tab === 'wages'} onClick={() => setTab('wages')}>{t('Wages')}</button>
             </div>
             <span className={`runwaypill ${first ? 'bad' : 'ok'}`}>
-              {first ? `Short on ${first.day}` : `Safe for ${horizon} days`}
+              {first ? say(`Short on ${first.day}`, `${dayLabel(first.inDays)} ला कमी`, `${dayLabel(first.inDays)} को कमी`) : say(`Safe for ${horizon} days`, `${horizon} दिवस सुरक्षित`, `${horizon} दिन सुरक्षित`)}
             </span>
           </div>
           <div className="moneyactions">
             <button className="chipbtn" onClick={() => open({ kind: 'bill' })}><Icon name="plus" />{t('BillIncome')}</button>
-            <button className="chipbtn" onClick={() => downloadFile(`nirmaan-payroll-${TODAY}.csv`, exportPayrollCsv(state))}>Payroll CSV</button>
+            <button className="chipbtn" onClick={() => downloadFile(`nirmaan-payroll-${TODAY}.csv`, exportPayrollCsv(state))}>{say('Payroll CSV', 'मजुरी CSV', 'मज़दूरी CSV')}</button>
             <button className="chipbtn" onClick={() => window.print()}>{t('Print')}</button>
           </div>
         </div>
@@ -139,7 +138,7 @@ export function Money() {
         {tab === 'sites' && (
           <section className="block moneyblock">
             <h2>{t('ClientMoney')}</h2>
-            {!ops.sites(state).length && <p className="soft emptyline">Add a site to compare its money here.</p>}
+            {!ops.sites(state).length && <p className="soft emptyline">{say('Add a site to compare its money here.', 'तुलना पाहण्यासाठी साईट जोडा.', 'तुलना देखने के लिए साइट जोड़ें।')}</p>}
             <ul className="fundcards">
               {ops.sites(state).map((s) => {
                 const p = ops.project(state, s.id)
@@ -150,7 +149,7 @@ export function Money() {
                       <span className="fundhead">
                         <strong>{s.name}</strong>
                         <span className={p.ownMoney ? 'bad' : 'ok'}>
-                          {p.ownMoney ? `${ops.crore(p.ownMoney)} our cash` : `${ops.crore(p.received - p.spent)} in hand`}
+                          {p.ownMoney ? `${ops.crore(p.ownMoney)} ${say("our cash", 'आपले पैसे', 'अपना पैसा')}` : `${ops.crore(p.received - p.spent)} ${say("in hand", 'हातात', 'हाथ में')}`}
                         </span>
                       </span>
                       <span className="lane2">
@@ -158,11 +157,11 @@ export function Money() {
                         <i className={`out ${p.ownMoney ? 'too' : ''}`} style={{ width: `${Math.min(100, p.spentPct)}%` }} />
                       </span>
                       <span className="fundmeta">
-                        <small>Received {ops.crore(p.received)} · Spent {ops.crore(p.spent)} · Budget {ops.crore(s.budget)}</small>
+                        <small>{say('Received', 'मिळाले', 'मिले')} {ops.crore(p.received)}, {say('spent', 'खर्च', 'खर्च')} {ops.crore(p.spent)}, {say('budget', 'बजेट', 'बजट')} {ops.crore(s.budget)}</small>
                         <small>
-                          {ops.rupees(p.today)} today{p.committed > 0 ? ` · ${ops.rupees(p.committed)} upcoming bills` : ''}
-                          {' · '}
-                          <em className={over ? 'bad' : 'ok'}>{over ? `${ops.crore(p.overBudget)} over at this pace` : 'On budget'}</em>
+                          {ops.rupees(p.today)} {say('today', 'आज', 'आज')}{p.committed > 0 ? `, ${ops.rupees(p.committed)} ${say("upcoming bills", 'येणारी बिले', 'आने वाले बिल')}` : ''}
+                          {', '}
+                          <em className={over ? 'bad' : 'ok'}>{over ? say(`${ops.crore(p.overBudget)} over at this pace`, `या गतीने ${ops.crore(p.overBudget)} जास्त`, `इस गति से ${ops.crore(p.overBudget)} ज़्यादा`) : say("on budget", 'बजेटमध्ये', 'बजट में')}</em>
                         </small>
                       </span>
                     </button>
@@ -181,28 +180,28 @@ export function Money() {
                 {wages.map(({ p, due, count }) => (
                   <li key={p}>
                     <button onClick={() => open({ kind: 'place', place: p })}>
-                      <span>{p === 'camp' ? 'Camp' : ops.site(state, p).name}<small>{count}</small></span>
+                      <span>{p === 'camp' ? say("Camp", 'कॅम्प', 'कैंप') : ops.site(state, p).name}<small>{count}</small></span>
                       <i><u style={{ width: `${(due / most) * 100}%` }} /></i>
                       <b>{ops.rupees(due)}</b>
                     </button>
                   </li>
                 ))}
               </ul>
-              <button className="textbtn lone" onClick={() => open({ kind: 'rates' })}>Day rates, {ops.rupees(Math.min(...rates))} to {ops.rupees(Math.max(...rates))}</button>
+              <button className="textbtn lone" onClick={() => open({ kind: 'rates' })}>{say('Day rates', 'रोजचा दर', 'रोज़ की दर')}, {ops.rupees(Math.min(...rates))} – {ops.rupees(Math.max(...rates))}</button>
             </section>
             <section className="block">
               <h2>{t('ExpensesToday')} <b>{ops.rupees(expenses.reduce((n, e) => n + e.amount, 0))}</b></h2>
               {expenses.length > 0 ? (
                 expenses.map((e, i) => <p className="line" key={i}><span>{e.kind}, {ops.site(state, e.site).name}</span><b>{ops.rupees(e.amount)}</b></p>)
               ) : (
-                <p className="soft emptyline">No site expenses logged today.</p>
+                <p className="soft emptyline">{say('No site expenses logged today.', 'आज साईट खर्चाची नोंद नाही.', 'आज कोई साइट खर्च दर्ज नहीं।')}</p>
               )}
             </section>
           </>
         )}
 
         <details className="how">
-          <summary>How these numbers are worked out</summary>
+          <summary>{say('How these numbers are worked out', 'हे आकडे कसे काढले', 'ये आंकड़े कैसे निकले')}</summary>
           <p>Wages are paid on Saturday: days worked this week times the day rate you set for the trade. Half day counts as 0.5 day, absent as 0, and overtime hours pay 1.5× the hourly rate (day rate ÷ 8).</p>
           <p>Next week's wages assume everyone works all {RULES.workWeek} days. The forecast runs to the Saturday after this one, or to the last payment on the list, and counts every payday on the way. Money due the same day goes out before it comes in.</p>
           <p>A project's spending is what was recorded up to last night, plus today's pay for the people working there and any other cost added today. Future bills assigned to a site count in total spent and appear separately as upcoming bills. People at the camp are paid by the company, not a project.</p>

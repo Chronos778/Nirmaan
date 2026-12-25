@@ -1,6 +1,4 @@
 import { useState } from 'react'
-import { dateShort } from './data'
-import { clock } from './ops'
 import { LANG_SHORT, setLang, useLang, useT, type Lang } from './i18n'
 import { Calendar } from './Calendar'
 import { Home } from './Home'
@@ -10,14 +8,18 @@ import { AppProvider, Drawer, Offline, useApp, useSites } from './shared'
 import { SheetBody } from './sheets'
 import { Sites } from './Sites'
 import { Stock } from './Stock'
-import { Workers } from './Workers'
+import { Workers, type WorkerFilter } from './Workers'
+import { time, todayShort } from './words'
 import './office.css'
+import './overview.css'
 
 /** The wide view for the office. Same records and same sheets as the phone. */
 export const App = () => <AppProvider><Office /></AppProvider>
 
 function Office() {
-  const [page, setPage] = useState<Tab>('Today')
+  const [page, setPageOnly] = useState<Tab>('Today')
+  const [filter, setFilter] = useState<WorkerFilter>(null)
+  const setPage = (p: Tab, f: WorkerFilter = null) => { setFilter(f); setPageOnly(p); window.scrollTo(0, 0) }
   const { sheet, open, role, company, me, now, live } = useApp()
   const sites = useSites()
   const t = useT()
@@ -32,7 +34,7 @@ function Office() {
         <nav aria-label="Main">
           {navTabs.map((p) => <button key={p} aria-current={p === activePage ? 'page' : undefined} onClick={() => setPage(p)}>{t(p)}</button>)}
         </nav>
-        <span className="when"><b>{role === 'supervisor' ? sites.map((s) => s.name).join(', ') : company.name}</b><i className={`syncdot ${live ? 'on' : 'off'}`} aria-hidden="true" /> {live ? '' : `${t('Offline')} · `}{dateShort()}, {clock(now)}</span>
+        <span className="when"><b>{role === 'supervisor' ? sites.map((s) => s.name).join(', ') : company.name}</b><i className={`syncdot ${live ? 'on' : 'off'}`} aria-hidden="true" /> {live ? '' : `${t('Offline')} · `}{todayShort()}, {time(now)}</span>
         <div className="langmini" role="group" aria-label={t('Language')}>
           {(['en', 'mr', 'hi'] as Lang[]).map((l) => (
             <button key={l} aria-pressed={lang === l} onClick={() => setLang(l)}>{LANG_SHORT[l]}</button>
@@ -42,11 +44,11 @@ function Office() {
         <button className="mebtn" aria-label={`Your account, ${me.name}`} onClick={() => open({ kind: 'account' })}>{initials(me.name)}</button>
       </header>
       <Offline />
-      {activePage === 'Today' ? <Home /> : (
+      {activePage === 'Today' ? <Home showWorkers={(f) => setPage('Workers', f)} showCalendar={() => setPage('Calendar')} showMoney={() => setPage('Money')} /> : (
         <main className={`page p-${activePage.toLowerCase()}`}>
           <h1>{t(activePage)}</h1>
           {activePage === 'Calendar' && <Calendar />}
-          {activePage === 'Workers' && <Workers />}
+          {activePage === 'Workers' && <Workers start={filter} />}
           {activePage === 'Sites' && <Sites />}
           {activePage === 'Stock' && <Stock />}
           {activePage === 'Money' && !isSup && <Money />}

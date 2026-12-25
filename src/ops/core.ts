@@ -65,6 +65,8 @@ function once<T>(work: (state: State) => T) {
 // Words and numbers
 
 /** A site from other records may not be named after a station. The maps need one, so take the nearest by pin, or by train time. */
+/** "alibag" typed in a hurry still reads as a name. */
+const named = (s: Site): Site => (/^[a-z]/.test(s.name) ? { ...s, name: s.name[0].toUpperCase() + s.name.slice(1) } : s)
 const withStation = (s: Site): Site => isStation(s.stop ?? s.name) ? s : {
   ...s, stop: s.spot && nearLine(s.spot) ? nearestStation(s.spot) : STOPS.reduce((a, b) => (Math.abs(b[1] - s.railMin) < Math.abs(a[1] - s.railMin) ? b : a))[0],
 }
@@ -78,7 +80,7 @@ export const sites: (state: State) => readonly Site[] = once((state) => {
     if (a.work) work.set(a.work.site, a.work.text)
   }
   // Derive the station and travel time from the latest pin. Undo restores the previous route too.
-  return [...SITES, ...state.flatMap((a) => a.opened ?? [])].map(withStation).map((site) => {
+  return [...SITES, ...state.flatMap((a) => a.opened ?? [])].map(named).map(withStation).map((site) => {
     const s = work.has(site.id) ? { ...site, today: work.get(site.id)! } : site
     const spot = pins.get(s.id)
     if (!spot) return s

@@ -35,6 +35,7 @@ const SAID: Record<string, string> = {
   bad_name: 'Enter your name, 2 to 40 letters.',
   bad_code: "This code doesn't work. It may be mistyped, already used or older than a week. Ask for a new one.",
   already_in_a_company: 'You already belong to a company. Reload to open it.',
+  email_not_sent: "We couldn't send the email, so nothing was changed. Try again in a few minutes.",
   over_email_send_rate_limit: 'Too many emails were sent. Wait an hour and try again.',
   over_request_rate_limit: 'Too many tries. Wait a few minutes and try again.',
   too_many_invites: 'There are 50 codes waiting. Cancel some first.',
@@ -44,6 +45,8 @@ export const explain = (e: unknown) => (e instanceof Problem && SAID[e.code]) ||
 
 const OFFLINE = /fetch|network|timed? ?out|abort|load failed/i
 export function problem(e: { message?: string; code?: string; status?: number; name?: string }): Problem {
+  // The sign-in library gives a server fault the same name as a lost connection; only a fault has a status.
+  if (e.name === 'AuthRetryableFetchError' && e.status) return new Problem(/sending .*e?mail/i.test(e.message ?? '') ? 'email_not_sent' : 'server')
   if (e.name === 'AuthRetryableFetchError' || e.name === 'FunctionsFetchError' || e.name === 'AbortError' || e.name === 'TimeoutError' || (!e.code && OFFLINE.test(e.message ?? ''))) return new Problem('offline')
   if (e.message && /^[a-z_]+$/.test(e.message)) return new Problem(e.message)
   return new Problem(e.code || 'server')
@@ -61,7 +64,7 @@ export async function server<T>(name: string, body: object = {}): Promise<T> {
   return data as T
 }
 /** Runs an auth call and turns what went wrong into a Problem. */
-export async function auth<R extends { data: unknown; error: { message: string; code?: string; name?: string } | null }>(work: PromiseLike<R>): Promise<R['data']> {
+export async function auth<R extends { data: unknown; error: { message: string; code?: string; name?: string; status?: number } | null }>(work: PromiseLike<R>): Promise<R['data']> {
   const { data, error } = await work
   if (error) throw problem(error)
   return data

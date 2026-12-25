@@ -2,7 +2,7 @@
 import { ITEMS, TRADES, TRADE_NAME, type Item, type SiteId, type Trade } from '../data'
 import { shortDate } from '../dates'
 import { add, count, dayCount, listOf, qty, rupees, site, sites, type Entry, type State } from './core'
-import { cell, headcount, stakes, stopped, suggest, withMoves } from './people'
+import { cell, everyone, headcount, stakes, stopped, suggest, withMoves } from './people'
 import { stockAt, stockSource, withStock } from './stock'
 import { actionCost, cashbook, finishDate, project, ratesOf, weeklyWages } from './finance'
 
@@ -98,7 +98,12 @@ export function consequences(before: State, after: State, money = true): { text:
     if (stop && stop.days !== stopped(before, s.id)?.days) {
       out.push({ text: `${s.name} stops for ${dayCount(stop.days)}. Its ${headcount(after, s.id)} people are paid for today and free to send`, bad: true })
     }
-    for (const t of TRADES) {
+    const nobody = !old && !everyone(after).length
+    if (nobody) {
+      const n = TRADES.reduce((sum, t) => sum + cell(after, s.id, t).short, 0)
+      if (n) out.push({ text: `${s.name} needs ${n} ${n === 1 ? 'person' : 'people'}. You can add your workers next`, bad: false })
+    }
+    for (const t of nobody ? [] : TRADES) {
       const a = old ? cell(before, s.id, t).short : 0, b = cell(after, s.id, t).short
       if (b > a) out.push({ text: `${s.name} will be ${count(b, t)} short. ${stakes(after, s.id, t).risk}`, bad: true })
       if (b < a && !stop) out.push({ text: b ? `${s.name} is still ${count(b, t)} short` : `${s.name} has all its ${TRADE_NAME[t][1]}`, bad: b > 0 })

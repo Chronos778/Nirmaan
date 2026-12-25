@@ -51,19 +51,19 @@
 .tile strong { font-size: var(--t1); white-space: nowrap; }
 .tile .art { position: absolute; right: -3px; bottom: 0; width: 60px; height: 58px; }
 .art svg { display: block; width: 100%; height: 100%; }
-.tile.people { background: linear-gradient(160deg, #fde4dc, #f8c5b7); color: #7c1d0c; }
-.tile.stock { background: linear-gradient(160deg, #fdf0d2, #f6d998); color: #5e4207; }
+.tile.people { background: #fbdfd5; color: #7c1d0c; }
+.tile.stock { background: #fae8bd; color: #5e4207; }
 .tile.stock .art { right: 5px; bottom: 5px; width: 58px; height: 48px; }
-.tile.roll { background: linear-gradient(160deg, #e0eefa, #bddaf0); color: #12456b; }
+.tile.roll { background: #d8e8f4; color: #12456b; }
 .tile.roll .art { right: 5px; bottom: -3px; width: 48px; height: 54px; }
 .tile.roll .portrait { border-radius: 0; }
-.tile.cash { background: linear-gradient(160deg, #e2f4e8, #bfe3cb); color: #185236; }
+.tile.cash { background: #d6eddd; color: #185236; }
 .tile.cash .art { right: 4px; bottom: 4px; width: 60px; height: 48px; }
-.tile.site { background: linear-gradient(160deg, #ece8f8, #d3caef); color: #3f2f74; }
+.tile.site { background: var(--surface-3); color: var(--ink); }
 .tile.site .art { right: 8px; bottom: 8px; width: 72px; height: 50px; }
 .tile.site .scene { height: 100%; aspect-ratio: auto; border-radius: 10px; }
 /* The costliest problem is the loud one. */
-.tile.loud { background: radial-gradient(46px 52px at 74% 76%, rgb(255 214 190 / 0.6), transparent), linear-gradient(150deg, #d8452b, #a9260f); color: var(--on-dark); }
+.tile.loud { background: var(--alert); color: var(--on-dark); }
 .tile:active, .sitecard:active, .rounds button:active, .shortcuts button:active { transform: scale(0.98); }
 
 /* Sideways rows run to the edge of the screen, so it's clear there is more */
@@ -123,13 +123,13 @@
 .toast {
   position: absolute; z-index: 6; left: var(--s3); right: var(--s3); bottom: calc(env(safe-area-inset-bottom) + 78px); display: flex; align-items: center; gap: var(--s4);
   padding: 11px 10px 9px var(--s5); background: var(--ink); color: var(--on-dark-2); border-radius: 20px; box-shadow: var(--lift-high); font-size: var(--t2); line-height: 1.25;
-  animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+  animation: pop 0.22s var(--ease);
 }
 .toast > span { flex: 1; }
 .toast strong { display: block; font-size: var(--t3); color: var(--on-dark); }
 .toast button { min-height: 44px; padding: 0 var(--s4); color: var(--place); font-weight: var(--w-title); font-size: var(--t3); }
 .toast :focus-visible { outline-color: var(--place); }
-@keyframes pop { from { transform: translateY(20px); } }
+@keyframes pop { from { transform: translateY(12px); opacity: 0; } }
 
 .tabs { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); padding: 0 0 calc(env(safe-area-inset-bottom) + 6px); background: var(--surface); box-shadow: 0 -1px 0 var(--hairline), 0 -6px 18px rgb(23 33 31 / 0.05); z-index: 4; }
 .tabs button { position: relative; display: grid; justify-items: center; gap: 4px; padding-top: 10px; font-size: var(--t1); line-height: 1.2; color: var(--ink-2); }

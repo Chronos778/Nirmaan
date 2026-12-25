@@ -13,6 +13,7 @@ const readLang = (): Lang => {
 }
 
 let current: Lang = typeof localStorage !== 'undefined' ? readLang() : 'en'
+if (typeof document !== 'undefined') document.documentElement.lang = current
 
 export function setLang(next: Lang) {
   current = next
@@ -102,7 +103,7 @@ const STRINGS = {
   Month: { en: 'Month', mr: 'महिना', hi: 'महीना' },
   Projects: { en: 'Projects', mr: 'प्रकल्प', hi: 'प्रोजेक्ट' },
   AddDate: { en: 'Add date', mr: 'तारीख जोडा', hi: 'तारीख जोड़ें' },
-  Next7Days: { en: 'Next 7 days', mr: 'पुढील ७ दिवस', hi: 'अगले 7 दिन' },
+  Next7Days: { en: 'Next 7 days', mr: 'पुढील 7 दिवस', hi: 'अगले 7 दिन' },
   WholeMonth: { en: 'Whole month', mr: 'संपूर्ण महिना', hi: 'पूरा महीना' },
 
   WhatChanged: { en: 'What changed?', mr: 'काय बदलले?', hi: 'क्या बदला?' },
@@ -118,7 +119,7 @@ const STRINGS = {
   DailySummary: { en: 'Daily summary', mr: 'दैनिक सारांश', hi: 'दैनिक सारांश' },
   ImportExport: { en: 'Import or export data', mr: 'डेटा इम्पोर्ट / एक्सपोर्ट', hi: 'डेटा इम्पोर्ट / एक्सपोर्ट' },
   CopyWhatsApp: { en: 'Copy for WhatsApp', mr: 'WhatsApp साठी कॉपी करा', hi: 'WhatsApp के लिए कॉपी करें' },
-  Copied: { en: 'Copied!', mr: 'कॉपी झाले!', hi: 'कॉपी हो गया!' },
+  Copied: { en: 'Copied', mr: 'कॉपी झाले', hi: 'कॉपी हो गया' },
   Share: { en: 'Share', mr: 'शेअर करा', hi: 'शेयर करें' },
 
   FullDay: { en: 'Full day', mr: 'पूर्ण दिवस', hi: 'पूरा दिन' },

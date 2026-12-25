@@ -1,5 +1,5 @@
 // Worker profile, shift/overtime attendance, past work history, and hiring dialogs.
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { TRADES, TRADE_NAME, type PlaceId, type Site, type SiteId, type Trade, type Worker, toPayday } from '../data'
 import { monthYear } from '../dates'
 import { Icon } from '../Icon'
@@ -163,19 +163,30 @@ export function Attendance({ site }: { site: SiteId }) {
   )
 }
 
-export function Hire() {
-  const { state, open } = useApp()
+/** Stays open after each person, so a whole team goes in one after another. */
+export function Hire({ site }: { site?: SiteId }) {
+  const { state, open, act } = useApp()
+  const [added, setAdded] = useState<string[]>([])
   const [name, setName] = useState('')
   const [trade, setTrade] = useState<Trade>('helper')
-  const [place, setPlace] = useState<PlaceId>('camp')
+  const [place, setPlace] = useState<PlaceId>(() => site ?? ops.sites(state)[0]?.id ?? 'camp')
   const ok = name.trim().length > 1, rate = ops.rupees(ops.ratesOf(state)[trade])
+  const box = useRef<HTMLInputElement>(null)
+  const add = () => {
+    if (!ok) return
+    act(ops.withHire(state, name.trim(), trade, place), true)
+    setAdded([...added, name.trim()])
+    setName('')
+    box.current?.focus()
+  }
   return (
     <>
       <h2>Add a worker</h2>
-      <label className="field"><span>Name</span><input id="hire-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
+      <label className="field"><span>Name</span><input id="hire-name" ref={box} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} autoComplete="off" /></label>
       <TradePick value={trade} set={setTrade} />
-      <Pick label="Starts at" value={place} set={setPlace} options={[['camp', 'Labour camp'], ...ops.sites(state).map((s) => [s.id, s.name] as [PlaceId, string])]} />
-      <Confirm next={ok ? ops.withHire(state, name.trim(), trade, place) : null}>{ok ? `Add ${name.trim()}, ${rate} a day` : 'Enter a name first'}</Confirm>
+      <Pick label="Starts at" value={place} set={setPlace} options={[...ops.sites(state).map((s) => [s.id, s.name] as [PlaceId, string]), ['camp', 'Labour camp']]} />
+      <button className="btn go addone" disabled={!ok} onClick={add}>{ok ? `Add ${name.trim()}, ${rate} a day` : 'Enter a name first'}</button>
+      {added.length > 0 && <p className="note" role="status"><b>{added.length === 1 ? '1 worker added' : `${added.length} workers added`}:</b> {added.join(', ')}. Type the next name, or close this when you're done.</p>}
       <button className="textbtn lone" onClick={() => open({ kind: 'rates' })}>{cap(TRADE_NAME[trade][1])} get {rate} a day. Change</button>
     </>
   )

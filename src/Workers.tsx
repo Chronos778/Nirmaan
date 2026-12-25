@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { HAT, TRADES, TRADE_NAME, type PlaceId, type Trade, type Worker } from './data'
+import { HAT, TRADES, type PlaceId, type Trade, type Worker } from './data'
 import { useT } from './i18n'
 import { Hat } from './Hat'
 import { Icon } from './Icon'
 import * as ops from './ops'
 import { Face } from './SitePhotos'
 import { cap, hour, useApp } from './shared'
+import { WIDE } from './view'
+import { say, tradeWord } from './words'
 
 /** A trade, or one of the two groups the home screen links to. */
 export type WorkerFilter = Trade | 'free' | 'absent' | null
@@ -33,20 +35,34 @@ export function Workers({ start = null }: { start?: WorkerFilter }) {
   )
   const waiting = ops.sites(state).filter((s) => (role !== 'supervisor' || me.sites.includes(s.id)) && !ops.hasReported(state, s.id))
   const sure = all.filter((w) => ops.isIn(state, w) && (ops.whereIs(state, w) === 'camp' || ops.hasReported(state, ops.whereIs(state, w) as string))).length
-  const togglePlace = (p: PlaceId) => setOpened((prev) => ({ ...prev, [p]: !prev[p] }))
+  // On a computer there's room to show a small team without a click.
+  const roomy = all.length <= 30 && window.innerWidth >= WIDE
+  const isOpen = (p: PlaceId) => opened[p] ?? roomy
+  const togglePlace = (p: PlaceId) => setOpened({ ...opened, [p]: !isOpen(p) })
   const countAt = (p: PlaceId) => all.filter((w) => ops.whereIs(state, w) === p).length
+
+  if (!all.length && role !== 'supervisor') return (
+    <div className="paper">
+      <div className="firststep">
+        <div className="hatline">{TRADES.map((tr) => <Hat key={tr} trade={tr} />)}</div>
+        <strong>{say('No workers yet', 'अजून कामगार नाहीत', 'अभी कोई मज़दूर नहीं')}</strong>
+        <p>{say('Add each person once with their trade. Attendance and wages are counted from there.', 'प्रत्येक कामगार एकदा जोडा. हजेरी आणि मजुरी आपोआप मोजली जाते.', 'हर मज़दूर को एक बार जोड़ें। हाज़िरी और मज़दूरी अपने आप गिनी जाती है।')}</p>
+        <button className="btn go" onClick={() => open({ kind: 'hire' })}>{say('Add a worker', 'कामगार जोडा', 'मज़दूर जोड़ें')}</button>
+      </div>
+    </div>
+  )
 
   return (
     <>
       <div className="band">
-        <p className="figure"><b>{sure}</b><span>of {all.length} {all.length === 1 ? 'worker' : 'workers'}<br />confirmed in today</span></p>
+        <p className="figure"><b>{sure}</b><span>{say(`of ${all.length} ${all.length === 1 ? 'worker' : 'workers'}`, `${all.length} पैकी कामगार`, `${all.length} में से मज़दूर`)}<br />{say('confirmed in today', 'आज हजर', 'आज हाज़िर')}</span></p>
         {role !== 'supervisor' && <button className="onsea" onClick={() => open({ kind: 'hire' })}><Icon name="plus" />{t('Add')}</button>}
       </div>
       <div className="paper">
         {waiting.map((s) => (
           <div key={s.id} className="nudge">
-            <p><strong>{s.name} hasn't sent attendance</strong>{countAt(s.id)} {countAt(s.id) === 1 ? 'worker' : 'workers'} to mark</p>
-            <button className="btn small" onClick={() => open({ kind: 'attendance', site: s.id })}>Mark</button>
+            <p><strong>{say(`${s.name} hasn't sent attendance`, `${s.name} ची हजेरी आली नाही`, `${s.name} की हाज़िरी नहीं आई`)}</strong>{say(`${countAt(s.id)} ${countAt(s.id) === 1 ? 'worker' : 'workers'} to mark`, `${countAt(s.id)} कामगारांची हजेरी बाकी`, `${countAt(s.id)} मज़दूरों की हाज़िरी बाकी`)}</p>
+            <button className="btn small" onClick={() => open({ kind: 'attendance', site: s.id })}>{say('Mark', 'लावा', 'लगाएं')}</button>
           </div>
         ))}
         <label className="search">
@@ -55,30 +71,30 @@ export function Workers({ start = null }: { start?: WorkerFilter }) {
         </label>
         <div className="hatrow" role="group" aria-label="Filter by trade">
           {TRADES.map((t) => (
-            <button key={t} aria-pressed={trade === t} aria-label={`${cap(TRADE_NAME[t][1])}, ${all.filter((w) => has(w, t)).length}`} onClick={() => setTrade(trade === t ? null : t)}>
-              <Hat trade={t} /><b>{all.filter((w) => has(w, t)).length}</b><span>{cap(TRADE_NAME[t][1])}</span>
+            <button key={t} aria-pressed={trade === t} aria-label={`${cap(tradeWord(t, true))}, ${all.filter((w) => has(w, t)).length}`} onClick={() => setTrade(trade === t ? null : t)}>
+              <Hat trade={t} /><b>{all.filter((w) => has(w, t)).length}</b><span>{cap(tradeWord(t, true))}</span>
             </button>
           ))}
         </div>
-        {role !== 'supervisor' && (
+        {role !== 'supervisor' && visiblePlaces.filter((p) => p !== 'camp' || countAt(p)).length > 1 && (
           <div className="sitebar" role="group" aria-label="Filter by site">
             <button aria-pressed={placePick === 'all'} onClick={() => setPlacePick('all')}>{t('All')} <span>{all.length}</span></button>
-            {visiblePlaces.map((p) => (
+            {visiblePlaces.filter((p) => p !== 'camp' || countAt(p)).map((p) => (
               <button key={p} aria-pressed={placePick === p} onClick={() => setPlacePick(placePick === p ? 'all' : p)}>
-                {p === 'camp' ? 'Camp' : ops.site(state, p).name} <span>{countAt(p)}</span>
+                {p === 'camp' ? say("Camp", 'कॅम्प', 'कैंप') : ops.site(state, p).name} <span>{countAt(p)}</span>
               </button>
             ))}
           </div>
         )}
-        {only && <button className="filter" onClick={() => setOnly(null)}>{only === 'free' ? 'Free today' : 'Absent today'}<Icon name="close" /></button>}
-        {!shown.length && <p className="empty">{all.length ? 'Nobody matches. Clear the name or the filter.' : role === 'supervisor' ? 'Nobody is at your site today. The office sends people here.' : 'No workers yet. Tap Add to put the first one on the list.'}</p>}
+        {only && <button className="filter" onClick={() => setOnly(null)}>{only === 'free' ? say("Free today", 'आज मोकळे', 'आज खाली') : say("Absent today", 'आज गैरहजर', 'आज गैरहाज़िर')}<Icon name="close" /></button>}
+        {!shown.length && <p className="empty">{all.length ? say("Nobody matches. Clear the name or the filter.", 'कोणी सापडले नाही. नाव किंवा फिल्टर काढा.', 'कोई नहीं मिला। नाम या फ़िल्टर हटाएं।') : say("Nobody is at your site today. The office sends people here.", 'आज तुमच्या साईटवर कोणी नाही. ऑफिस माणसे पाठवते.', 'आज आपकी साइट पर कोई नहीं है। ऑफिस लोग भेजता है।')}</p>}
         <div className="roll compactroll">
           {visiblePlaces.map((p) => (
             <Group
               key={p}
               place={p}
               list={shown.filter((w) => ops.whereIs(state, w) === p)}
-              expanded={filtering || !!opened[p]}
+              expanded={filtering || isOpen(p)}
               onToggle={() => togglePlace(p)}
               hidePay={!money}
             />
@@ -93,7 +109,7 @@ function Group({ place, list, expanded, onToggle, hidePay }: { place: PlaceId; l
   const { state, open } = useApp()
   const t = useT()
   if (!list.length) return null
-  const label = place === 'camp' ? 'Labour camp' : ops.site(state, place).name
+  const label = place === 'camp' ? say("Labour camp", 'कामगार कॅम्प', 'मज़दूर कैंप') : ops.site(state, place).name
   const absent = list.filter((w) => !ops.isIn(state, w)).length
   const unsent = place !== 'camp' && !ops.hasReported(state, place)
   const pay = list.reduce((n, w) => n + ops.weekPay(state, w), 0)
@@ -123,7 +139,7 @@ function Group({ place, list, expanded, onToggle, hidePay }: { place: PlaceId; l
         <div className="siteacc-body">
           {place !== 'camp' && (
             <div className="siteacc-actions">
-              <span className="soft">{list.filter((w) => ops.isIn(state, w)).length} in · {absent} absent</span>
+              <span className="soft">{list.filter((w) => ops.isIn(state, w)).length} {say('in', 'हजर', 'हाज़िर')}, {absent} {t('Absent').toLowerCase()}</span>
               <button className="textbtn" onClick={() => open({ kind: 'attendance', site: place })}>{t('MarkAttendance')}</button>
             </div>
           )}
@@ -134,11 +150,11 @@ function Group({ place, list, expanded, onToggle, hidePay }: { place: PlaceId; l
               const ot = ops.otOf(state, w)
               const here = status !== 'absent'
               const badge = !here
-                ? { text: ops.isLeaving(state, w) ? 'Left' : 'Absent', cls: 'bad' }
+                ? { text: ops.isLeaving(state, w) ? say("Left", 'सोडले', 'चले गए') : t('Absent'), cls: 'bad' }
                 : move
-                  ? { text: `Due ${hour(move.arrives)}`, cls: 'way' }
+                  ? { text: say(`Due ${hour(move.arrives)}`, `${hour(move.arrives)} ला येणार`, `${hour(move.arrives)} पर आएंगे`), cls: 'way' }
                   : (status === 'half' || ot > 0)
-                    ? { text: `${status === 'half' ? 'Half' : ''}${status === 'half' && ot > 0 ? ' · ' : ''}${ot > 0 ? `+${ot}h` : ''}`, cls: 'note' }
+                    ? { text: `${status === 'half' ? t('HalfDay') : ''}${status === 'half' && ot > 0 ? ' · ' : ''}${ot > 0 ? `+${ot}h` : ''}`, cls: 'note' }
                     : null
               return (
                 <li key={w.id}>
@@ -146,7 +162,7 @@ function Group({ place, list, expanded, onToggle, hidePay }: { place: PlaceId; l
                     <Face worker={w} trade={w.trade} />
                     <span className="wmeta">
                       <b>{w.name}</b>
-                      <small>{cap(TRADE_NAME[w.trade][0])}{` · ${hidePay ? `${ops.daysWorked(state, w)} ${ops.daysWorked(state, w) === 1 ? 'day' : 'days'}` : ops.rupees(ops.weekPay(state, w))}`}</small>
+                      <small>{cap(tradeWord(w.trade))}{` · ${hidePay ? `${ops.daysWorked(state, w)} ${say(ops.daysWorked(state, w) === 1 ? 'day' : 'days', 'दिवस', 'दिन')}` : ops.rupees(ops.weekPay(state, w))}`}</small>
                       {badge && <em className={badge.cls}>{badge.text}</em>}
                     </span>
                   </button>

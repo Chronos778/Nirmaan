@@ -9,8 +9,8 @@ npm install
 npm run dev
 ```
 
-- `http://localhost:5173` is the phone app, the main screen.
-- `http://localhost:5173/#office` is the wide view for the office.
+- `http://localhost:5173` is the app.
+- Contractors and office managers get the wide view on a computer and the phone view on a phone. They can switch in the account menu, and `http://localhost:5173/#office` always opens the wide view. Supervisors always get the phone view.
 - `npm run phone` also lets phones on the same wifi open it. Use the "Network" address it prints. If a phone can't reach it, allow Node through the Windows firewall, or put everyone on one phone's hotspot: some venue wifi keeps devices apart.
 - `npm test` checks the rules behind the numbers.
 - `npm run build` makes the site in `dist`. Any static host works. There is no server of our own to run.

@@ -1,9 +1,9 @@
 /* Wide office view */
-.office { --band: var(--on-dark); --band-2: var(--on-dark-2); --band-well: var(--well); --band-act: var(--on-dark); --segment: var(--well); }
-.office .segment { color: var(--on-dark); }
+/* One slim blue bar on top, everything else on a quiet ground. */
+.office { --ground: #f2f4f1; --band: var(--ink); --band-2: var(--ink-2); --band-well: var(--act); --band-act: var(--on-dark); --segment: #e3e7e0; min-height: 100dvh; background: var(--ground); }
+.office .segment { color: var(--ink-2); }
 .office .band { padding: var(--s3) var(--s5) var(--s5); }
 .office .top { position: relative; z-index: 2; display: flex; align-items: center; gap: var(--s8); height: 57px; padding: 0 var(--s6); background: var(--sea); color: var(--on-dark); }
-@media (min-width: 1361px) { .office.on-today .top { background: none; } }
 .office .brand img { border-radius: 8px; box-shadow: 0 0 0 1.500px rgb(255 255 255 / 0.55); }
 .office .brand { display: flex; align-items: center; gap: 11px; font-size: 23px; font-weight: var(--w-title); font-stretch: 116%; letter-spacing: -0.02em; }
 .office .top nav { display: flex; gap: var(--s1); }
@@ -31,7 +31,7 @@
 .job { padding: 14px var(--s4) 10px; font-size: var(--t2); line-height: 1.25; color: var(--ink-2); }
 .job strong { display: block; font-size: var(--t3); color: var(--ink); }
 .alerts { display: grid; gap: 8px; align-content: start; padding: 0 var(--s2); }
-.alert, .unsent, .landing { display: flex; flex-direction: column; min-height: 128px; padding: 11px 10px 10px; border-radius: 12px; background: var(--alert-wash); font-size: var(--t2); line-height: 1.25; color: var(--ink-2); }
+.alert, .unsent, .landing { display: flex; flex-direction: column; padding: 11px 10px 10px; border-radius: 12px; background: var(--alert-wash); font-size: var(--t2); line-height: 1.25; color: var(--ink-2); }
 .alert strong, .landing strong { font-size: var(--t3); line-height: 1.2; color: var(--alert); }
 .unsent, .landing { background: var(--act-wash); }
 .unsent strong, .landing strong { font-size: var(--t3); color: var(--ink); }
@@ -40,7 +40,7 @@
 .landing ~ * { visibility: hidden; }
 .landing.warn { background: var(--alert-wash); }
 .landing.warn strong { color: var(--alert); }
-.alert button, .unsent button { margin-top: auto; min-height: 40px; padding: 8px 10px 5px; border-radius: 20px; background: var(--act); color: var(--on-dark); font-weight: var(--w-strong); text-align: center; line-height: 1.15; }
+.alert button, .unsent button { margin-top: auto; min-height: 36px; padding: 7px 10px 4px; border-radius: 20px; background: var(--act); color: var(--on-dark); font-weight: var(--w-strong); text-align: center; line-height: 1.15; }
 .alert button:hover, .unsent button:hover { background: var(--act-press); }
 .alerts > .textbtn { padding-inline: 10px; }
 .alert > :nth-last-child(2), .unsent > :nth-last-child(2) { margin-bottom: 9px; }
@@ -77,10 +77,10 @@
 /* Tray: cash, or the person you picked up */
 .tray { position: sticky; bottom: 12px; z-index: 4; display: flex; align-items: center; gap: var(--s6); margin: 0 14px 12px; min-height: 76px; padding: 12px var(--s5); border-radius: 24px; background: var(--ink); color: var(--on-dark); box-shadow: var(--lift-high); }
 .tray :focus-visible { outline-color: var(--place); }
-.who { display: flex; align-items: center; gap: var(--s4); flex: none; }
-.who .hat { width: 60px; height: 40px; }
-.who strong { display: block; font-size: var(--t4); line-height: 1.15; }
-.who span { font-size: var(--t2); color: var(--on-dark-2); }
+.tray .who { display: flex; align-items: center; gap: var(--s4); flex: none; width: auto; height: auto; overflow: visible; border-radius: 0; background: none; }
+.tray .who .hat { width: 60px; height: 40px; }
+.tray .who strong { display: block; font-size: var(--t4); line-height: 1.15; }
+.tray .who span { font-size: var(--t2); color: var(--on-dark-2); }
 .sendto { display: flex; flex: 1; gap: var(--s2); }
 .sendto button { flex: 1 1 0; padding: 9px 14px 6px; border-radius: 14px; background: rgb(255 255 255 / 0.1); line-height: 1.2; }
 .sendto button:hover { background: rgb(255 255 255 / 0.18); }
@@ -103,10 +103,10 @@
 .cash .low strong { color: var(--alert-soft); }
 
 /* Other pages share the phone's screens, laid out wide */
-.office .page { max-width: none; min-height: calc(100dvh - 57px); overflow: visible; background: linear-gradient(var(--sea) 0 220px, var(--land) 220px); padding: 0 var(--s6) 60px; }
-.office .page > * { max-width: 1160px; margin-inline: auto; }
-.office .page h1 { padding: var(--s5) var(--s5) 0; font-size: 34px; line-height: 1.1; font-weight: var(--w-title); color: var(--on-dark); }
-.office .page .paper { border-radius: var(--r-sheet); box-shadow: var(--lift); padding: var(--s6) var(--s8) var(--s8); min-height: 0; }
+.office .page { max-width: none; min-height: calc(100dvh - 57px); overflow: visible; background: var(--ground); padding: 0 var(--s6) var(--s6); }
+.office .page > * { max-width: 1440px; margin-inline: auto; }
+.office .page h1 { padding: var(--s5) var(--s5) 0; font-size: 30px; line-height: 1.2; font-weight: var(--w-title); letter-spacing: -0.015em; }
+.office .page .paper { border-radius: var(--r-card); box-shadow: 0 0 0 1px var(--hairline), 0 1px 2px rgb(23 33 31 / 0.06); padding: var(--s6) var(--s8) var(--s8); min-height: 0; }
 .office .toast { position: fixed; left: 50%; right: auto; bottom: var(--s6); width: 440px; transform: translateX(-50%); animation: none; }
 @media (min-width: 900px) {
   .office .band.stack { grid-template-columns: 1fr 420px; align-items: center; }
@@ -138,8 +138,16 @@
 .office .cashband .onsea { justify-self: end; }
 .office .cashchart { max-width: 460px; }
 
-.office .calendar { max-width: 760px; }
 .office .calbar .onsea { background: var(--act); color: var(--on-dark); }
 .office .calbar .segment { background: var(--surface-3); color: var(--ink); max-width: 300px; }
 .office .calbar { justify-content: space-between; }
-.office .p-calendar h1 { max-width: 760px; padding: var(--s5) 4px; }
+.office .p-calendar h1 { padding-bottom: var(--s5); }
+@media (min-width: 1000px) {
+  .office .monthview { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+  .office .monthview .month button { height: 64px; padding-top: 8px; }
+  .office .monthview .agenda { padding-top: var(--s3); }
+  .office .monthview .calfilter { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; }
+}
+/* Below this the date gives way to the page names. Being offline still shows as its own notice. */
+@media (max-width: 1240px) { .office .when { display: none; } .office .langmini { margin-left: auto; } }
+@media (max-width: 1100px) { .office .top { gap: var(--s4); padding-inline: var(--s4); } .office .top nav button { padding-inline: 8px; } .office .top .mebtn { margin-left: 0; } }

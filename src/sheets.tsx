@@ -39,7 +39,7 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
     case 'stop': return <Stop site={sheet.site} />
     case 'start': return <Start />
     case 'spot': return <SpotSheet key={sheet.site} site={sheet.site} />
-    case 'hire': return <Hire />
+    case 'hire': return <Hire site={sheet.site} />
     case 'todo': return <TodoSheet />
     case 'photos': return <PhotoSheet key={JSON.stringify(sheet.of)} of={sheet.of} />
     case 'date': return <AddDate date={sheet.date} />

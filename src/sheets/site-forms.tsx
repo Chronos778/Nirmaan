@@ -134,7 +134,7 @@ export function Start() {
   const [need, setNeed] = useState(() => Object.fromEntries(TRADES.map((t) => [t, 0])) as Record<Trade, number>)
   const [use, setUse] = useState<Record<Item, number>>({ cement: 0, steel: 0, blocks: 0 })
   const [truck, setTruck] = useState(2)
-  const title = name.trim()
+  const title = name.trim() && cap(name.trim())
   const used = ITEMS.filter((i) => use[i])
   const { spot, problem } = readSpot(where)
   const missing = title.length < 2 ? 'Enter a name first' : ops.sites(state).some((s) => s.name.toLowerCase() === title.toLowerCase()) ? 'That name is already used'
@@ -153,11 +153,11 @@ export function Start() {
             {Object.entries(KIND_NAME).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
           </select>
         </label>
-        <label className="field"><span>Nearest station</span>
+        {(!spot || nearLine(spot)) && <label className="field"><span>Nearest station</span>
           <select value={stop} onChange={(e) => { setStop(e.target.value); if (!spot || nearLine(spot)) setWhere('') }}>
             {STOPS.map(([n]) => <option key={n}>{n}</option>)}
           </select>
-        </label>
+        </label>}
       </div>
       <SpotPick optional station={stop} sign={<span className="plate">{title || 'New site'}</span>} text={where} set={(t) => {
         setWhere(t)
