@@ -12,6 +12,7 @@ import { Sites } from './Sites'
 import { Stock } from './Stock'
 import { Money } from './Money'
 import './phone.css'
+import './phone-views.css'
 
 export const TABS = ['Today', 'Workers', 'Sites', 'Stock', 'Money'] as const
 /** The calendar is a full page opened from Home, not a sixth tab. */

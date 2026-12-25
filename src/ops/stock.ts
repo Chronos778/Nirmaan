@@ -1,0 +1,116 @@
+// Material inventory runways, inter-site transfers, deliveries, and daily site report mutators.
+import { ITEM_NAME, RULES, TRADE_NAME, type Item, type PlaceId, type Site, type SiteId, type Spot, type Trade, type Worker } from '../data'
+import { shortDate } from '../dates'
+import { add, count, dateLabel, newId, qty, railMin, rupees, site, sites, workday, type AttendanceStatus, type Mark, type State } from './core'
+import { everyone, hasReported, otOf, person, statusOf, stopped, whereIs } from './people'
+import { payments } from './finance'
+
+// Stock
+
+export function stockAt(state: State, id: SiteId, item: Item) {
+  const base = site(state, id).stock[item]
+  if (!base) return null
+  const stop = stopped(state, id)
+  let { have, days } = base
+  let today = stop ? 0 : base.perDay
+  for (const a of state) {
+    for (const t of a.transfers) if (t.item === item) have += (t.to === id ? t.qty : 0) - (t.from === id ? t.qty : 0)
+    if (a.delivery?.site === id && a.delivery.item === item) days += a.delivery.days
+    if (a.used?.site === id && a.used.item === item) today = a.used.qty
+    if (a.bought?.site === id && a.bought.item === item) have += a.bought.qty
+  }
+  days = Math.max(0, days)
+  // Days after today when a stopped site uses nothing.
+  const idle = Math.max(0, (stop?.days ?? 0) - 1)
+  const wanted = today + base.perDay * Math.max(0, days - 1 - idle)
+  return {
+    have, days, today, perDay: base.perDay,
+    truck: workday(days),
+    /** Working days the stock lasts, counting today as the first. */
+    lasts: have < today ? have / today : 1 + idle + (have - today) / base.perDay,
+    short: Math.max(0, wanted - have),
+    extra: Math.max(0, have - wanted),
+  }
+}
+
+/** Nearest site that can give this much and still last until its own truck. */
+export function stockSource(state: State, to: SiteId, item: Item) {
+  const short = stockAt(state, to, item)?.short ?? 0
+  return sites(state).filter((s) => s.id !== to && hasReported(state, s.id) && (stockAt(state, s.id, item)?.extra ?? 0) >= short)
+    .sort((a, b) => Math.abs(a.railMin - railMin(state, to)) - Math.abs(b.railMin - railMin(state, to)))[0]
+}
+
+const load = (n: number, item: Item) => `${qty(n, item)}${item === 'cement' ? ' of cement' : item === 'steel' ? ' of steel' : ''}`
+export const withStock = (state: State, from: SiteId, to: SiteId, item: Item, n: number) =>
+  add(state, `${load(n, item)} to ${site(state, to).name}`, { transfers: [{ item, from, to, qty: n, cost: RULES.tempoTrip }] })
+/** New material at a site. What was paid for it on the spot leaves the bank today. */
+export const withBought = (state: State, id: SiteId, item: Item, n: number, amount: number) =>
+  add(state, `${load(n, item)} arrived at ${site(state, id).name}`,
+    { bought: { site: id, item, qty: n }, ...(amount ? { expense: { site: id, kind: 'Material', amount } } : {}) })
+
+// Things that get reported
+
+export function withAttendance(state: State, id: SiteId, present: Record<number, boolean>, statusMap?: Record<number, AttendanceStatus>): State {
+  const crew = everyone(state).filter((w) => whereIs(state, w) === id)
+  const targetStatus = (w: Worker): AttendanceStatus => {
+    if (statusMap?.[w.id]) return statusMap[w.id]
+    const prev = statusOf(state, w)
+    const wantIn = present[w.id] ?? (prev !== 'absent')
+    if (!wantIn) return 'absent'
+    // Preserve an existing half-day mark when the site roll simply keeps the worker marked in.
+    return prev === 'half' ? 'half' : 'full'
+  }
+  const marks: Mark[] = crew
+    .map((w) => ({ w, nextStatus: targetStatus(w) }))
+    .filter(({ w, nextStatus }) => nextStatus !== statusOf(state, w))
+    .map(({ w, nextStatus }) => ({ workerId: w.id, present: nextStatus !== 'absent', status: nextStatus, otHours: nextStatus === 'absent' ? 0 : otOf(state, w) }))
+  const here = crew.filter((w) => targetStatus(w) !== 'absent').length
+  return add(state, `${site(state, id).name} attendance, ${here} of ${crew.length} in`, { marks, reported: id })
+}
+export const withMark = (state: State, id: number, present: boolean) =>
+  add(state, `${person(state, id).name} marked ${present ? 'in' : 'absent'}`, { marks: [{ workerId: id, present, status: present ? 'full' : 'absent', otHours: 0 }] })
+export const withMarkDetail = (state: State, id: number, status: AttendanceStatus, otHours = 0) => {
+  const ot = status === 'absent' ? 0 : Math.max(0, Math.min(12, otHours))
+  const desc = status === 'half' ? 'half day' : status === 'full' ? 'full day' : 'absent'
+  return add(state, `${person(state, id).name} marked ${desc}${ot ? ` + ${ot}h OT` : ''}`, { marks: [{ workerId: id, present: status !== 'absent', status, otHours: ot }] })
+}
+export const withNeed = (state: State, id: SiteId, trade: Trade, more: number) =>
+  add(state, `${site(state, id).name} needs ${count(Math.abs(more), trade).replace(' ', more > 0 ? ' more ' : ' fewer ')}`, { need: { site: id, trade, more } })
+const dayCount = (n: number) => `${Math.abs(n)} day${Math.abs(n) === 1 ? '' : 's'}`
+/** Moves a truck later, or earlier when the days are below zero. */
+export const withDelay = (state: State, id: SiteId, item: Item, days: number) =>
+  add(state, `${ITEM_NAME[item]} for ${site(state, id).name} ${dayCount(days)} ${days < 0 ? 'early' : 'late'}`, { delivery: { site: id, item, days } })
+export const withUse = (state: State, id: SiteId, item: Item, n: number) =>
+  add(state, `${site(state, id).name} used ${qty(n, item)} today`, { used: { site: id, item, qty: n } })
+/** Moves a payment later, or earlier when the days are below zero. */
+export const withLatePayment = (state: State, id: string, days: number) =>
+  add(state, `${payments(state).find((c) => c.id === id)!.what} moved ${dayCount(days)} ${days < 0 ? 'earlier' : 'later'}`, { payment: { id, days } })
+/** Settles all or part of a scheduled bill/payment today. */
+export const withBillPaid = (state: State, id: string, amount: number) => {
+  const p = payments(state).find((c) => c.id === id)!
+  const capped = Math.min(Math.abs(p.amount), Math.max(1, Math.round(amount)))
+  return add(state, `${p.what}, ${rupees(capped)} ${p.amount < 0 ? 'paid' : 'received'} today`, { billPaid: { id, amount: capped } })
+}
+/** Money nobody planned for: out when the amount is below zero, in when it is above. */
+export const withBill = (state: State, what: string, amount: number, inDays: number, id?: SiteId) =>
+  add(state, `${what}, ${rupees(Math.abs(amount))} ${amount < 0 ? 'to pay' : 'coming in'} ${dateLabel(inDays).replace('Today', 'today')}`,
+    { bill: { id: `bill${newId()}`, what, amount, inDays, site: id } })
+export const withStop = (state: State, id: SiteId, why: string, days: number) =>
+  add(state, `${site(state, id).name} ${days ? `stopped for ${dayCount(days)}, ${why.toLowerCase()}` : 'started again'}`, { stop: { site: id, why, days } })
+export function withSite(state: State, s: Pick<Site, 'name' | 'kind' | 'project' | 'railMin' | 'stop' | 'spot' | 'need' | 'finish' | 'budget' | 'stock'>): State {
+  const opened: Site = {
+    ...s, id: `site${newId()}`, marathi: '', today: 'Setting up', attendance: { by: '', at: '' },
+    workDone: 0, planned: 0, stages: [], spent: 0, received: 0,
+  }
+  return add(state, `New site, ${s.name}`, { opened })
+}
+export const withSpot = (state: State, id: SiteId, at: Spot) =>
+  add(state, `${site(state, id).name} location set`, { spot: { site: id, at } })
+export const withExpense = (state: State, id: SiteId, kind: string, amount: number) =>
+  add(state, `${kind} for ${site(state, id).name}, ${rupees(amount)}`, { expense: { site: id, kind, amount } })
+export const withEvent = (state: State, date: string, title: string, id?: SiteId) =>
+  add(state, `${title}, ${shortDate(date)}`, { event: { date, title, site: id } })
+export const withProgress = (state: State, id: SiteId, done: number) =>
+  add(state, `${site(state, id).name} is ${done}% built`, { progress: { site: id, done } })
+export const withHire = (state: State, name: string, trade: Trade, place: PlaceId): State =>
+  add(state, `${name} joined as ${TRADE_NAME[trade][0]}`, { hired: [{ id: newId(), name, trade, place, present: true, daysThisWeek: 1 }] })
