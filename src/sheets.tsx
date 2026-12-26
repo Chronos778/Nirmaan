@@ -12,6 +12,7 @@ import { Place } from './sheets/site'
 import { AddDate, Buy, Late, Need, Progress, Start, StockSheet, Stop, Work } from './sheets/site-forms'
 import { Attendance, Hire, Person, Who } from './sheets/people'
 import { BankSheet, Bill, Expense, Payment, RatesSheet } from './sheets/money'
+import { CallsSheet } from './sheets/CallsSheet'
 import { WhatsAppSheet } from './sheets/WhatsAppSheet'
 import { DataSheet, Preview, Report, SummarySheet } from './sheets/report'
 
@@ -58,6 +59,7 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
     case 'account': return <AccountSheet />
     case 'summary': return <SummarySheet />
     case 'whatsapp': return <WhatsAppSheet />
+    case 'calls': return <CallsSheet />
     case 'preview': return <Preview title={sheet.title} next={sheet.next} cta={sheet.cta} />
     case 'cash': return <><h2>Cash coming up</h2><CashAlert /><CashSteps /></>
   }

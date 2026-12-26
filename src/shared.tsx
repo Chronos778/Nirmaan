@@ -40,6 +40,7 @@ export type Sheet =
   | { kind: 'data' }
   | { kind: 'summary' }
   | { kind: 'whatsapp' }
+  | { kind: 'calls' }
   | { kind: 'preview'; title: string; next: ops.State; cta: string }
 
 interface AppValue extends Shared {
