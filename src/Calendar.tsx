@@ -60,7 +60,16 @@ function Month({ events }: { events: CalEvent[] }) {
       <div>
       <div className="monthbar">
         <button className="round" aria-label="Previous month" disabled={month <= first} onClick={() => go(addMonths(month, -1))}><Icon name="back" /></button>
-        <h2 aria-live="polite">{monthName(month)}</h2>
+        <div className="monthhead">
+          <h2 aria-live="polite">{monthName(month)}</h2>
+          {month !== TODAY.slice(0, 7) && (
+            <button className="monthjump" onClick={() => { setMonth(TODAY.slice(0, 7)); setDay(TODAY); setNext7(false) }}>
+              {month > TODAY.slice(0, 7) && <Icon name="back" />}
+              <span>{say(`Back to today, ${shortDate(TODAY)}`, `आजकडे परत, ${shortDate(TODAY)}`, `आज पर लौटें, ${shortDate(TODAY)}`)}</span>
+              {month < TODAY.slice(0, 7) && <Icon name="next" />}
+            </button>
+          )}
+        </div>
         <button className="round" aria-label="Next month" disabled={month >= last} onClick={() => go(addMonths(month, 1))}><Icon name="next" /></button>
       </div>
       <div className="weekdays" aria-hidden="true">{monthGrid(month).slice(0, 7).map((d) => <span key={d}>{dayName(d)}</span>)}</div>

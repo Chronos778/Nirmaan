@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { DATASET_NAME, toPayday, ITEMS, ITEM_NAME, TRADES, TRADE_NAME, type SiteId, type Trade } from './data'
-import { useT } from './i18n'
+import { LANG_SHORT, setLang, useLang, useT, type Lang } from './i18n'
 import { calendar } from './events'
 import { comingSoon, eventSheet } from './Calendar'
 import { amountOf, dayLabel, dayName, dayWord, itemWord, people as crew, phrase, say, tradeWord } from './words'
@@ -93,6 +93,7 @@ export function Today({ showWorkers, showCalendar }: { showWorkers: (f: WorkerFi
   const { state, open, role, me } = useApp()
   const sites = useSites()
   const t = useT()
+  const lang = useLang()
   const [find, setFind] = useState('')
   const only = role === 'supervisor' ? me.sites : undefined, onlySite = only?.length === 1 ? only[0] : undefined
   const todo = todoList(state, only)
@@ -108,10 +109,17 @@ export function Today({ showWorkers, showCalendar }: { showWorkers: (f: WorkerFi
 
   return (
     <main className="page home">
-      <label className="search">
-        <Icon name="search" />
-        <input type="search" id="find-any" placeholder={t('SearchAny')} aria-label={t('SearchAny')} value={find} onChange={(e) => setFind(e.target.value)} />
-      </label>
+      <div className="searchrow">
+        <label className="search">
+          <Icon name="search" />
+          <input type="search" id="find-any" placeholder={t('SearchAny')} aria-label={t('SearchAny')} value={find} onChange={(e) => setFind(e.target.value)} />
+        </label>
+        <div className="langmini phone-lang" role="group" aria-label={t('Language')}>
+          {(['en', 'mr', 'hi'] as Lang[]).map((l) => (
+            <button key={l} aria-pressed={lang === l} onClick={() => setLang(l)}>{LANG_SHORT[l]}</button>
+          ))}
+        </div>
+      </div>
       {find.trim() ? <Results text={find.trim().toLowerCase()} /> : !sites.length ? <NoSites /> : (
         <>
           <div className="shortcuts">{quick.map(([icon, label, to]) => <button key={label} onClick={() => (to ? open(to) : showCalendar())}><i><Icon name={icon} /></i>{label}</button>)}</div>

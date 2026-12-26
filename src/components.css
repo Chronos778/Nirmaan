@@ -339,6 +339,32 @@
   .office .firststep:has(img) .btn { grid-column: 2; margin-top: var(--s6); }
 }
 
+/* Phone 1-tap language pill beside search, Person attendance above fold */
+.searchrow {
+  position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 8px;
+  margin: 0 calc(var(--s4) * -1); padding: 4px var(--s4) 8px; background: var(--surface);
+}
+.searchrow > .search { flex: 1; min-width: 0; }
+.searchrow > .search input {
+  height: 44px; border-color: transparent; border-radius: 14px;
+  box-shadow: 0 0 0 1px var(--hairline), 0 3px 12px rgb(23 33 31 / 0.09);
+}
+.searchrow > .search .icon { top: 10px; color: var(--act); }
+.langmini.phone-lang { background: var(--surface-2); border: 1px solid var(--hairline); padding: 2px; }
+.langmini.phone-lang button { color: var(--ink-2); min-height: 36px; padding: 2px 8px 0; }
+.langmini.phone-lang button[aria-pressed='true'] { background: var(--ink); color: var(--on-dark); }
+.person-att { padding-top: var(--s4); }
+.person-att h3 { margin-bottom: 6px; }
+.monthhead { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.monthjump {
+  display: inline-flex; align-items: center; gap: 3px; min-height: 26px; padding: 1px 10px 0;
+  border: 1px solid color-mix(in srgb, var(--act) 22%, transparent); border-radius: var(--r-full);
+  background: var(--act-wash); color: var(--act); font-size: var(--t1); font-weight: var(--w-strong); line-height: 1; white-space: nowrap;
+}
+.monthjump:hover { background: color-mix(in srgb, var(--act) 14%, var(--surface)); }
+.monthjump .icon { width: 13px; height: 13px; stroke-width: 2.5; }
+.calfilter button { padding-inline: 11px; height: 38px; }
+
 .setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; padding-top: 16px; }
 .setup button { display: flex; align-items: center; gap: 16px; width: 100%; height: 100%; padding: 20px 24px; border-radius: var(--r-card); background: var(--surface); box-shadow: 0 1px 2px rgb(23 33 31 / 0.08); font-size: var(--t2); line-height: 1.35; color: var(--ink-2); transition: background-color 0.15s var(--ease); }
 .setup button:hover { background: var(--surface-2); }

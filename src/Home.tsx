@@ -66,6 +66,9 @@ export function Home(links: Links) {
       <div className="pagehead">
         <h1>{t('Today')}</h1>
         <div className="boardtools">
+        {role !== 'supervisor' && issueCount === 0 && (
+          <span className="runwaypill ok">{t('AllSorted')}</span>
+        )}
         {role !== 'supervisor' && issueCount > 0 && issueCount < siteCount && (
           <div className="boardfilter" role="group" aria-label="Filter board sites">
             <button aria-pressed={!issuesOnly} onClick={() => setIssuesOnly(false)}>{t('AllSites')} <span>{siteCount}</span></button>

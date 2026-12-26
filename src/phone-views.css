@@ -6,7 +6,7 @@
 .calbar { display: flex; align-items: center; gap: 10px; padding-top: 6px; }
 .calbar .segment { flex: 1; }
 .calbar .segment button { min-height: 38px; }
-.monthbar { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
+.monthbar { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; margin-top: 14px; }
 .monthbar .round { margin: 0; }
 .monthbar .round:disabled { opacity: 0.35; }
 .monthbar h2 { font-size: var(--t4); line-height: 1.2; font-weight: var(--w-title); }
