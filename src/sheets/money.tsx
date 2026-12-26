@@ -47,7 +47,9 @@ export function Bill() {
       const code = e instanceof Problem ? e.code : ''
       setTrouble(code === 'offline' ? say('No connection. Try again when you have signal, or type it in.', 'नेटवर्क नाही. नंतर पुन्हा प्रयत्न करा किंवा स्वतः भरा.', 'नेटवर्क नहीं है। बाद में फिर कोशिश करें या खुद भरें।')
         : code === 'busy' ? say('Too many scans just now. Wait a minute, or type it in.', 'सध्या खूप स्कॅन झाले. थोडे थांबा किंवा स्वतः भरा.', 'अभी बहुत स्कैन हुए। थोड़ा रुकें या खुद भरें।')
-          : say("The bill couldn't be read. Take a clearer photo, or type it in.", 'बिल वाचता आले नाही. स्पष्ट फोटो घ्या किंवा स्वतः भरा.', 'बिल पढ़ा नहीं गया। साफ़ फोटो लें या खुद भरें।'))
+          : code === 'not_set_up' ? say('Bill scanning is not turned on for this server yet. Type the bill in below.', 'बिल स्कॅनिंग सध्या सुरू नाही. खाली स्वतः भरा.', 'बिल स्कैनिंग अभी चालू नहीं है। नीचे खुद भरें।')
+            : code === 'not_allowed' ? say('Only the office can scan bills.', 'फक्त ऑफिस बिल स्कॅन करू शकते.', 'सिर्फ़ ऑफ़िस बिल स्कैन कर सकता है।')
+              : say("The bill couldn't be read. Take a clearer photo, or type it in.", 'बिल वाचता आले नाही. स्पष्ट फोटो घ्या किंवा स्वतः भरा.', 'बिल पढ़ा नहीं गया। साफ़ फोटो लें या खुद भरें।'))
     }
     setBusy(false)
   }

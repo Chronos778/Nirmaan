@@ -227,6 +227,8 @@ function upsertHistory(companyId: string, snap: DaySnap): DaySnap[] {
   return next
 }
 
+interface ClosedDay { day: string; closedAt: string; headcount: number; spent: number | null; bank: number | null }
+
 function HistorySection() {
   const { state, company, money } = useApp()
   const sites = ops.sites(state)
@@ -235,9 +237,18 @@ function HistorySection() {
   const totalSpent = sites.reduce((n, s) => n + ops.project(state, s.id).today, 0)
   const todaySnap: DaySnap = { date: TODAY, headcount: totalIn, wages: totalWages, spentToday: totalSpent, changes: state.length }
   const [days, setDays] = useState<DaySnap[]>(() => [todaySnap, ...readHistory(company.id).filter((d) => d.date !== TODAY)].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30))
+  const [closed, setClosed] = useState<ClosedDay[]>([])
   useEffect(() => {
     setDays(upsertHistory(company.id, { date: TODAY, headcount: totalIn, wages: totalWages, spentToday: totalSpent, changes: state.length }))
   }, [company.id, totalIn, totalWages, totalSpent, state.length])
+  useEffect(() => {
+    let active = true
+    // Use server-closed days when the optional RPC migration is applied.
+    call<ClosedDay[]>('get_closed_days', { p_limit: 14 })
+      .then((rows) => { if (active && Array.isArray(rows)) setClosed(rows) })
+      .catch(() => { /* migration not deployed yet; keep local daily snapshots */ })
+    return () => { active = false }
+  }, [company.id])
   const pastMonths = sites.flatMap((s) => (s.history ?? []).map((m) => ({ site: s.name, ...m }))).sort((a, b) => b.month.localeCompare(a.month))
   return (
     <section className="part">
@@ -250,6 +261,19 @@ function HistorySection() {
           </div></li>
         ))}
       </ul>
+      {closed.length > 0 && (
+        <details className="how">
+          <summary>{say(`Closed days synced (${closed.length})`, `बंद केलेले दिवस (${closed.length})`, `बंद किए गए दिन (${closed.length})`)}</summary>
+          <ul className="list">
+            {closed.map((c) => (
+              <li key={c.day}><div>
+                <span className="main"><b>{c.day}</b><span>{c.headcount} {say('workers in', 'कामगार हजर', 'मज़दूर हाज़िर')}</span></span>
+                {money && c.spent !== null && <span className="end">{ops.rupees(c.spent)}{c.bank !== null && <em>{say('Bank', 'बँक', 'बैंक')} {ops.rupees(c.bank)}</em>}</span>}
+              </div></li>
+            ))}
+          </ul>
+        </details>
+      )}
       {pastMonths.length > 0 && (
         <details className="how">
           <summary>{say(`Past months (${pastMonths.length})`, `मागील महिने (${pastMonths.length})`, `पिछले महीने (${pastMonths.length})`)}</summary>
