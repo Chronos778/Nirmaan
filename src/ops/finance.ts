@@ -46,6 +46,11 @@ export function project(state: State, id: SiteId) {
   const received = s.received
     + own.reduce((n, p) => n + (p.inDays === 0 ? Math.max(0, p.amount) : 0), 0)
     + settledOwn.reduce((n, p) => n + Math.max(0, p.amount), 0)
+  const earnedValue = s.budget * (done / 100)
+  // Textbook EVM (PMI/PMBOK): EAC = BAC / CPI = spent / (done/100). Guarded at 10% built so early mobilization deposits don't distort the forecast.
+  const canForecast = done >= 10 && spent > 0
+  const cpi = canForecast ? earnedValue / spent : null
+  const projectedCost = canForecast ? (spent / done) * 100 : null
   return {
     done, spent, spentPct, received,
     /** Site bills due today and not marked paid yet. Counted in today. */
@@ -55,8 +60,12 @@ export function project(state: State, id: SiteId) {
     /** Site-assigned bills committed for upcoming days (included in spent, not in today). */
     committed,
     behind: s.planned - done,
+    /** Cost Performance Index (EV / AC) once at least 10% built. Above 1.0 is under budget. */
+    cpi,
+    /** Estimate at Completion (EAC = BAC / CPI = spent / (done/100)), guarded at 10% built. */
+    projectedCost,
     /** Where the money ends up if the rest costs the same per percent as the work so far. */
-    overBudget: done > 0 ? (spent / done) * 100 - s.budget : 0,
+    overBudget: projectedCost !== null ? projectedCost - s.budget : 0,
     /** Our own money in the project until the client pays. */
     ownMoney: Math.max(0, spent - received),
   }

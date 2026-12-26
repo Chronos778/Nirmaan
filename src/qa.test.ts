@@ -213,3 +213,17 @@ test('QA: worker phone edits and bulk call-absent replies persist cleanly throug
   expect(ops.statusOf(settled, ops.person(settled, id))).toBe('absent')
   expect(ops.statusOf(settled, ops.person(settled, wid('Santosh Gupta')))).toBe('absent')
 })
+
+test('QA: projected final cost (EAC) and CPI match PMI EVM and hide below 10% built', () => {
+  const s = ops.withProgress([], 'virar', 50)
+  const p = ops.project(s, 'virar')
+  expect(p.projectedCost).toBeCloseTo(p.spent / 0.5, 2)
+  expect(p.cpi).toBeCloseTo((ops.site(s, 'virar').budget * 0.5) / p.spent, 6)
+  expect(p.overBudget).toBeCloseTo(p.projectedCost! - ops.site(s, 'virar').budget, 2)
+
+  const early = ops.withProgress([], 'virar', 5)
+  const pe = ops.project(early, 'virar')
+  expect(pe.projectedCost).toBeNull()
+  expect(pe.cpi).toBeNull()
+  expect(pe.overBudget).toBe(0)
+})

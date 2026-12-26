@@ -93,6 +93,16 @@ export function Place({ place }: { place: PlaceId }) {
         <HandoverAction site={place} />
         {money && <p className="line"><span>{say('Wages today', 'आजची मजुरी', 'आज की मज़दूरी')}</span><b>{ops.rupees(ops.wagesAt(state, place))}</b></p>}
         {money && <p className="line"><span>{say('All costs added today', 'आजचा एकूण खर्च', 'आज का कुल खर्च')}</span><b>{ops.rupees(p.today)}</b></p>}
+        {money && (
+          <p className="line">
+            <span>{say('Projected final cost (EAC)', 'अंदाजे एकूण खर्च (EAC)', 'अनुमानित कुल लागत (EAC)')}</span>
+            <b className={p.overBudget > 0 ? 'bad' : p.projectedCost !== null ? 'ok' : 'soft'}>
+              {p.projectedCost !== null
+                ? `${ops.crore(p.projectedCost)}${p.cpi !== null ? ` · CPI ${p.cpi.toFixed(2)}` : ''}`
+                : say('Available at 10% built', '10% कामानंतर उपलब्ध', '10% काम के बाद उपलब्ध')}
+            </b>
+          </p>
+        )}
         {office && <button className="textbtn lone" onClick={() => open({ kind: 'editsite', site: place })}>{say('Edit or remove this site', 'साईट बदला किंवा काढा', 'साइट बदलें या हटाएँ')}</button>}
       </section>
     </>

@@ -186,7 +186,13 @@ export function Money() {
                         <small>
                           {ops.rupees(p.today)} {say('today', 'आज', 'आज')}{p.committed > 0 ? `, ${ops.rupees(p.committed)} ${say("upcoming bills", 'येणारी बिले', 'आने वाले बिल')}` : ''}
                           {', '}
-                          <em className={over ? 'bad' : 'ok'}>{over ? say(`${ops.crore(p.overBudget)} over at this pace`, `या गतीने ${ops.crore(p.overBudget)} जास्त`, `इस गति से ${ops.crore(p.overBudget)} ज़्यादा`) : say("on budget", 'बजेटमध्ये', 'बजट में')}</em>
+                          <em className={over ? 'bad' : p.projectedCost !== null ? 'ok' : 'soft'}>
+                            {p.projectedCost === null
+                              ? say('forecast at 10% built', '10% नंतर अंदाज', '10% पर अनुमान')
+                              : over
+                                ? say(`EAC ${ops.crore(p.projectedCost)} (${ops.crore(p.overBudget)} over, CPI ${p.cpi!.toFixed(2)})`, `अंदाजे ${ops.crore(p.projectedCost)} (${ops.crore(p.overBudget)} जास्त)`, `अनुमान ${ops.crore(p.projectedCost)} (${ops.crore(p.overBudget)} ज़्यादा)`)
+                                : say(`EAC ${ops.crore(p.projectedCost)} (on budget, CPI ${p.cpi!.toFixed(2)})`, `अंदाजे ${ops.crore(p.projectedCost)} (बजेटमध्ये)`, `अनुमान ${ops.crore(p.projectedCost)} (बजट में)`)}
+                          </em>
                         </small>
                       </span>
                     </button>
@@ -234,7 +240,7 @@ export function Money() {
           <p>A project's spending is what was recorded up to last night, plus today's pay for the people working there and any other cost added today. Future bills assigned to a site count in total spent and appear separately as upcoming bills. People at the camp are paid by the company, not a project.</p>
           <p>Moving a worker costs {ops.rupees(ops.costsOf(state).travelShort)} for up to 30 minutes of travel, {ops.rupees(ops.costsOf(state).travelLong)} up to two and a half hours, and about ₹0.90 a minute on longer journeys, rounded to ₹50. A worker covering a better-paid trade gets that trade's rate for the day.</p>
           <p>Sending stock costs one tempo trip, {ops.rupees(ops.costsOf(state).tempoTrip)}. Expenses, moves and trips are added to the site that receives them.</p>
-          <p>Finishing cost assumes the rest of the work costs the same per percent as the work done so far.</p>
+          <p>Projected final cost uses standard Earned Value Management (PMI/PMBOK): Earned Value EV = budget × (% built ÷ 100), Cost Performance Index CPI = EV ÷ spent, and Estimate at Completion EAC = budget ÷ CPI = spent ÷ (% built ÷ 100). Hidden until a site reaches 10% built so early mobilization deposits don't skew the forecast.</p>
         </details>
       </div>
     </>
