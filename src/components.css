@@ -439,3 +439,6 @@ select:focus-visible { outline: 3px solid var(--act); outline-offset: -1px; bord
 .field select { display: block; width: 100%; }
 .sitefields select { width: 100%; }
 .register select { height: 44px; width: 8.5rem; flex: none; }
+
+/* A long press counts up; it must not select text or open the phone menu. */
+.stepper button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }

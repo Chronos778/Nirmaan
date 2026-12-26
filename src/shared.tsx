@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { TRADES, TRADE_NAME, type Item, type PlaceId, type SiteId, type Trade } from './data'
 import { Hat } from './Hat'
 import { useT } from './i18n'
@@ -144,12 +144,35 @@ export function Pick<T extends string>({ label, value, set, options }: { label: 
 /** `show` replaces the number, such as with the day it stands for. */
 export function Stepper({ label, value, set, min, max, step = 1, unit = '', show }: { label: string; value: number; set: (n: number) => void; min: number; max: number; step?: number; unit?: string; show?: string }) {
   const to = (n: number) => set(Math.min(max, Math.max(min, n)))
+  // Holding a button keeps counting, faster the longer it is held. A tap is one step, and a swipe that scrolls is none.
+  const timer = useRef(0), repeated = useRef(false)
+  const stop = () => window.clearTimeout(timer.current)
+  useEffect(() => stop, [])
+  const hold = (by: number) => ({
+    onPointerDown: (e: PointerEvent) => {
+      if (e.button) return
+      stop(); repeated.current = false
+      let now = value, wait = 160
+      const tick = () => {
+        const next = Math.min(max, Math.max(min, now + by))
+        if (next === now) return
+        now = next; repeated.current = true; set(now)
+        wait = Math.max(35, wait * 0.85)
+        timer.current = window.setTimeout(tick, wait)
+      }
+      timer.current = window.setTimeout(tick, 400)
+    },
+    onPointerUp: stop, onPointerLeave: stop, onPointerCancel: stop, onBlur: stop,
+    onContextMenu: (e: MouseEvent) => e.preventDefault(),
+    // The click that ends a hold has already been counted.
+    onClick: () => { if (repeated.current) repeated.current = false; else to(value + by) },
+  })
   return (
     <div className="stepper" role="group" aria-label={label}>
       <span>{label}</span>
-      <button type="button" onClick={() => to(value - step)} disabled={value <= min} aria-label="Less">−</button>
+      <button type="button" {...hold(-step)} disabled={value <= min} aria-label="Less">−</button>
       <output>{show ?? <>{value.toLocaleString('en-IN')}{unit}</>}</output>
-      <button type="button" onClick={() => to(value + step)} disabled={value >= max} aria-label="More">+</button>
+      <button type="button" {...hold(step)} disabled={value >= max} aria-label="More">+</button>
     </div>
   )
 }
