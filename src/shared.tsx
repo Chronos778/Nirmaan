@@ -34,6 +34,8 @@ export type Sheet =
   | { kind: 'bank' }
   | { kind: 'rates' }
   | { kind: 'team' }
+  | { kind: 'editsite'; site: SiteId }
+  | { kind: 'editworker'; worker: number }
   | { kind: 'account' }
   | { kind: 'data' }
   | { kind: 'summary' }

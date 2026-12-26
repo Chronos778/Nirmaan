@@ -1,3 +1,4 @@
+import * as ops from './ops'
 import { useSyncExternalStore } from 'react'
 import { call, cloud, getBook, Problem, type Book, type Me, type Refused, type Role, type Saved } from './cloud'
 import { load, NOW, tick, type SiteId } from './data'
@@ -56,7 +57,9 @@ function look(): Shared {
   // The same list has to stay the same object, or everything worked out from it is worked out again.
   if (seen !== list || seenBox !== box) { seen = list; seenBox = box; state = settle([...list, ...box.add].filter((a) => !box.remove.includes(a.id))) }
   const news = state.find((a) => a.id === newsId) ?? null
-  const { company, me } = book
+  const { company } = book
+  // A site the office has removed is no longer anyone's to look after.
+  const open = new Set(ops.sites(state).map((s) => s.id)), me = { ...book.me, sites: book.me.sites.filter((s) => open.has(s)) }
   return {
     state, news, mine: !!news && mine.has(news.id), live, waiting: box.add.length + box.remove.length, refused, company, me, role: me.role,
     roleSite: me.sites[0] ?? '', money: me.role !== 'supervisor', now: NOW,

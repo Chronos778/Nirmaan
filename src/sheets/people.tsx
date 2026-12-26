@@ -9,7 +9,6 @@ import { Face } from '../SitePhotos'
 import { cap, Confirm, hour, Pick, Stepper, TradePick, useApp, useSites } from '../shared'
 import { say, tradeWord } from '../words'
 import { sent } from './helpers'
-import { say } from '../words'
 
 function FaceButton({ worker }: { worker: Worker }) {
   const { open } = useApp()
@@ -44,6 +43,7 @@ export function Person({ id }: { id: number }) {
         <h2>{w.name}</h2>
         <p>{cap(tradeWord(w.trade, false))}{w.also && ` · ${tradeWord(w.also, false)}`} · {at === 'camp' ? say('Labour camp', 'कामगार कॅम्प', 'मज़दूर कैंप') : ops.site(state, at).name}</p>
       </div>
+      {role !== 'supervisor' && <button className="textbtn lone" onClick={() => open({ kind: 'editworker', worker: id })}>{say('Edit or remove', 'बदला किंवा काढा', 'बदलें या हटाएँ')}</button>}
       <dl className="trio">
         {money && <div><dt>Day rate</dt><dd>{ops.rupees(ops.ratesOf(state)[w.trade])}</dd></div>}
         <div><dt>Days this week</dt><dd>{ops.daysWorked(state, w)}</dd></div>
@@ -184,7 +184,7 @@ export function Hire({ site }: { site?: SiteId }) {
   return (
     <>
       <h2>Add a worker</h2>
-      <label className="field"><span>Name</span><input id="hire-name" ref={box} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} autoComplete="off" /></label>
+      <label className="field"><span>Name</span><input id="hire-name" maxLength={60} ref={box} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} autoComplete="off" /></label>
       <TradePick value={trade} set={setTrade} />
       <Pick label="Starts at" value={place} set={setPlace} options={[...ops.sites(state).map((s) => [s.id, s.name] as [PlaceId, string]), ['camp', 'Labour camp']]} />
       <button className="btn go addone" disabled={!ok} onClick={add}>{ok ? `Add ${name.trim()}, ${rate} a day` : 'Enter a name first'}</button>

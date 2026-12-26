@@ -43,6 +43,13 @@ export interface Action {
   left?: { workerId: number }
   hired?: Worker[]
   opened?: Site
+  /** The office corrects a site. `need` replaces the planned crew, including changes made earlier today. */
+  editSite?: { id: SiteId; name?: string; project?: string; finish?: string; budget?: number; need?: Record<Trade, number> }
+  /** A site taken off the books. Its name is still found for what was recorded before. */
+  closed?: { site: SiteId }
+  editWorker?: { id: number; name?: string; trade?: Trade }
+  /** Added by mistake. Someone who really worked leaves through `left`, so they are still paid. */
+  removed?: { workerId: number }
 }
 export type State = readonly Action[]
 /** A saved change: who made it and when, and what no longer applied by the time it arrived. */
@@ -73,7 +80,7 @@ const withStation = (s: Site): Site => isStation(s.stop ?? s.name) ? s : {
 }
 
 /** Every site along the line, south to north, with any that started today. */
-export const sites: (state: State) => readonly Site[] = once((state) => {
+const allSites: (state: State) => readonly Site[] = once((state) => {
   const pins = new Map<SiteId, Spot>()
   const work = new Map<SiteId, string>()
   for (const a of state) {
@@ -82,7 +89,12 @@ export const sites: (state: State) => readonly Site[] = once((state) => {
   }
   // Derive the station and travel time from the latest pin. Undo restores the previous route too.
   return [...SITES, ...state.flatMap((a) => a.opened ?? [])].map(named).map(withStation).map((site) => {
-    const s = work.has(site.id) ? { ...site, today: work.get(site.id)! } : site
+    const s = state.reduce((out, a) => {
+      if (a.editSite?.id !== out.id) return out
+      const { id: _, name, ...rest } = a.editSite
+      // A new name must not move a site that was placed by its old one.
+      return { ...out, ...rest, ...(name ? { name, marathi: '', stop: out.stop ?? out.name } : {}) }
+    }, work.has(site.id) ? { ...site, today: work.get(site.id)! } : site)
     const spot = pins.get(s.id)
     if (!spot) return s
     const moved = { ...s, spot, sampleSpot: false }
@@ -91,7 +103,12 @@ export const sites: (state: State) => readonly Site[] = once((state) => {
     return { ...moved, stop, railMin: STOPS.find(([name]) => name === stop)![1] }
   }).sort((a, b) => a.railMin - b.railMin)
 })
-export const site = (state: State, id: SiteId): Site => sites(state).find((s) => s.id === id)!
+/** The sites in use. */
+export const sites: (state: State) => readonly Site[] = once((state) => {
+  const closed = new Set(state.flatMap((a) => a.closed?.site ?? []))
+  return allSites(state).filter((s) => !closed.has(s.id))
+})
+export const site = (state: State, id: SiteId): Site => allSites(state).find((s) => s.id === id)!
 /** Left to right on screen. The camp sits next to Palghar, where it is. */
 export function places(state: State): PlaceId[] {
   const all = sites(state), ids: PlaceId[] = all.map((s) => s.id)

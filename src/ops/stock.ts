@@ -1,7 +1,7 @@
 // Material inventory runways, inter-site transfers, deliveries, and daily site report mutators.
 import { ITEM_NAME, RULES, TRADE_NAME, type Item, type PlaceId, type Site, type SiteId, type Spot, type Trade, type Worker } from '../data'
 import { shortDate } from '../dates'
-import { add, count, dateLabel, newId, qty, railMin, rupees, site, sites, workday, type AttendanceStatus, type Mark, type State } from './core'
+import { type Action, add, count, dateLabel, newId, qty, railMin, rupees, site, sites, workday, type AttendanceStatus, type Mark, type State } from './core'
 import { everyone, hasReported, otOf, person, statusOf, stopped, whereIs } from './people'
 import { payments } from './finance'
 
@@ -118,6 +118,14 @@ export function withSite(state: State, s: Pick<Site, 'name' | 'kind' | 'project'
   }
   return add(state, `New site, ${s.name}`, { opened })
 }
+export const withSiteEdit = (state: State, id: SiteId, change: Omit<NonNullable<Action['editSite']>, 'id'>) =>
+  add(state, `${change.name ?? site(state, id).name}: details changed`, { editSite: { id, ...change } })
+export const withSiteClosed = (state: State, id: SiteId) =>
+  add(state, `${site(state, id).name} removed`, { closed: { site: id } })
+export const withWorkerEdit = (state: State, id: number, change: { name?: string; trade?: Trade }) =>
+  add(state, `${change.name ?? person(state, id).name}: details changed`, { editWorker: { id, ...change } })
+export const withWorkerRemoved = (state: State, id: number) =>
+  add(state, `${person(state, id).name} removed`, { removed: { workerId: id } })
 export const withSpot = (state: State, id: SiteId, at: Spot) =>
   add(state, `${site(state, id).name} location set`, { spot: { site: id, at } })
 export const withExpense = (state: State, id: SiteId, kind: string, amount: number) =>
