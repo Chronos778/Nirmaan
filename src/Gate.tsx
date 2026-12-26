@@ -20,7 +20,9 @@ type At =
   | { at: 'stuck'; why: string }
 
 const link = new URLSearchParams(location.hash.slice(1)), RECOVERING = 'nirmaan-recovering'
-if (link.get('type') === 'recovery') sessionStorage.setItem(RECOVERING, '1')
+const getSessionFlag = () => { try { return !!sessionStorage.getItem(RECOVERING) } catch { return false } }
+const setSessionFlag = (on: boolean) => { try { if (on) sessionStorage.setItem(RECOVERING, '1'); else sessionStorage.removeItem(RECOVERING) } catch { /* private mode */ } }
+if (link.get('type') === 'recovery') setSessionFlag(true)
 const badLink = !!link.get('error_code')
 const invited = new URLSearchParams(location.search).get('join') ?? ''
 const forgetInvite = () => history.replaceState(null, '', location.pathname + location.hash)
@@ -36,7 +38,7 @@ export function Gate({ children }: { children: ReactNode }) {
     try {
       const { session } = await auth(cloud.auth.getSession())
       if (!session) return go(invited ? { at: 'join', signedIn: false } : { at: 'signin' })
-      if (sessionStorage.getItem(RECOVERING)) return go({ at: 'newpass' })
+      if (getSessionFlag()) return go({ at: 'newpass' })
       if (await openBook(session.user.id)) { if (invited) forgetInvite(); return go({ at: 'app' }) }
       go(invited ? { at: 'join', signedIn: true } : { at: 'setup', name: String(session.user.user_metadata.name ?? ''), left: lastTeam(session.user.id) })
     } catch (e) {
@@ -213,7 +215,7 @@ function NewPassword({ enter }: { enter: Way['enter'] }) {
   const [password, setPassword] = useState('')
   const form = useForm(async () => {
     await auth(cloud.auth.updateUser({ password }))
-    sessionStorage.removeItem(RECOVERING)
+    setSessionFlag(false)
     await enter()
   })
   return (

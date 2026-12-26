@@ -216,7 +216,8 @@ interface DaySnap { date: string; headcount: number; wages: number; spentToday: 
 function readHistory(companyId: string): DaySnap[] {
   try {
     const raw = localStorage.getItem(`nirmaan-history-${companyId}`)
-    if (raw) return JSON.parse(raw) as DaySnap[]
+    const parsed = raw ? JSON.parse(raw) : null
+    if (Array.isArray(parsed)) return parsed.filter((d): d is DaySnap => !!d && typeof d.date === 'string')
   } catch { /* ignore private window / bad JSON */ }
   return []
 }
