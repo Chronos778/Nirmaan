@@ -197,3 +197,64 @@ test('the office edits and removes sites and workers, and it lasts into the next
   load(monday)
   expect(ops.sites([]).length).toBe(monday.sites.length)
 })
+
+test('own materials, contacts and phone numbers carry into the next day, and can be removed', () => {
+  const raju = who('Raju Besra')
+  let s: ops.State = ops.withMaterial([], { name: 'Sand', unit: 'loads' })
+  const sand = ops.materials(s)[0].id
+  s = ops.withBought(s, 'virar', sand, 5, 0, { perDay: 1, days: 3 })
+  s = ops.withContact(s, { kind: 'supplier', name: 'Patil Sand', phone: '9800000001', items: [sand, 'cement'] })
+  s = ops.withWorkerEdit(s, raju, { phone: '9800000002' })
+  s = ops.withHire(s, 'New Person', 'mason', 'virar', '9800000003')
+  expect(settle(entries(s)).filter((a) => a.lost)).toEqual([])
+  expect(ops.suppliersOf(s, sand).map((c) => c.name)).toEqual(['Patil Sand'])
+  expect(ops.stockAt(s, 'virar', sand)).toMatchObject({ have: 5, perDay: 1 })
+  expect(ops.qty(1, sand)).toBe('1 load')
+  const monday = roll(s, '2026-12-28')
+  load(monday)
+  expect(ops.items([])).toEqual(['cement', 'steel', 'blocks', sand])
+  expect(ops.stockAt([], 'virar', sand)).toMatchObject({ have: 4 })
+  expect(ops.contacts([])[0]).toMatchObject({ phone: '9800000001' })
+  expect(ops.person([], raju).phone).toBe('9800000002')
+  expect(monday.workers.find((w) => w.name === 'New Person')?.phone).toBe('9800000003')
+  // Removing the material takes its stock off every site, and removing a contact drops them.
+  let t: ops.State = ops.withMaterial([], { id: sand, name: 'Sand', unit: 'loads', removed: true })
+  t = ops.withContact(t, { ...ops.contacts([])[0], removed: true })
+  expect(ops.contacts(t)).toEqual([])
+  const after = JSON.parse(JSON.stringify(rollTo(monday, monday.today!, entries(t), '2026-12-29'))) as typeof SAMPLE
+  expect(after.materials).toEqual([])
+  expect(after.sites.find((x) => x.id === 'virar')!.stock).not.toHaveProperty(sand)
+})
+
+test('a delivery of a material nobody defined is left out', () => {
+  const list = entries([{ label: 'x', moves: [], transfers: [], bought: { site: 'virar', item: 'm999', qty: 1, perDay: 1, days: 1 } }])
+  expect(settle(list)[0].lost).toBeTruthy()
+})
+
+test('a site far away gets road travel times, is not suggested for same-day moves, and keeps its pin', () => {
+  let s: ops.State = ops.withSite([], { name: 'Delhi block', kind: 'office', project: 'Office', railMin: 0, stop: 'Virar', spot: [28.61, 77.21], need: { mason: 1, bar: 0, carpenter: 0, electrician: 0, plumber: 0, helper: 0 }, budget: 100000, finish: '2027-06-01', stock: {} })
+  const delhi = ops.sites(s).find((x) => x.name === 'Delhi block')!.id
+  expect(ops.travelMin(s, 'virar', delhi)).toBeGreaterThan(1500)
+  expect(ops.travelMin(s, 'virar', 'saphale')).toBe(20)
+  // The camp is with the other sites, so nobody there is offered to Delhi either.
+  expect(ops.travelMin(s, 'camp', delhi)).toBeGreaterThan(1500)
+  expect(ops.candidates(s, delhi, 'mason', [])).toEqual([])
+  expect(ops.stockSource(s, delhi, 'cement')).toBeFalsy()
+  expect(ops.clock(1500)).toBe('1:00 am, 1 day later')
+})
+
+test('every payment stays on record after the day is closed, and adds up to the change in the bank', () => {
+  let s: ops.State = ops.withExpense([], 'virar', 'Transport', 400)
+  s = ops.withMoves(s, 'virar', 'bar', [who('Raju Besra')])
+  s = ops.withBillPaid(s, 'supplier', 100000)
+  expect(ops.ledger(s).map((l) => l.what)).toContain('Transport')
+  const bank = ops.bankOf(s)
+  load(roll(s, '2026-12-28'))
+  const lines = ops.ledger([])
+  expect(lines.find((l) => l.what === 'Transport')).toMatchObject({ amount: -400, site: 'Virar', date: '2026-12-26', by: 'T' })
+  expect(lines.map((l) => l.what)).toContain('Weekly wages')
+  expect(bank + lines.reduce((n, l) => n + l.amount, 0)).toBe(CASH.bank)
+  // A later day adds to the list and keeps what was there.
+  load(JSON.parse(JSON.stringify(rollTo({ ...SAMPLE, today: '2026-12-28', ledger: [...lines].reverse() }, '2026-12-28', entries(ops.withExpense([], 'virar', 'Tools', 50)), '2026-12-29'))))
+  expect(ops.ledger([])).toHaveLength(lines.length + 1)
+})

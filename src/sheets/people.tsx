@@ -1,4 +1,5 @@
 // Worker profile, shift/overtime attendance, past work history, and hiring dialogs.
+import { cleanPhone, Reach } from '../reach'
 import { useRef, useState } from 'react'
 import { TRADES, TRADE_NAME, type PlaceId, type Site, type SiteId, type Trade, type Worker, toPayday } from '../data'
 import { monthYear } from '../dates'
@@ -43,6 +44,8 @@ export function Person({ id }: { id: number }) {
         <h2>{w.name}</h2>
         <p>{cap(tradeWord(w.trade, false))}{w.also && ` · ${tradeWord(w.also, false)}`} · {at === 'camp' ? say('Labour camp', 'कामगार कॅम्प', 'मज़दूर कैंप') : ops.site(state, at).name}</p>
       </div>
+      {w.phone ? <p className="line"><span>{w.phone}</span><Reach phone={w.phone} name={w.name} /></p>
+        : role !== 'supervisor' && <button className="textbtn lone" onClick={() => open({ kind: 'editworker', worker: id })}>{say('Add their phone number', 'फोन नंबर जोडा', 'फ़ोन नंबर जोड़ें')}</button>}
       {role !== 'supervisor' && <button className="textbtn lone" onClick={() => open({ kind: 'editworker', worker: id })}>{say('Edit or remove', 'बदला किंवा काढा', 'बदलें या हटाएँ')}</button>}
       <dl className="trio">
         {money && <div><dt>Day rate</dt><dd>{ops.rupees(ops.ratesOf(state)[w.trade])}</dd></div>}
@@ -166,28 +169,36 @@ export function Attendance({ site }: { site: SiteId }) {
 }
 
 /** Stays open after each person, so a whole team goes in one after another. */
-export function Hire({ site }: { site?: SiteId }) {
+export function Hire({ site, trade: wanted }: { site?: SiteId; trade?: Trade }) {
   const { state, open, act } = useApp()
   const [added, setAdded] = useState<string[]>([])
   const [name, setName] = useState('')
-  const [trade, setTrade] = useState<Trade>('helper')
+  const [phone, setPhone] = useState('')
   const [place, setPlace] = useState<PlaceId>(() => site ?? ops.sites(state)[0]?.id ?? 'camp')
-  const ok = name.trim().length > 1, rate = ops.rupees(ops.ratesOf(state)[trade])
+  // Start on a trade the site is short of, so a new hand isn't saved as a helper by mistake.
+  const gaps = place === 'camp' ? [] : TRADES.filter((t) => ops.cell(state, place, t).short > 0)
+  const [picked, setTrade] = useState<Trade | null>(wanted ?? null)
+  const trade = picked ?? gaps[0] ?? 'helper'
+  const number = cleanPhone(phone), badPhone = !!phone.trim() && !number
+  const ok = name.trim().length > 1 && !badPhone, rate = ops.rupees(ops.ratesOf(state)[trade])
   const box = useRef<HTMLInputElement>(null)
   const add = () => {
     if (!ok) return
-    act(ops.withHire(state, name.trim(), trade, place), true)
+    act(ops.withHire(state, name.trim(), trade, place, number), true)
     setAdded([...added, name.trim()])
     setName('')
+    setPhone('')
     box.current?.focus()
   }
   return (
     <>
       <h2>Add a worker</h2>
       <label className="field"><span>Name</span><input id="hire-name" maxLength={60} ref={box} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} autoComplete="off" /></label>
+      <label className="field"><span>{say('Phone number, if they have one', 'फोन नंबर (असल्यास)', 'फ़ोन नंबर (हो तो)')}</span><input id="hire-phone" type="tel" inputMode="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="off" /></label>
       <TradePick value={trade} set={setTrade} />
+      {gaps.length > 0 && <p className="note">{ops.placeName(state, place)} is short of {ops.listOf(gaps.map((t) => ops.count(ops.cell(state, place as SiteId, t).short, t)))}.</p>}
       <Pick label="Starts at" value={place} set={setPlace} options={[...ops.sites(state).map((s) => [s.id, s.name] as [PlaceId, string]), ['camp', 'Labour camp']]} />
-      <button className="btn go addone" disabled={!ok} onClick={add}>{ok ? `Add ${name.trim()}, ${rate} a day` : 'Enter a name first'}</button>
+      <button className="btn go addone" disabled={!ok} onClick={add}>{ok ? `Add ${name.trim()}, ${rate} a day` : badPhone ? 'Check the phone number' : 'Enter a name first'}</button>
       {added.length > 0 && <p className="note" role="status"><b>{added.length === 1 ? '1 worker added' : `${added.length} workers added`}:</b> {added.join(', ')}. Type the next name, or close this when you're done.</p>}
       <button className="textbtn lone" onClick={() => open({ kind: 'rates' })}>{cap(TRADE_NAME[trade][1])} get {rate} a day. Change</button>
     </>

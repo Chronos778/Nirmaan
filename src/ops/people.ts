@@ -1,6 +1,6 @@
 // Worker location, attendance (full/half/absent + OT), crew allocations, and reassignment suggestions.
 import { NOW, RULES, STAKES, TRADES, WORKERS, type PlaceId, type SiteId, type Trade, type Worker } from '../data'
-import { add, listOf, once, railMin, site, type AttendanceStatus, type Mark, type Move, type State } from './core'
+import { add, listOf, once, SAME_DAY, site, travelMin, type AttendanceStatus, type Mark, type Move, type State } from './core'
 import { dayFactor, otPay, ratesOf } from './finance'
 
 // People
@@ -95,8 +95,9 @@ export interface Candidate { worker: Worker; from: PlaceId; move: Move; leavesSh
 
 function planMove(state: State, worker: Worker, to: SiteId, as: Trade): Move {
   const from = whereIs(state, worker)
-  const minutes = Math.abs(railMin(state, from) - railMin(state, to))
-  const travel = from === to ? 0 : minutes <= 30 ? RULES.travelShort : RULES.travelLong
+  const minutes = travelMin(state, from, to)
+  // A long journey costs more than the usual fare: about ₹2 a kilometre.
+  const travel = from === to ? 0 : minutes <= 30 ? RULES.travelShort : minutes <= 150 ? RULES.travelLong : Math.round((minutes * 0.9) / 50) * 50
   // Someone already sent today finishes that trip first, and keeps the best rate it gave them.
   const start = moveFor(state, worker.id)?.arrives ?? NOW
   const earlier = state.flatMap((a) => a.moves).filter((m) => m.workerId === worker.id)
@@ -124,7 +125,7 @@ export const canMove = (state: State, w: Worker) =>
  */
 export function candidates(state: State, to: SiteId, trade: Trade, chosen: number[]): Candidate[] {
   return everyone(state).filter((w) =>
-    canMove(state, w) && (w.trade === trade || w.also === trade) && !(whereIs(state, w) === to && roleOf(state, w) === trade))
+    canMove(state, w) && travelMin(state, whereIs(state, w), to) <= SAME_DAY && (w.trade === trade || w.also === trade) && !(whereIs(state, w) === to && roleOf(state, w) === trade))
     .map((worker) => {
       const from = whereIs(state, worker)
       const after = withMoves(state, to, trade, chosen.includes(worker.id) ? chosen : [...chosen, worker.id])

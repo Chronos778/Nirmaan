@@ -2,6 +2,7 @@ import { Map as Live, Marker, NavigationControl } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { hideBorders } from './borders'
 import type { Spot } from './data'
 
 const lngLat = ([lat, lng]: Spot): [number, number] => [lng, lat]
@@ -11,10 +12,12 @@ interface Props {
   spot?: Spot
   pick?: (spot: Spot) => void
   pin: ReactNode
+  /** How close to start when there is no pin yet. */
+  zoom?: number
 }
 
 /** Keep the basic map usable while street tiles load, and if the connection or WebGL fails. */
-export default function LiveMap({ centre, spot, pick, pin }: Props) {
+export default function LiveMap({ centre, spot, pick, pin, zoom = 13.1 }: Props) {
   const box = useRef<HTMLDivElement>(null), tap = useRef(pick)
   const [map, setMap] = useState<Live | null>(null)
   useEffect(() => { tap.current = pick })
@@ -24,11 +27,12 @@ export default function LiveMap({ centre, spot, pick, pin }: Props) {
     try {
       live = new Live({
         container: box.current!, style: 'https://tiles.openfreemap.org/styles/bright',
-        center: lngLat(spot ?? centre), zoom: spot ? 14.1 : 13.1,
+        center: lngLat(spot ?? centre), zoom: spot ? 14.1 : zoom,
         interactive: !!pick, attributionControl: false, scrollZoom: false,
         dragRotate: false, pitchWithRotate: false, touchPitch: false, doubleClickZoom: false,
       })
     } catch { return }
+    hideBorders(live)
     let failed = false
     const fallback = () => { failed = true; setMap(null) }
     live.on('error', fallback)
@@ -48,7 +52,7 @@ export default function LiveMap({ centre, spot, pick, pin }: Props) {
     const center = lngLat(spot ?? centre)
     const { x, y } = map.project(center)
     const { clientWidth: w, clientHeight: h } = map.getContainer()
-    if (!spot) map.jumpTo({ center, zoom: 13.1 })
+    if (!spot) map.jumpTo({ center, zoom })
     else if (!tap.current || !map.getBounds().contains(center)) map.jumpTo({ center, zoom: 14.1 })
     else if (x < 96 || x > w - 96 || y < 55 || y > h - 24) map.easeTo({ center, duration: 220 })
   }, [map, centre.join(), spot?.join()])

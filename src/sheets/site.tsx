@@ -1,6 +1,6 @@
 // Site detail sheet, crew breakdown, stoppage banner, and quick-fix suggestion rows.
 import { useState } from 'react'
-import { ITEMS, ITEM_NAME, RULES, TRADES, TRADE_NAME, type Item, type PlaceId, type SiteId, type Trade } from '../data'
+import { ITEM_NAME, RULES, TRADES, TRADE_NAME, type Item, type PlaceId, type SiteId, type Trade } from '../data'
 import { ClipboardArt, ItemArt, Portrait } from '../Art'
 import { Hat } from '../Hat'
 import { Icon } from '../Icon'
@@ -9,7 +9,7 @@ import { ofSite, usePhotos } from '../photos'
 import { Face, SitePicture } from '../SitePhotos'
 import { Location } from '../SiteMap'
 import { PointFacts, PointPicture, Slider } from '../Timeline'
-import { cap, hour, Plate, useApp } from '../shared'
+import { cap, hour, pctSpent, Plate, useApp } from '../shared'
 import { say } from '../words'
 import { Came } from './people'
 import { Handover } from './site-forms'
@@ -36,6 +36,7 @@ export function Place({ place }: { place: PlaceId }) {
   const p = ops.project(state, place)
   const need = TRADES.reduce((n, t) => n + ops.cell(state, place, t).need, 0)
   const here = ops.headcount(state, place)
+  const gaps = place === 'camp' ? [] : TRADES.filter((t) => ops.cell(state, place, t).short > 0)
   const heavy = p.spentPct - p.done > 5
   return (
     <>
@@ -44,9 +45,9 @@ export function Place({ place }: { place: PlaceId }) {
       {slider}
       <div className="work editable"><p><strong>{ops.workToday(state, place)}</strong>{s.project}</p>{!ops.stopped(state, place) && <button className="textbtn" onClick={() => open({ kind: 'work', site: place })}>Change</button>}</div>
       <dl className="trio">
-        <div><dt>{ops.hasReported(state, place) ? 'In today' : 'Expected'}</dt><dd className={here < need ? 'bad' : ''}>{here}{need > 0 && <small> of {need}</small>}</dd></div>
+        <div><dt>{ops.hasReported(state, place) ? 'In today' : 'Expected'}</dt><dd className={here < need ? 'bad' : ''}>{here}{need > 0 && <small> of {need}</small>}{gaps.length > 0 && here >= need && <small className="bad"> · some trades short</small>}</dd></div>
         <div><dt>Built</dt><dd>{p.done}%</dd></div>
-        {money ? <div><dt>Spent</dt><dd className={heavy ? 'bad' : ''}>{p.spentPct}%</dd></div> : <div><dt>Planned</dt><dd>{s.planned}%</dd></div>}
+        {money ? <div><dt>Spent</dt><dd className={heavy ? 'bad' : ''}>{pctSpent(p.spentPct, p.spent)}{p.spent > 0 && <small> · {ops.crore(p.spent)}</small>}</dd></div> : <div><dt>Planned</dt><dd>{s.planned}%</dd></div>}
       </dl>
       <Stopped site={place} />
       <Fixes site={place} />
@@ -71,7 +72,7 @@ export function Place({ place }: { place: PlaceId }) {
       <section className="part">
         <h3>Material</h3>
         <ul className="list stocklines">
-          {ITEMS.map((i) => {
+          {ops.items(state).map((i) => {
             const k = ops.stockAt(state, place, i)
             return k && (
               <li key={i}><button onClick={() => open({ kind: 'stock', site: place, item: i })}>
@@ -183,7 +184,7 @@ function Fixes({ site }: { site: SiteId }) {
         {!reported && (
           <li><div className="fixrow">
             <span className="mini roll"><ClipboardArt /></span>
-            <span className="main"><b>Attendance not sent</b><span>Nobody can be moved until it's marked</span></span>
+            <span className="main"><b>Attendance not sent</b><span>Its workers can't be sent elsewhere until then</span></span>
             <button className="btn small" onClick={() => open({ kind: 'attendance', site })}>Mark</button>
           </div></li>
         )}
@@ -227,11 +228,17 @@ function GapRow({ site, trade, short }: { site: SiteId; trade: Trade; short: num
   if (role === 'supervisor') {
     return (
       <li><div className="fixrow"><span className="fixinfo"><Portrait trade={trade} />
-        <span className="main"><b>{cap(TRADE_NAME[trade][short === 1 ? 0 : 1])} <em>{short} short</em></b><span>{ops.stakes(state, site, trade).risk}</span></span>
+        <span className="main"><b>{cap(TRADE_NAME[trade][short === 1 ? 0 : 1])} <em>{short} short</em></b><span>{ops.cell(state, site, trade).crew.length} here, {ops.cell(state, site, trade).need} needed. {ops.stakes(state, site, trade).risk}</span></span>
       </span></div></li>
     )
   }
   const ids = ops.suggest(state, site, trade)
+  const { need, crew } = ops.cell(state, site, trade)
+  // People of this trade elsewhere who can't be picked until their own site has sent attendance.
+  const waiting = ops.everyone(state).filter((w) => (w.trade === trade || w.also === trade) && ops.isIn(state, w) && ops.whereIs(state, w) !== site && !ops.canMove(state, w)
+    // Only those near enough to get here today are worth chasing.
+    && ops.travelMin(state, ops.whereIs(state, w), site) <= ops.SAME_DAY)
+  const held = [...new Set(waiting.map((w) => ops.whereIs(state, w)))]
   const plan = ops.withMoves(state, site, trade, ids)
   const people = ops.candidates(state, site, trade, [])
   const best = ids.map((id) => people.find((c) => c.worker.id === id)!)
@@ -243,11 +250,18 @@ function GapRow({ site, trade, short }: { site: SiteId; trade: Trade; short: num
         <Portrait trade={trade} />
         <span className="main">
           <b>{cap(TRADE_NAME[trade][short === 1 ? 0 : 1])} <em>{short} short</em></b>
-          <span>{ids.length ? `${ops.listOf(ids.map((i) => ops.firstName(state, i)))} by ${hour(Math.max(...last!.moves.map((m) => m.arrives)))}, ${ops.rupees(ops.actionCost(last!))}` : 'Nobody is spare'}{people.length > 0 && <u>{others ? 'Hide' : ids.length ? 'Others' : 'See who'}</u>}</span>
+          <span>{ids.length ? `${ops.listOf(ids.map((i) => ops.firstName(state, i)))} by ${hour(Math.max(...last!.moves.map((m) => m.arrives)))}, ${ops.rupees(ops.actionCost(last!))}` : `${crew.length} here, ${need} needed. ${waiting.length ? `${waiting.length} at ${ops.listOf(held.map((h) => ops.placeName(state, h)))} can't be picked until attendance is marked there.` : 'No one near enough is spare.'}`}{people.length > 0 && <u>{others ? 'Hide' : ids.length ? 'Others' : 'See who'}</u>}</span>
         </span>
         </button>
+        {ids.length === 0 && <button className="btn small" onClick={() => open({ kind: 'hire', site, trade })}>Add {TRADE_NAME[trade][0]}</button>}
         {ids.length > 0 && <button className="btn small" onClick={() => open({ kind: 'preview', title: `Send ${ids.length} to ${ops.site(state, site).name}`, next: plan, cta: `Confirm, send ${ids.length}` })}>Send {ids.length}</button>}
       </div>
+      {ids.length === 0 && (
+        <p className="acts">
+          {held.slice(0, 2).map((h) => h !== 'camp' && <button key={h} className="textbtn" onClick={() => open({ kind: 'attendance', site: h })}>Mark {ops.placeName(state, h)} attendance</button>)}
+          <button className="textbtn" onClick={() => open({ kind: 'preview', title: `${ops.site(state, site).name}: ${crew.length} ${TRADE_NAME[trade][crew.length === 1 ? 0 : 1]} is enough`, next: ops.withNeed(state, site, trade, -short), cta: 'Confirm' })}>Only {crew.length} needed</button>
+        </p>
+      )}
       {others && (
         <div className="otherlist">
           <p className="why">

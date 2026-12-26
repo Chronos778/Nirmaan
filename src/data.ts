@@ -39,11 +39,17 @@ export const HAT: Record<Trade, string> = {
 }
 
 export const ITEMS = ['cement', 'steel', 'blocks'] as const
-export type Item = (typeof ITEMS)[number]
+/** One of the three above, or the id of a material the company added. */
+export type Item = string
 export const ITEM_NAME: Record<Item, string> = { cement: 'Cement', steel: 'Steel', blocks: 'Blocks' }
 export const ITEM_UNIT: Record<Item, [one: string, many: string]> = {
   cement: ['bag', 'bags'], steel: ['kg', 'kg'], blocks: ['block', 'blocks'],
 }
+/** A material the company added. `unit` is what it is counted in, such as bags or litres. */
+export interface Material { id: Item; name: string; unit: string; removed?: boolean }
+export const nameMaterial = (m: Material) => { ITEM_NAME[m.id] = m.name; ITEM_UNIT[m.id] = [m.unit.replace(/([^s])s$/, '$1'), m.unit] }
+/** A supplier, or someone of a trade the contractor can ring for work. */
+export interface Contact { id: string; name: string; phone: string; kind: 'supplier' | 'trade'; items?: Item[]; work?: string; removed?: boolean }
 /** `days` is working days until the next truck. Sunday is off. */
 export interface Stock { have: number; perDay: number; days: number }
 
@@ -96,6 +102,8 @@ export interface Site {
   /** Paid by the client so far. */
   received: number
   stock: Partial<Record<Item, Stock>>
+  /** A supervisor is told only the name of a site that isn't theirs. It never shows in any list. */
+  hidden?: boolean
 }
 
 /** Workers with no site today stay here. */
@@ -115,6 +123,7 @@ export interface Worker {
   name: string
   trade: Trade
   also?: Trade
+  phone?: string
   place: PlaceId
   present: boolean
   daysThisWeek: number
@@ -134,6 +143,8 @@ export interface Note { date: string; title: string; site?: SiteId }
 /** What happens if a trade stays short. Anything not listed gets a general line. */
 export type Stakes = Record<string, { by: number; risk: string; cost: number }>
 
+/** One payment or receipt on a closed day. Money out is below zero. */
+export interface LedgerRow { date: string; what: string; amount: number; site?: string; by?: string }
 export interface Dataset {
   name?: string
   today?: string
@@ -145,10 +156,16 @@ export interface Dataset {
   stakes?: Stakes
   /** What this company pays per day. Any trade left out gets the usual rate. */
   rates?: Partial<Rates>
+  materials?: Material[]
+  contacts?: Contact[]
+  ledger?: LedgerRow[]
 }
 
 // The company's records. These names always point at what was loaded last.
 
+export let MATERIALS: Material[] = []
+export let CONTACTS: Contact[] = []
+export let LEDGER: LedgerRow[] = []
 export let SITES: Site[] = []
 export let WORKERS: Worker[] = []
 export let CASH: Dataset['cash'] = { bank: 0, coming: [] }
@@ -170,6 +187,8 @@ export function clockNow() {
 export function load(pack: Dataset) {
   SITES = pack.sites; WORKERS = pack.workers; CASH = pack.cash; NOTES = pack.notes ?? []; STAKES = pack.stakes ?? {}
   DATASET_NAME = pack.name ?? ''
+  MATERIALS = pack.materials ?? []; CONTACTS = pack.contacts ?? []; LEDGER = pack.ledger ?? []
+  MATERIALS.forEach(nameMaterial)
   DAY_RATE = { ...USUAL_RATE, ...pack.rates }
   TODAY = pack.today!; NOW = pack.now ?? clockNow()
 }

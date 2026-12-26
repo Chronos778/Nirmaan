@@ -1,5 +1,5 @@
 // Project spending/progress, finish-date forecasting, timelines, wages, cashbook, and bill relief.
-import { CASH, DAY_RATE, RULES, TODAY, TRADES, type Month, type Payment, type SiteId, type Trade, type Worker, type Rates, TRADE_NAME, toPayday } from '../data'
+import { CASH, DAY_RATE, RULES, TODAY, TRADES, type Month, type Payment, type SiteId, type Trade, type Worker, type Rates, TRADE_NAME, toPayday, LEDGER, type LedgerRow } from '../data'
 import { addDays, addMonths, daysBetween } from '../dates'
 import { dateLabel, site, type Action, type AttendanceStatus, type State, rupees, add } from './core'
 import { crewAt, everyone, otOf, statusOf, stopped, workToday, isLeaving } from './people'
@@ -162,6 +162,23 @@ export function cashbook(state: State) {
   // `first` is the first payment there isn't enough for. The lowest point can come weeks later.
   return { rows, lowest: rows.reduce((a, b) => (b.balance < a.balance ? b : a)), first: rows.find((r) => r.balance < 0) }
 }
+
+/** What has gone out and come in today, one line each, with who entered it. */
+export function todayLedger(state: State): LedgerRow[] {
+  const name = (id?: string) => (id ? site(state, id).name : undefined)
+  const rows = state.flatMap((a): LedgerRow[] => {
+    const by = (a as { by?: string }).by
+    const moved = [...a.moves, ...a.transfers].reduce((n, x) => n + x.cost, 0)
+    return [
+      ...(a.expense ? [{ date: TODAY, what: a.expense.kind, amount: -a.expense.amount, site: name(a.expense.site), by }] : []),
+      ...(moved ? [{ date: TODAY, what: a.label, amount: -moved, site: name([...a.moves, ...a.transfers][0].to), by }] : []),
+    ]
+  })
+  return [...rows, ...settledPayments(state).map((p) => ({ date: TODAY, what: p.what, amount: p.amount, site: name(p.site) }))]
+}
+
+/** Every payment on record, newest first. */
+export const ledger = (state: State) => [...todayLedger(state).reverse(), ...[...LEDGER].reverse()]
 
 /** What was in the bank this morning. */
 export const bankOf = (state: State) => state.findLast((a) => a.bank)?.bank!.amount ?? CASH.bank

@@ -1,4 +1,5 @@
 // The office's corrections: change or remove a site or a worker.
+import { cleanPhone } from '../reach'
 import { useState } from 'react'
 import { TODAY, TRADES, TRADE_NAME, type SiteId, type Trade } from '../data'
 import { addDays } from '../dates'
@@ -59,16 +60,18 @@ export function EditWorker({ id }: { id: number }) {
   const w = ops.person(state, id)
   const [name, setName] = useState(w.name)
   const [trade, setTrade] = useState<Trade>(w.trade)
+  const [phone, setPhone] = useState(w.phone ?? '')
   const [sure, setSure] = useState(false)
-  const next = name.trim()
-  const change = { ...(next !== w.name && { name: next }), ...(trade !== w.trade && { trade }) }
-  const ok = next.length > 1 && !!Object.keys(change).length
+  const next = name.trim(), number = cleanPhone(phone), badPhone = !!phone.trim() && !number
+  const change = { ...(next !== w.name && { name: next }), ...(trade !== w.trade && { trade }), ...(number !== (w.phone ?? '') && !badPhone && { phone: number }) }
+  const ok = next.length > 1 && !badPhone && !!Object.keys(change).length
   return (
     <>
       <h2>{say(`Edit ${w.name}`, `${w.name} बदला`, `${w.name} बदलें`)}</h2>
       <label className="field"><span>{say('Name', 'नाव', 'नाम')}</span><input id="edit-worker-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
+      <label className="field"><span>{say('Phone number', 'फोन नंबर', 'फ़ोन नंबर')}</span><input id="edit-worker-phone" type="tel" inputMode="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="off" /></label>
       <TradePick value={trade} set={setTrade} />
-      <button className="btn go" disabled={!ok} onClick={() => act(ops.withWorkerEdit(state, id, change))}>{ok ? say('Save changes', 'बदल जतन करा', 'बदलाव सहेजें') : say('No change yet', 'अजून बदल नाही', 'अभी कोई बदलाव नहीं')}</button>
+      <button className="btn go" disabled={!ok} onClick={() => act(ops.withWorkerEdit(state, id, change))}>{ok ? say('Save changes', 'बदल जतन करा', 'बदलाव सहेजें') : badPhone ? say('Check the phone number', 'फोन नंबर तपासा', 'फ़ोन नंबर जाँचें') : say('No change yet', 'अजून बदल नाही', 'अभी कोई बदलाव नहीं')}</button>
       <button className={`textbtn lone danger ${sure ? 'sure' : ''}`} onClick={() => (sure ? act(ops.withWorkerRemoved(state, id)) : setSure(true))}>
         {sure ? say(`Tap again to remove ${w.name}. No wages will be paid to them.`, `${w.name} काढण्यासाठी पुन्हा दाबा. मजुरी दिली जाणार नाही.`, `${w.name} हटाने के लिए फिर दबाएँ. मज़दूरी नहीं मिलेगी.`) : say('Added by mistake? Remove', 'चुकून जोडले? काढा', 'गलती से जोड़ा? हटाएँ')}
       </button>

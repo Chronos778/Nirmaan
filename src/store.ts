@@ -100,6 +100,8 @@ export function gotRefused() { refused = []; publish() }
 function take(got: { version: number; edition: number; list: Entry[] }, sent = EMPTY) {
   // The records changed: a new day, an import, or someone's access. Everything has to be read again.
   if (got.edition !== book.edition) return reload()
+  // A supervisor holds only their own people. When someone new is sent over, read the records again.
+  if (book.me.role === 'supervisor' && got.version > version && unknownWorker(got.list)) return reload()
   const known = new Set([...list, ...box.add].map((a) => a.id)), waiting = new Set(box.add.map((a) => a.id))
   const newer = got.version >= version
   if (got.version > version || sent !== EMPTY) {
@@ -113,6 +115,10 @@ function take(got: { version: number; edition: number; list: Entry[] }, sent = E
     const late = view.state.findLast((a) => a.lost && waiting.has(a.id))
     if (late) { announce(late.id); publish() }
   }
+}
+function unknownWorker(got: Entry[]) {
+  const held = new Set([...ops.everyone([]), ...got.flatMap((a) => a.hired ?? [])].map((w) => w.id))
+  return got.some((a) => a.moves?.some((m) => !held.has(m.workerId)))
 }
 let leaving = false
 function reload() { if (!leaving) { leaving = true; location.reload() } }

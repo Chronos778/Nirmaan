@@ -1,7 +1,7 @@
 // Material inventory runways, inter-site transfers, deliveries, and daily site report mutators.
 import { ITEM_NAME, RULES, TRADE_NAME, type Item, type PlaceId, type Site, type SiteId, type Spot, type Trade, type Worker } from '../data'
 import { shortDate } from '../dates'
-import { type Action, add, count, dateLabel, newId, qty, railMin, rupees, site, sites, workday, type AttendanceStatus, type Mark, type State } from './core'
+import { type Action, add, count, dateLabel, newId, qty, rupees, SAME_DAY, site, sites, travelMin, workday, type AttendanceStatus, type Mark, type State } from './core'
 import { everyone, hasReported, otOf, person, statusOf, stopped, whereIs } from './people'
 import { payments } from './finance'
 
@@ -51,10 +51,11 @@ export function stockAt(state: State, id: SiteId, item: Item) {
 export function stockSource(state: State, to: SiteId, item: Item) {
   const short = stockAt(state, to, item)?.short ?? 0
   return sites(state).filter((s) => s.id !== to && hasReported(state, s.id) && (stockAt(state, s.id, item)?.extra ?? 0) >= short)
-    .sort((a, b) => Math.abs(a.railMin - railMin(state, to)) - Math.abs(b.railMin - railMin(state, to)))[0]
+    .filter((x) => travelMin(state, x.id, to) <= SAME_DAY)
+    .sort((a, b) => travelMin(state, a.id, to) - travelMin(state, b.id, to))[0]
 }
 
-const load = (n: number, item: Item) => `${qty(n, item)}${item === 'cement' ? ' of cement' : item === 'steel' ? ' of steel' : ''}`
+const load = (n: number, item: Item) => `${qty(n, item)}${item === 'blocks' ? '' : ` of ${ITEM_NAME[item].toLowerCase()}`}`
 export const withStock = (state: State, from: SiteId, to: SiteId, item: Item, n: number) =>
   add(state, `${load(n, item)} to ${site(state, to).name}`, { transfers: [{ item, from, to, qty: n, cost: RULES.tempoTrip }] })
 /** New material at a site. What was paid for it on the spot leaves the bank today. */
@@ -122,7 +123,7 @@ export const withSiteEdit = (state: State, id: SiteId, change: Omit<NonNullable<
   add(state, `${change.name ?? site(state, id).name}: details changed`, { editSite: { id, ...change } })
 export const withSiteClosed = (state: State, id: SiteId) =>
   add(state, `${site(state, id).name} removed`, { closed: { site: id } })
-export const withWorkerEdit = (state: State, id: number, change: { name?: string; trade?: Trade }) =>
+export const withWorkerEdit = (state: State, id: number, change: { name?: string; trade?: Trade; phone?: string }) =>
   add(state, `${change.name ?? person(state, id).name}: details changed`, { editWorker: { id, ...change } })
 export const withWorkerRemoved = (state: State, id: number) =>
   add(state, `${person(state, id).name} removed`, { removed: { workerId: id } })
@@ -138,5 +139,5 @@ export const withWork = (state: State, id: SiteId, text: string) =>
   add(state, `${site(state, id).name}: ${text}`, { work: { site: id, text } })
 export const withLeft = (state: State, id: number) =>
   add(state, `${person(state, id).name} is leaving`, { left: { workerId: id } })
-export const withHire = (state: State, name: string, trade: Trade, place: PlaceId): State =>
-  add(state, `${name} joined as ${TRADE_NAME[trade][0]}`, { hired: [{ id: newId(), name, trade, place, present: true, daysThisWeek: 1 }] })
+export const withHire = (state: State, name: string, trade: Trade, place: PlaceId, phone?: string): State =>
+  add(state, `${name} joined as ${TRADE_NAME[trade][0]}`, { hired: [{ id: newId(), name, trade, place, present: true, daysThisWeek: 1, ...(phone ? { phone } : {}) }] })

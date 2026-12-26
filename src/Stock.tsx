@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ITEMS, ITEM_NAME, type Item, type SiteId } from './data'
+import { ITEM_NAME, type Item, type SiteId } from './data'
 import { useT, type TextKey } from './i18n'
 import * as ops from './ops'
 import { useApp, useSites } from './shared'
@@ -18,8 +18,11 @@ const daysLeft = (n: number) => {
 export function Stock() {
   const { state, open, role } = useApp()
   const t = useT()
-  const matLabel = (m: Item) => t(({ cement: 'Cement', steel: 'Steel', blocks: 'Blocks' } as Record<Item, TextKey>)[m])
-  const [item, setItem] = useState<StockTab>('all')
+  const matLabel = (m: Item) => { const key = ({ cement: 'Cement', steel: 'Steel', blocks: 'Blocks' } as Record<string, TextKey>)[m]; return key ? t(key) : ITEM_NAME[m] }
+  const custom = (m: StockTab) => ops.materials(state).some((x) => x.id === m)
+  const [chosen, setItem] = useState<StockTab>('all')
+  // A material that has just been removed has no tab any more.
+  const item = chosen === 'all' || ops.items(state).includes(chosen) ? chosen : 'all'
   const isSup = role === 'supervisor'
   const visibleSites = useSites()
   const days = Array.from({ length: SPAN }, (_, n) => workdayShort(n))
@@ -27,7 +30,7 @@ export function Stock() {
 
   const entries = item === 'all'
     ? visibleSites
-      .flatMap((s) => ITEMS.map((mat) => ({ s, mat, k: ops.stockAt(state, s.id, mat) })))
+      .flatMap((s) => ops.items(state).map((mat) => ({ s, mat, k: ops.stockAt(state, s.id, mat) })))
       .filter((r): r is { s: typeof visibleSites[number]; mat: Item; k: NonNullable<ReturnType<typeof ops.stockAt>> } => !!r.k)
       .sort((a, b) => Number(b.k.short > 0) - Number(a.k.short > 0) || a.k.lasts - b.k.lasts)
     : visibleSites
@@ -60,14 +63,14 @@ export function Stock() {
           {worst.length ? (
             <><b>{worst.length} {say(worst.length === 1 ? 'shortage' : 'shortages', 'ठिकाणी कमतरता', 'जगह कमी')}</b><span>{[...new Set(worst.map((d) => ops.site(state, d.site).name))].join(', ')}, {say('before the next truck', 'पुढची गाडी येण्याआधी', 'अगली गाड़ी से पहले')}</span></>
           ) : !entries.length ? (
-            <><b>{say(`No ${item === 'all' ? 'stock' : item} yet`, 'अजून साठा नाही', 'अभी स्टॉक नहीं')}</b><span>{say('on any site', 'कोणत्याही साईटवर', 'किसी भी साइट पर')}</span></>
+            <><b>{say(`No ${item === 'all' ? 'stock' : ITEM_NAME[item].toLowerCase()} yet`, 'अजून साठा नाही', 'अभी स्टॉक नहीं')}</b><span>{say('on any site', 'कोणत्याही साईटवर', 'किसी भी साइट पर')}</span></>
           ) : (
-            <><b>{say(`Enough ${item === 'all' ? 'stock' : item}`, 'साठा पुरेसा आहे', 'स्टॉक काफ़ी है')}</b><span>{say('at every site until the next truck', 'पुढची गाडी येईपर्यंत सर्व साईटवर', 'अगली गाड़ी तक हर साइट पर')}</span></>
+            <><b>{say(`Enough ${item === 'all' ? 'stock' : ITEM_NAME[item].toLowerCase()}`, 'साठा पुरेसा आहे', 'स्टॉक काफ़ी है')}</b><span>{say('at every site until the next truck', 'पुढची गाडी येईपर्यंत सर्व साईटवर', 'अगली गाड़ी तक हर साइट पर')}</span></>
           )}
         </p>
         <div className="segment stockseg" role="group" aria-label="Material">
           <button aria-pressed={item === 'all'} onClick={() => setItem('all')}>{t('All')}{low.length > 0 && <i className="dot" aria-label="low" />}</button>
-          {ITEMS.map((i) => <button key={i} aria-pressed={i === item} onClick={() => setItem(i)}>{matLabel(i)}{low.some((d) => d.item === i) && <i className="dot" aria-label="low" />}</button>)}
+          {ops.items(state).map((i) => <button key={i} aria-pressed={i === item} onClick={() => setItem(i)}>{matLabel(i)}{low.some((d) => d.item === i) && <i className="dot" aria-label="low" />}</button>)}
         </div>
       </div>
       <div className="paper">
@@ -101,10 +104,13 @@ export function Stock() {
             {sent.map((t, i) => <p key={i} className="line"><span>{ops.site(state, t.from).name} → {ops.site(state, t.to).name} ({itemWord(t.item)})</span><b>{amountOf(t.qty, t.item)}</b></p>)}
           </section>
         )}
-        {!entries.length && <p className="empty">{say(`Record ${item === 'all' ? 'material' : item} when it arrives, and you'll be warned before it runs out.`, 'साहित्य आले की नोंदवा. संपण्याआधी इथे सूचना मिळेल.', 'सामान आए तो दर्ज करें. ख़त्म होने से पहले यहाँ चेतावनी मिलेगी.')}</p>}
+        {!entries.length && <p className="empty">{say(`Record ${item === 'all' ? 'material' : ITEM_NAME[item].toLowerCase()} when it arrives, and you'll be warned before it runs out.`, 'साहित्य आले की नोंदवा. संपण्याआधी इथे सूचना मिळेल.', 'सामान आए तो दर्ज करें. ख़त्म होने से पहले यहाँ चेतावनी मिलेगी.')}</p>}
         <div className="moneyactions stockactions">
           <button className="chipbtn" onClick={() => open({ kind: 'buy', item: item === 'all' ? undefined : item })}>{t('MaterialArrived')}</button>
           {entries.length > 0 && <button className="chipbtn" onClick={() => open({ kind: 'late' })}>{t('ChangeDelivery')}</button>}
+          {!isSup && <button className="chipbtn" onClick={() => open({ kind: 'material' })}>{say('Add a material', 'साहित्य जोडा', 'सामान जोड़ें')}</button>}
+          {!isSup && custom(item) && <button className="chipbtn" onClick={() => { open({ kind: 'material', id: item }) }}>{say('Edit this material', 'हे साहित्य बदला', 'यह सामान बदलें')}</button>}
+          <button className="chipbtn" onClick={() => open({ kind: 'contacts', tab: 'supplier' })}>{say('Suppliers', 'पुरवठादार', 'सप्लायर')}</button>
         </div>
       </div>
     </>

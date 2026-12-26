@@ -16,7 +16,7 @@ import './phone-views.css'
 
 export const TABS = ['Today', 'Workers', 'Sites', 'Stock', 'Money'] as const
 /** The calendar is a full page opened from Home, not a sixth tab. */
-export type Tab = (typeof TABS)[number] | 'Calendar'
+export type Tab = (typeof TABS)[number] | 'Calendar' | 'Contacts'
 
 export const Phone = () => <AppProvider><Shell /></AppProvider>
 

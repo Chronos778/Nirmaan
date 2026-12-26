@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { DATASET_NAME, toPayday, ITEMS, ITEM_NAME, TRADES, TRADE_NAME, type SiteId, type Trade } from './data'
+import { DATASET_NAME, toPayday, ITEM_NAME, TRADES, TRADE_NAME, type SiteId, type Trade } from './data'
 import { LANG_SHORT, setLang, useLang, useT, type Lang } from './i18n'
 import { calendar } from './events'
 import { comingSoon, eventSheet } from './Calendar'
@@ -8,7 +8,7 @@ import { CashArt, ClipboardArt, HookPortrait, ItemArt, PairPortrait, Portrait, T
 import { Icon, type IconName } from './Icon'
 import * as ops from './ops'
 import { Face, SitePicture } from './SitePhotos'
-import { cap, useApp, useSites, type Sheet } from './shared'
+import { cap, pctSpent, useApp, useSites, type Sheet } from './shared'
 import { NoSites, pace as paceOf } from './Sites'
 import type { WorkerFilter } from './Workers'
 
@@ -100,7 +100,7 @@ export function Today({ showWorkers, showCalendar }: { showWorkers: (f: WorkerFi
   const filled = [...todo, ...calmList(state, only)].slice(0, 6)
   const tiles = filled.length >= 3 ? filled.slice(0, filled.length - (filled.length % 3)) : filled
   const quick: [IconName, string, Sheet | null][] = [
-    ['plus', t('Report'), { kind: 'report' }], ['roll', t('Attendance'), onlySite ? { kind: 'attendance', site: onlySite } : { kind: 'who' }], ['rupee', t('Expense'), { kind: 'expense', site: only?.[0] }],
+    ['plus', t('Report'), { kind: 'report' }], ['phone', t('Contacts'), { kind: 'contacts' }], ['roll', t('Attendance'), onlySite ? { kind: 'attendance', site: onlySite } : { kind: 'who' }], ['rupee', t('Expense'), { kind: 'expense', site: only?.[0] }],
     ['truck', t('LateTruck'), { kind: 'late' }], ['calendar', t('Calendar'), null],
   ]
   const running = sites.filter((s) => !ops.stopped(state, s.id)).length
@@ -189,7 +189,7 @@ function SiteCard({ id }: { id: SiteId }) {
       <span className="info">
         <span className="title"><strong>{s.name}</strong><b className={p.behind > 3 ? 'slow' : ''}>{p.done}%<span> {say('built', 'पूर्ण', 'पूरा')}</span></b></span>
         <span className="sub"><span>{ops.workToday(state, id)}</span>{money && <span>{ops.rupees(ops.wagesAt(state, id))} {say('wages', 'मजुरी', 'मज़दूरी')}</span>}</span>
-        <span className={`foot ${heavy ? 'bad' : ''}`}>{money ? say(`${p.spentPct}% of budget spent, ${pace.toLowerCase()}`, `बजेटचा ${p.spentPct}% खर्च, ${pace}`, `बजट का ${p.spentPct}% खर्च, ${pace}`) : pace}</span>
+        <span className={`foot ${heavy ? 'bad' : ''}`}>{money ? say(`${pctSpent(p.spentPct, p.spent)} of budget spent, ${pace.toLowerCase()}`, `बजेटचा ${pctSpent(p.spentPct, p.spent)} खर्च, ${pace}`, `बजट का ${pctSpent(p.spentPct, p.spent)} खर्च, ${pace}`) : pace}</span>
       </span>
     </button>
   )
@@ -200,7 +200,7 @@ function Results({ text }: { text: string }) {
   const people = ops.everyone(state).filter((w) => role !== 'supervisor' || me.sites.includes(ops.whereIs(state, w))).filter((w) => w.name.toLowerCase().includes(text) || TRADE_NAME[w.trade].some((n) => n.startsWith(text)))
   const all = useSites()
   const sites = all.filter((s) => `${s.name} ${s.project} ${s.today}`.toLowerCase().includes(text))
-  const stock = ITEMS.filter((i) => ITEM_NAME[i].toLowerCase().includes(text)).flatMap((item) => all.filter((s) => ops.stockAt(state, s.id, item)).map((s) => ({ s, item })))
+  const stock = ops.items(state).filter((i) => ITEM_NAME[i].toLowerCase().includes(text)).flatMap((item) => all.filter((s) => ops.stockAt(state, s.id, item)).map((s) => ({ s, item })))
   if (!people.length && !sites.length && !stock.length) return <p className="empty">Nothing found. Try a name, a trade, a site or a material.</p>
   return (
     <div className="results">

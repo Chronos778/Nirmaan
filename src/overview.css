@@ -167,3 +167,18 @@
 @media (max-width: 1023px) {
   .overview { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* A long run of payments scrolls in its own box, with the bar showing. */
+.office .moneyview .steps { max-height: max(240px, calc(100vh - 440px)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ink-3, #9aa4ad) transparent; padding-right: var(--s3); }
+
+/* The company can add materials, so the tabs slide sideways and don't squeeze. */
+.segment.stockseg { grid-auto-columns: minmax(max-content, 1fr); gap: 2px; overflow-x: auto; scrollbar-width: thin; max-width: 100%; }
+.segment.stockseg button { padding: 0 var(--s3); white-space: nowrap; }
+
+/* The money history scrolls in its own box, with the bar showing. */
+.ledger { max-height: max(240px, calc(100vh - 460px)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ink-3, #9aa4ad) transparent; padding-right: var(--s3); }
+.ledger .line { gap: var(--s3); }
+.ledger .line > span { min-width: 0; }
+.ledger .line small { display: block; color: var(--ink-2); }
+.ledger .line b { white-space: nowrap; }
+.spentsum { display: block; font-size: var(--t1); color: var(--ink-2); }

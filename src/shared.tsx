@@ -23,7 +23,7 @@ export type Sheet =
   | { kind: 'stop'; site?: SiteId }
   | { kind: 'start' }
   | { kind: 'spot'; site: SiteId }
-  | { kind: 'hire'; site?: SiteId }
+  | { kind: 'hire'; site?: SiteId; trade?: Trade }
   | { kind: 'who' }
   | { kind: 'report' }
   | { kind: 'cash' }
@@ -36,6 +36,9 @@ export type Sheet =
   | { kind: 'team' }
   | { kind: 'editsite'; site: SiteId }
   | { kind: 'editworker'; worker: number }
+  | { kind: 'contacts'; tab?: 'workers' | 'supplier' | 'trade' }
+  | { kind: 'contact'; id?: string; as: 'supplier' | 'trade'; item?: Item }
+  | { kind: 'material'; id?: string }
   | { kind: 'account' }
   | { kind: 'data' }
   | { kind: 'summary' }
@@ -183,11 +186,14 @@ export function Confirm({ next, quiet, children }: { next: ops.State | null; qui
 }
 
 /** How much is built against how much of the budget is spent. Red when spending is well ahead. */
-export const Bars = ({ done, spent }: { done: number; spent: number }) => {
+/** A little spending against a big budget rounds to nothing, which would read as not recorded. */
+export const pctSpent = (pct: number, amount: number) => (!pct && amount > 0 ? '<1%' : `${pct}%`)
+export const Bars = ({ done, spent, amount = 0 }: { done: number; spent: number; amount?: number }) => {
   const { money } = useApp()
   return <>
     <span className="built"><span>{say('Built', 'काम', 'काम')}</span><i><u style={{ width: `${Math.min(100, done)}%` }} /></i><b>{done}%</b></span>
-    {money && <span className={`built spent ${spent - done > 5 ? 'too' : ''}`}><span>{say('Spent', 'खर्च', 'खर्च')}</span><i><u style={{ width: `${Math.min(100, spent)}%` }} /></i><b>{spent}%</b></span>}
+    {money && <span className={`built spent ${spent - done > 5 ? 'too' : ''}`}><span>{say('Spent', 'खर्च', 'खर्च')}</span><i><u style={{ width: `${Math.min(100, spent)}%` }} /></i><b>{pctSpent(spent, amount)}</b></span>}
+    {money && amount > 0 && <span className="spentsum">{ops.rupees(amount)} {say('spent so far', 'आतापर्यंत खर्च', 'अब तक खर्च')}</span>}
   </>
 }
 /** The sites someone works with: all of them for the office, their own for a supervisor. */

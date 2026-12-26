@@ -1,6 +1,7 @@
 import {
   DATASET_NAME, NOW, STOPS, TODAY, toPayday, TRADES,
   type Dataset, type Payment, type Rates, type Site, type Trade, type Worker,
+  ITEM_NAME,
 } from './data'
 import { recordsNow } from './day'
 import * as ops from './ops'
@@ -99,7 +100,7 @@ export function dailySummaryText(state: ops.State, only?: readonly string[]): st
     for (const d of alerts) {
       if (d.kind === 'cash') lines.push(`• Cash short ${ops.rupees(d.short)} on ${d.day}`)
       else if (d.kind === 'gap') lines.push(`• ${ops.site(state, d.site).name}: ${ops.count(d.short, d.trade)} short`)
-      else lines.push(`• ${ops.site(state, d.site).name}: ${ops.qty(d.short, d.item)} ${d.item} short`)
+      else lines.push(`• ${ops.site(state, d.site).name}: ${ops.qty(d.short, d.item)} ${ITEM_NAME[d.item].toLowerCase()} short`)
     }
   } else {
     lines.push('', 'All sites & materials look sorted.')
@@ -258,6 +259,9 @@ export function validateScenarioJson(raw: string): { ok: true; dataset: Dataset;
     workers,
     cash: { bank: obj.cash!.bank, coming },
     rates,
+    ...(Array.isArray(obj.materials) ? { materials: obj.materials.filter((m) => /^m\d+$/.test(String(m?.id)) && isStr(m.name) && isStr(m.unit)) } : {}),
+    ...(Array.isArray(obj.ledger) ? { ledger: obj.ledger.filter((l) => isStr(l?.date) && isStr(l.what) && isNum(l.amount)) } : {}),
+    ...(Array.isArray(obj.contacts) ? { contacts: obj.contacts.filter((c) => /^c\d+$/.test(String(c?.id)) && isStr(c.name) && isStr(c.phone)) } : {}),
     ...(Array.isArray(obj.notes) ? { notes: obj.notes.filter((n) => isStr(n?.date) && isStr(n?.title)) } : {}),
   }
   return {

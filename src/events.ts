@@ -1,4 +1,4 @@
-import { HOLIDAYS, ITEMS, NOTES, TODAY, toPayday, type Item, type SiteId } from './data'
+import { HOLIDAYS, NOTES, TODAY, toPayday, type Item, type SiteId , ITEM_NAME } from './data'
 import { addDays, addMonths, daysBetween, shortDate, weekday } from './dates'
 import * as ops from './ops'
 
@@ -33,9 +33,9 @@ export function calendar(state: ops.State): CalEvent[] {
     if (f.likely && f.late! > 0) out.push({ key: `${s.id}-late`, date: f.likely, kind: 'late', title: `${s.name} likely to finish`, sub: `${f.late} days after handover date`, site: s.id })
     const stop = ops.stopped(state, s.id)
     if (stop) out.push({ key: `${s.id}-restart`, date: addDays(TODAY, ops.calendarDays(stop.days)), kind: 'stage', title: 'Work starts again', sub: `${s.name}, after ${stop.why.toLowerCase()}`, site: s.id })
-    for (const item of ITEMS) {
+    for (const item of ops.items(state)) {
       const k = ops.stockAt(state, s.id, item)
-      if (k) out.push({ key: `${s.id}-${item}`, date: addDays(TODAY, ops.calendarDays(k.days)), kind: 'truck', title: `${item[0].toUpperCase()}${item.slice(1)} truck`, sub: s.name, site: s.id, item })
+      if (k) out.push({ key: `${s.id}-${item}`, date: addDays(TODAY, ops.calendarDays(k.days)), kind: 'truck', title: `${ITEM_NAME[item]} truck`, sub: s.name, site: s.id, item })
     }
   }
   const payday = addDays(TODAY, toPayday())

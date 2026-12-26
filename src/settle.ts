@@ -1,4 +1,4 @@
-import { ITEMS, KIND_NAME, STOPS, TODAY, TRADES } from './data'
+import { KIND_NAME, nameMaterial, STOPS, TODAY, TRADES } from './data'
 import { addDays } from './dates'
 import * as ops from './ops'
 import { validSpot } from './spot'
@@ -19,10 +19,11 @@ const shape = (fields: Record<string, Check>): Check => (v, s) => !!v && typeof 
 /** The last date the calendar and forms accept. A slip like the year 9999 would draw thousands of paydays. */
 export const lastDate = () => addDays(TODAY, 3 * 365)
 const date: Check = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && v >= TODAY && v <= lastDate()
-const site: Check = (v, s) => ops.sites(s).some((x) => x.id === v)
+const site: Check = (v, s) => ops.isSite(s, v)
 const place: Check = (v, s) => v === 'camp' || site(v, s)
 const workerId: Check = (v, s) => !!ops.person(s, v)
-const item = oneOf(ITEMS), trade = oneOf(TRADES)
+const item: Check = (v, s) => ops.items(s).includes(v)
+const trade = oneOf(TRADES)
 const rupees = num(0, 1e10), qty = num(0, 1e6), days = num(-60, 60)
 /** Comes only with the records, never from a phone. */
 const never: Check = (v) => v === undefined
@@ -51,20 +52,22 @@ const valid = shape({
   bank: maybe(shape({ amount: num(-1e10, 1e10) })),
   rates: maybe(shape(Object.fromEntries(TRADES.map((t) => [t, num(1, 1e5)])))),
   left: maybe(shape({ workerId })),
-  hired: maybe(each(shape({ id: num(1, Number.MAX_SAFE_INTEGER), name: text, trade, place, present: yesNo, daysThisWeek: num(0, 7), past: never }))),
+  hired: maybe(each(shape({ id: num(1, Number.MAX_SAFE_INTEGER), name: text, trade, place, present: yesNo, daysThisWeek: num(0, 7), phone: maybe(text), past: never }))),
   editSite: maybe(shape({
     id: site, name: maybe(text), project: maybe(text), finish: maybe((v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && v <= lastDate()),
     budget: maybe(num(1, 1e12)), need: maybe(shape(Object.fromEntries(TRADES.map((t) => [t, num(0, 500)])))),
   })),
   closed: maybe(shape({ site })),
-  editWorker: maybe(shape({ id: workerId, name: maybe(text), trade: maybe(trade) })),
+  editWorker: maybe(shape({ id: workerId, name: maybe(text), trade: maybe(trade), phone: maybe(text) })),
+  material: maybe(shape({ id: (v) => /^m\d+$/.test(v), name: text, unit: text, removed: maybe(yesNo) })),
+  contact: maybe(shape({ id: (v) => /^c\d+$/.test(v), name: text, phone: text, kind: oneOf(['supplier', 'trade']), items: maybe(each(text)), work: maybe(text), removed: maybe(yesNo) })),
   removed: maybe(shape({ workerId })),
   opened: maybe(shape({
     id: (v) => /^site[a-zA-Z0-9_-]+$/.test(v), name: text, marathi: text, project: text, today: text, stop: oneOf(STOPS.map(([name]) => name)), kind: oneOf(Object.keys(KIND_NAME)),
     railMin: num(0, 500), workDone: num(0, 100), planned: num(0, 99), finish: date, budget: num(1, 1e12), spent: rupees, received: rupees,
     spot: maybe(validSpot), started: never, history: never, photo: never,
     stages: each(each(text)), attendance: shape({ by: text, at: text }),
-    need: shape(Object.fromEntries(TRADES.map((t) => [t, num(0, 500)]))), stock: shape(Object.fromEntries(ITEMS.map((i) => [i, stock]))),
+    need: shape(Object.fromEntries(TRADES.map((t) => [t, num(0, 500)]))), stock: (v, s) => !!v && typeof v === 'object' && Object.entries(v).every(([k, x]) => item(k, s) && stock(x, s)),
   })),
 })
 
@@ -93,7 +96,8 @@ export function settle(list: ops.Entry[]): ops.Entry[] {
     for (const t of a.transfers) {
       const key = `${t.from}:${t.item}`
       const have = (ops.stockAt(out, t.from, t.item)?.have ?? 0) - (taken.get(key) ?? 0)
-      if (t.qty > have) {
+      // What another site holds is not something a supervisor is told, so the server's word is taken.
+      if (t.qty > have && !ops.site(out, t.from).hidden) {
         staleTransfers.push(t)
       } else {
         keptTransfers.push(t)
@@ -115,6 +119,8 @@ export function settle(list: ops.Entry[]): ops.Entry[] {
         billPaid = { ...billPaid, amount: remain }
       }
     }
+    // A material added elsewhere has to be named here before it can be shown.
+    if (a.material) nameMaterial(a.material)
     out = [...out, { ...a, billPaid, moves: a.moves.filter((m) => !staleMoves.includes(m)), transfers: keptTransfers, lost: notes.length ? notes.join('. ') : undefined }]
   }
   return out

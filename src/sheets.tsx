@@ -1,4 +1,7 @@
 // Central sheet dispatcher mapping each active Sheet union variant to its focused dialog module.
+import { say } from './words'
+import { ContactForm, MaterialForm } from './sheets/book'
+import { Contacts } from './Contacts'
 import { EditSite, EditWorker } from './sheets/admin'
 import * as ops from './ops'
 import { CashAlert, CashSteps } from './Money'
@@ -44,7 +47,7 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
     case 'stop': return <Stop site={sheet.site} />
     case 'start': return <Start />
     case 'spot': return <SpotSheet key={sheet.site} site={sheet.site} />
-    case 'hire': return <Hire site={sheet.site} />
+    case 'hire': return <Hire trade={sheet.trade} site={sheet.site} />
     case 'todo': return <TodoSheet />
     case 'photos': return <PhotoSheet key={JSON.stringify(sheet.of)} of={sheet.of} />
     case 'date': return <AddDate date={sheet.date} />
@@ -54,6 +57,9 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
     case 'bank': return <BankSheet />
     case 'rates': return <RatesSheet />
     case 'team': return <TeamSheet />
+    case 'contacts': return <><h2>{say('Contacts', 'संपर्क', 'संपर्क')}</h2><Contacts start={sheet.tab} /></>
+    case 'contact': return <ContactForm key={sheet.id ?? 'new'} id={sheet.id} as={sheet.as} item={sheet.item} />
+    case 'material': return <MaterialForm key={sheet.id ?? 'new'} id={sheet.id} />
     case 'editsite': return <EditSite key={sheet.site} site={sheet.site} />
     case 'editworker': return <EditWorker key={sheet.worker} id={sheet.worker} />
     case 'account': return <AccountSheet />

@@ -1,4 +1,4 @@
-import { CASH, DAY_RATE, ITEMS, load, NOTES, SITES, STAKES, TODAY, toPayday, type Dataset, type Item, type Month, type Site, type Stock, type Worker } from './data'
+import { CASH, CONTACTS, DAY_RATE, LEDGER, load, MATERIALS, NOTES, SITES, STAKES, TODAY, toPayday, type Dataset, type Item, type Month, type Site, type Stock, type Worker } from './data'
 import { addDays, daysBetween, weekday } from './dates'
 import * as ops from './ops'
 import { settle } from './settle'
@@ -25,7 +25,7 @@ export function closeDay(state: ops.State, idle = false): Dataset {
     const from = s.planFrom ?? { date: TODAY, planned: s.planned }, whole = daysBetween(from.date, s.finish)
     const month: Month = { month: TODAY.slice(0, 7), built: p.done, spent, crew: s.need, what: s.today }
     const stock: Partial<Record<Item, Stock>> = {}
-    for (const item of ITEMS) {
+    for (const item of ops.items(state)) {
       const k = ops.stockAt(state, s.id, item)
       if (!k) continue
       const came = k.days === 0 && state.some((a) => a.bought?.site === s.id && a.bought.item === item)
@@ -54,14 +54,19 @@ export function closeDay(state: ops.State, idle = false): Dataset {
   })
 
   const out = state.reduce((n, a) => n + ops.actionCost(a), 0) + (payday ? all.reduce((n, w) => n + pay(w), 0) : 0)
+  const wagesPaid = payday ? all.reduce((n, w) => n + pay(w), 0) : 0
+  // The last couple of thousand lines are kept, so the records don't grow without end.
+  const ledger = [...LEDGER, ...ops.todayLedger(state), ...(wagesPaid ? [{ date: TODAY, what: 'Weekly wages', amount: -wagesPaid }] : [])].slice(-2000)
   return {
-    today: next, sites, workers,
+    today: next, sites, workers, ledger,
     cash: {
       bank: ops.bankOf(state) + settled.reduce((n, p) => n + p.amount, 0) - out,
       // Money still owed outlives a removed site.
       coming: ops.payments(state).map((p) => ({ ...p, site: p.site && open.has(p.site) ? p.site : undefined, inDays: Math.max(0, p.inDays - gap) })),
     },
     rates: ops.ratesOf(state),
+    materials: [...ops.materials(state)],
+    contacts: [...ops.contacts(state)],
     notes: [...NOTES, ...state.flatMap((a) => a.event ?? [])].filter((n) => n.date >= next && (!n.site || open.has(n.site))),
   }
 }
@@ -79,4 +84,4 @@ export function rollTo(records: Dataset, day: string, list: ops.Entry[], to: str
 }
 
 /** The records as they stand, for a backup. */
-export const recordsNow = (): Dataset => ({ today: TODAY, sites: SITES, workers: ops.everyone([]) as Worker[], cash: CASH, notes: NOTES, stakes: STAKES, rates: DAY_RATE })
+export const recordsNow = (): Dataset => ({ today: TODAY, sites: SITES, workers: ops.everyone([]) as Worker[], cash: CASH, notes: NOTES, stakes: STAKES, rates: DAY_RATE, materials: MATERIALS, contacts: CONTACTS, ledger: LEDGER })

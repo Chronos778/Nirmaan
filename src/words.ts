@@ -2,7 +2,7 @@
  * What the screens say in each language, where a fixed label isn't enough: dates, counts and the app's own phrases.
  * Records are saved in English, so these are used only when drawing. Names and notes people typed pass through untouched.
  */
-import { TODAY, TRADE_NAME, type Item, type Trade } from './data'
+import { ITEM_NAME, TODAY, TRADE_NAME, type Item, type Trade } from './data'
 import * as en from './dates'
 import { getLang } from './i18n'
 import { clock, qty, workday } from './ops'
@@ -38,8 +38,8 @@ const TRADE: Record<Trade, [mr: string, hi: string]> = {
 }
 export const tradeWord = (t: Trade, many = false) => say(TRADE_NAME[t][many ? 1 : 0], ...TRADE[t])
 export const people = (n: number, t: Trade) => `${n} ${tradeWord(t, n !== 1)}`
-export const itemWord = (i: Item) => ({ cement: say('Cement', 'सिमेंट', 'सीमेंट'), steel: say('Steel', 'लोखंड', 'सरिया'), blocks: say('Blocks', 'ब्लॉक', 'ब्लॉक') })[i]
-export const amountOf = (n: number, i: Item) => (inEnglish() ? qty(n, i) : `${n.toLocaleString('en-IN')} ${{ cement: say('', 'पोती', 'बोरी'), steel: say('', 'किलो', 'किलो'), blocks: say('', 'ब्लॉक', 'ब्लॉक') }[i]}`)
+export const itemWord = (i: Item) => (({ cement: say('Cement', 'सिमेंट', 'सीमेंट'), steel: say('Steel', 'लोखंड', 'सरिया'), blocks: say('Blocks', 'ब्लॉक', 'ब्लॉक') } as Record<string, string>)[i] ?? ITEM_NAME[i])
+export const amountOf = (n: number, i: Item) => (inEnglish() || !['cement', 'steel', 'blocks'].includes(i) ? qty(n, i) : `${n.toLocaleString('en-IN')} ${({ cement: say('', 'पोती', 'बोरी'), steel: say('', 'किलो', 'किलो'), blocks: say('', 'ब्लॉक', 'ब्लॉक') } as Record<string, string>)[i]}`)
 
 const DAYS: Record<string, [string, string]> = {
   Monday: ['सोमवार', 'सोमवार'], Tuesday: ['मंगळवार', 'मंगलवार'], Wednesday: ['बुधवार', 'बुधवार'], Thursday: ['गुरुवार', 'गुरुवार'],

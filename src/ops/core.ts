@@ -1,5 +1,5 @@
-import { isStation, nearLine, nearestStation } from '../spot'
-import { CAMP, ITEM_UNIT, STOPS, SITES, TODAY, TRADE_NAME, type Item, type Payment, type PlaceId, type Site, type SiteId, type Spot, type Trade, type Worker, type Rates } from '../data'
+import { isStation, kmBetween, nearLine, nearestStation, stationAt, toSpot } from '../spot'
+import { CAMP, ITEM_UNIT, STOPS, SITES, TODAY, TRADE_NAME, type Contact, type Item, type Material, type Payment, type PlaceId, type Site, type SiteId, type Spot, type Trade, type Worker, type Rates } from '../data'
 import { weekday } from '../dates'
 
 /*
@@ -47,9 +47,12 @@ export interface Action {
   editSite?: { id: SiteId; name?: string; project?: string; finish?: string; budget?: number; need?: Record<Trade, number> }
   /** A site taken off the books. Its name is still found for what was recorded before. */
   closed?: { site: SiteId }
-  editWorker?: { id: number; name?: string; trade?: Trade }
+  editWorker?: { id: number; name?: string; trade?: Trade; phone?: string }
   /** Added by mistake. Someone who really worked leaves through `left`, so they are still paid. */
   removed?: { workerId: number }
+  /** A material or a contact as it now stands, new or changed. */
+  material?: Material
+  contact?: Contact
 }
 export type State = readonly Action[]
 /** A saved change: who made it and when, and what no longer applied by the time it arrived. */
@@ -103,11 +106,14 @@ const allSites: (state: State) => readonly Site[] = once((state) => {
     return { ...moved, stop, railMin: STOPS.find(([name]) => name === stop)![1] }
   }).sort((a, b) => a.railMin - b.railMin)
 })
-/** The sites in use. */
-export const sites: (state: State) => readonly Site[] = once((state) => {
+const open: (state: State) => readonly Site[] = once((state) => {
   const closed = new Set(state.flatMap((a) => a.closed?.site ?? []))
   return allSites(state).filter((s) => !closed.has(s.id))
 })
+/** The sites in use. */
+export const sites: (state: State) => readonly Site[] = once((state) => open(state).filter((s) => !s.hidden))
+/** A site a change may name, including one this person is only told the name of. */
+export const isSite = (state: State, id: SiteId) => open(state).some((s) => s.id === id)
 export const site = (state: State, id: SiteId): Site => allSites(state).find((s) => s.id === id)!
 /** Left to right on screen. The camp sits next to Palghar, where it is. */
 export function places(state: State): PlaceId[] {
@@ -117,12 +123,34 @@ export function places(state: State): PlaceId[] {
 }
 export const placeName = (state: State, id: PlaceId) => (id === 'camp' ? CAMP.at : site(state, id).name)
 const railMin = (state: State, id: PlaceId) => (id === 'camp' ? CAMP.railMin : site(state, id).railMin)
+/** Further than this and people or material can't get there the same day. */
+export const SAME_DAY = 240
+const where = (s: Site) => s.spot ?? toSpot(...(stationAt(s.stop ?? s.name) as [number, number]))
+/** Roads run about a third longer than the straight line, at about 35 km an hour. */
+const byRoad = (a: Site, b: Site) => Math.round((kmBetween(where(a), where(b)) * 1.3 / 35) * 60)
+/** The labour camp has no pin, so it counts as being with the company's biggest group of sites. */
+const campSite = once((state) => {
+  const all = sites(state), near = (s: Site) => all.filter((x) => byRoad(s, x) <= SAME_DAY).length
+  return all.reduce<Site | undefined>((best, s) => (!best || near(s) > near(best) ? s : best), undefined)
+})
+/** Minutes between two places. By local train along the sample coast, and by road distance anywhere else in India. */
+export function travelMin(state: State, from: PlaceId, to: PlaceId) {
+  if (from === to) return 0
+  const a = from === 'camp' ? undefined : site(state, from), b = to === 'camp' ? undefined : site(state, to)
+  const away = (s?: Site) => !!s?.spot && !nearLine(s.spot)
+  if (!away(a) && !away(b)) return Math.abs(railMin(state, from) - railMin(state, to))
+  if (a && b) return byRoad(a, b)
+  const home = campSite(state)
+  return home ? Math.max(30, byRoad(home, (a ?? b)!)) : 30
+}
 export const count = (n: number, t: Trade) => `${n} ${TRADE_NAME[t][n === 1 ? 0 : 1]}`
 export const qty = (n: number, item: Item) => `${n.toLocaleString('en-IN')} ${ITEM_UNIT[item][n === 1 ? 0 : 1]}`
 export const rupees = (n: number) => `${n < 0 ? '−' : ''}₹${Math.abs(Math.round(n)).toLocaleString('en-IN')}`
 export const crore = (n: number) => (n >= 1e7 ? `₹${(n / 1e7).toFixed(2)} cr` : n >= 1e5 ? `₹${(n / 1e5).toFixed(1)} lakh` : rupees(n))
-export const clock = (min: number) =>
-  `${((Math.floor(min / 60) + 11) % 12) + 1}:${String(min % 60).padStart(2, '0')} ${min < 720 ? 'am' : 'pm'}`
+export const clock = (min: number): string => {
+  const days = Math.floor(min / 1440), m = min % 1440
+  return `${((Math.floor(m / 60) + 11) % 12) + 1}:${String(m % 60).padStart(2, '0')} ${m < 720 ? 'am' : 'pm'}${days ? `, ${days} ${days === 1 ? 'day' : 'days'} later` : ''}`
+}
 export const listOf = (items: string[]) =>
   items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
 const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']

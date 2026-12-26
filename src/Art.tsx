@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { type Item, type Trade } from './data'
+import { ITEM_NAME, type Item, type Trade } from './data'
 import blocks from './items/blocks.webp?inline'
 import cement from './items/cement.webp?inline'
 import steel from './items/steel.webp?inline'
@@ -50,7 +50,9 @@ export const WorkerArt = ({ trade }: { trade: Trade }) => <svg viewBox="0 6 200 
 
 /** Real-looking pictures, built into the app so they show on a phone that has lost signal. */
 const ITEM_PICTURE: Record<Item, string> = { cement, steel, blocks }
-export const ItemArt = ({ item }: { item: Item }) => <img className="itempic" src={ITEM_PICTURE[item]} alt="" />
+export const ItemArt = ({ item }: { item: Item }) => ITEM_PICTURE[item]
+  ? <img className="itempic" src={ITEM_PICTURE[item]} alt="" />
+  : <span className="itemtile" aria-hidden="true">{ITEM_NAME[item]?.[0]}</span>
 export const ClipboardArt = () => (
   <svg viewBox="0 0 80 90" aria-hidden="true">
     <rect x="7" y="10" width="62" height="82" rx="6" fill="#94602f" /><rect x="7" y="10" width="59" height="82" rx="6" fill="#b87d47" />

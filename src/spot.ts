@@ -23,6 +23,13 @@ export const nearestStation = (spot: Spot) => STOPS.map(([name]) => name).reduce
 /** Beyond the railway corridor, keep the station chosen by the builder. */
 export const nearLine = (spot: Spot, station = nearestStation(spot)) => fromStation(spot, station).km <= 25
 
+/** Straight-line distance between two spots. */
+export function kmBetween([a, b]: Spot, [c, d]: Spot) {
+  const r = Math.PI / 180
+  const h = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2
+  return 12742 * Math.asin(Math.sqrt(h))
+}
+
 export function validSpot(v: unknown): v is Spot {
   if (!Array.isArray(v) || v.length !== 2 || !v.every(Number.isFinite)) return false
   // Street tiles use Web Mercator. Catch local pins copied in longitude-first order as well.

@@ -1,8 +1,9 @@
 // Prioritised operational decisions, one-action fix planning, selective undo deps, and impact previews.
-import { ITEMS, TRADES, TRADE_NAME, type Item, type SiteId, type Trade } from '../data'
+import { TRADES, TRADE_NAME, type Item, type SiteId, type Trade , ITEM_NAME } from '../data'
 import { shortDate } from '../dates'
 import { add, count, dayCount, listOf, qty, rupees, site, sites, type Entry, type State } from './core'
 import { cell, everyone, headcount, stakes, stopped, suggest, withMoves } from './people'
+import { items } from './book'
 import { stockAt, stockSource, withStock } from './stock'
 import { actionCost, cashbook, finishDate, project, ratesOf, weeklyWages } from './finance'
 
@@ -18,7 +19,7 @@ export function siteDecisions(state: State, only?: SiteId): SiteDecision[] {
   const gaps = list.flatMap((s) => TRADES.map((trade) => ({
     kind: 'gap' as const, site: s.id, trade, short: cell(state, s.id, trade).short, cost: stakes(state, s.id, trade).cost,
   }))).filter((g) => g.short > 0).sort((a, b) => b.cost - a.cost)
-  const stock = list.flatMap((s) => ITEMS.map((item) => ({
+  const stock = list.flatMap((s) => items(state).map((item) => ({
     kind: 'stock' as const, site: s.id, item, short: stockAt(state, s.id, item)?.short ?? 0,
   }))).filter((c) => c.short > 0)
   return [...gaps, ...stock]
@@ -108,12 +109,12 @@ export function consequences(before: State, after: State, money = true): { text:
       if (b > a) out.push({ text: `${s.name} will be ${count(b, t)} short. ${stakes(after, s.id, t).risk}`, bad: true })
       if (b < a && !stop) out.push({ text: b ? `${s.name} is still ${count(b, t)} short` : `${s.name} has all its ${TRADE_NAME[t][1]}`, bad: b > 0 })
     }
-    for (const i of ITEMS) {
+    for (const i of items(after)) {
       const b = stockAt(after, s.id, i)
       if (!b) continue
       const a = { short: old ? stockAt(before, s.id, i)?.short ?? 0 : 0 }
-      if (b.short > a.short) out.push({ text: `${s.name} runs out of ${i} before ${b.truck}, ${qty(b.short, i)} short`, bad: true })
-      if (b.short < a.short) out.push({ text: b.short ? `${s.name} is still ${qty(b.short, i)} short` : `${s.name} has enough ${i} until ${b.truck}`, bad: b.short > 0 })
+      if (b.short > a.short) out.push({ text: `${s.name} runs out of ${ITEM_NAME[i].toLowerCase()} before ${b.truck}, ${qty(b.short, i)} short`, bad: true })
+      if (b.short < a.short) out.push({ text: b.short ? `${s.name} is still ${qty(b.short, i)} short` : `${s.name} has enough ${ITEM_NAME[i].toLowerCase()} until ${b.truck}`, bad: b.short > 0 })
     }
     if (!old) continue
     const p = project(before, s.id), q = project(after, s.id)

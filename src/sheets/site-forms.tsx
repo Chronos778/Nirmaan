@@ -1,6 +1,8 @@
 // Forms for site creation, stock deliveries/usage, work stoppages, progress updates, and dates.
+import { say } from '../words'
+import { Suppliers } from './book'
 import { useState } from 'react'
-import { ITEMS, ITEM_NAME, ITEM_UNIT, KIND_NAME, STOPS, STOP_REASONS, TODAY, TRADES, TRADE_NAME, type Item, type Site, type SiteId, type Trade } from '../data'
+import { ITEM_NAME, ITEM_UNIT, KIND_NAME, STOPS, STOP_REASONS, TODAY, TRADES, TRADE_NAME, type Item, type Site, type SiteId, type Trade } from '../data'
 import { calendar } from '../events'
 import { addDays, longDate, shortDate } from '../dates'
 import * as ops from '../ops'
@@ -43,7 +45,7 @@ export function Late() {
   return (
     <>
       <h2>Delivery date</h2>
-      <Pick label="Material" value={item} set={setItem} options={ITEMS.map((i) => [i, ITEM_NAME[i]])} />
+      <Pick label="Material" value={item} set={setItem} options={ops.items(state).map((i) => [i, ITEM_NAME[i]])} />
       {at ? <><SitePick value={at} set={setSite} sites={sites} /><TruckDay key={at + item} site={at} item={item} /></> : <NoStock item={item} />}
     </>
   )
@@ -63,11 +65,11 @@ function TruckDay({ site, item }: { site: SiteId; item: Item }) {
     </>
   )
 }
-export const NoStock = ({ item }: { item: Item }) => <p className="note">No {item} at any site yet. Record it with Material arrived first.</p>
+export const NoStock = ({ item }: { item: Item }) => <p className="note">No {ITEM_NAME[item].toLowerCase()} at any site yet. Record it with Material arrived first.</p>
 
 
 export function Buy({ site: firstSite, item: firstItem }: { site?: SiteId; item?: Item }) {
-  const { state } = useApp()
+  const { state, open, role } = useApp()
   const [item, setItem] = useState<Item>(firstItem ?? 'cement')
   const [site, setSite] = useState<SiteId>(firstSite ?? '')
   const [n, setN] = useState(0)
@@ -82,7 +84,8 @@ export function Buy({ site: firstSite, item: firstItem }: { site?: SiteId; item?
   return (
     <>
       <h2>Material arrived</h2>
-      <Pick label="Material" value={item} set={(i: Item) => { setItem(i); setUse(null) }} options={ITEMS.map((i) => [i, ITEM_NAME[i]])} />
+      <Pick label="Material" value={item} set={(i: Item) => { setItem(i); setUse(null) }} options={ops.items(state).map((i) => [i, ITEM_NAME[i]])} />
+      {role !== 'supervisor' && <button className="textbtn" onClick={() => open({ kind: 'material' })}>{say('Something else? Add a material', 'दुसरे काही? साहित्य जोडा', 'कुछ और? सामान जोड़ें')}</button>}
       <SitePick value={at} set={setSite} />
       <Digits id="buy-count" label={`How many ${ITEM_UNIT[item][1]}`} value={n} set={setN} most={6} />
       <Digits id="buy-paid" label="Paid today in rupees, if anything" value={paid} set={setPaid} />
@@ -140,18 +143,19 @@ export function Start() {
   const { state } = useApp()
   const [name, setName] = useState('')
   const [kind, setKind] = useState<Site['kind']>('flats')
-  const [stop, setStop] = useState('Boisar')
   const [where, setWhere] = useState('')
   const [budget, setBudget] = useState(0)
   const [finish, setFinish] = useState(addDays(TODAY, 182))
   const [need, setNeed] = useState(() => Object.fromEntries(TRADES.map((t) => [t, 0])) as Record<Trade, number>)
-  const [use, setUse] = useState<Record<Item, number>>({ cement: 0, steel: 0, blocks: 0 })
+  const [use, setUse] = useState<Record<Item, number>>({})
   const [truck, setTruck] = useState(2)
   const title = name.trim() && cap(name.trim())
-  const used = ITEMS.filter((i) => use[i])
+  const used = ops.items(state).filter((i) => use[i])
   const { spot, problem } = readSpot(where)
+  // Kept for the drawn line map of the sample coast. Anywhere else, the pin is what counts.
+  const stop = spot && nearLine(spot) ? nearestStation(spot) : 'Virar'
   const missing = title.length < 2 ? 'Enter a name first' : ops.sites(state).some((s) => s.name.toLowerCase() === title.toLowerCase()) ? 'That name is already used'
-    : problem ? 'Check the location first' : !budget ? 'Enter the budget first' : !(finish > TODAY && finish <= lastDate()) ? 'Pick a later handover date' : null
+    : problem ? 'Check the location first' : !spot ? 'Search or tap the map for its location' : !budget ? 'Enter the budget first' : !(finish > TODAY && finish <= lastDate()) ? 'Pick a later handover date' : null
   const next = missing ? null : ops.withSite(state, {
     name: title, kind, project: KIND_NAME[kind], stop, spot, railMin: STOPS.find(([n]) => n === stop)![1], need, budget, finish,
     stock: Object.fromEntries(used.map((i) => [i, { have: 0, perDay: use[i], days: truck }])),
@@ -166,17 +170,8 @@ export function Start() {
             {Object.entries(KIND_NAME).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
           </select>
         </label>
-        {(!spot || nearLine(spot)) && <label className="field"><span>Nearest station</span>
-          <select value={stop} onChange={(e) => { setStop(e.target.value); if (!spot || nearLine(spot)) setWhere('') }}>
-            {STOPS.map(([n]) => <option key={n}>{n}</option>)}
-          </select>
-        </label>}
       </div>
-      <SpotPick optional station={stop} sign={<span className="plate">{title || 'New site'}</span>} text={where} set={(t) => {
-        setWhere(t)
-        const point = readSpot(t).spot
-        if (point && nearLine(point)) setStop(nearestStation(point))
-      }} />
+      <SpotPick sign={<span className="plate">{title || 'New site'}</span>} text={where} set={setWhere} />
       <Digits big id="site-budget" label="Budget in rupees" value={budget} set={setBudget} />
       <label className="field"><span>Handover date</span><input id="site-finish" type="date" min={addDays(TODAY, 1)} max={lastDate()} value={finish} onChange={(e) => setFinish(e.target.value)} /></label>
       <section className="part steppers">
@@ -185,7 +180,7 @@ export function Start() {
       </section>
       <section className="part steppers">
         <h3>Material used a day</h3>
-        {ITEMS.map((i) => <Stepper key={i} label={i === 'blocks' ? ITEM_NAME[i] : `${ITEM_NAME[i]}, ${ITEM_UNIT[i][1]}`} value={use[i]} set={(n) => setUse({ ...use, [i]: n })} min={0} max={5000} step={i === 'cement' ? 5 : 50} />)}
+        {ops.items(state).map((i) => <Stepper key={i} label={i === 'blocks' ? ITEM_NAME[i] : `${ITEM_NAME[i]}, ${ITEM_UNIT[i][1]}`} value={use[i] ?? 0} set={(n) => setUse({ ...use, [i]: n })} min={0} max={5000} step={i === 'cement' ? 5 : 50} />)}
         {used.length > 0 && <Stepper label="First truck" value={truck} show={ops.dateLabel(ops.calendarDays(truck))} set={setTruck} min={1} max={12} />}
       </section>
       <Confirm next={next}>{missing ?? `Start ${title}`}</Confirm>
@@ -201,7 +196,7 @@ export function Progress({ site }: { site: SiteId }) {
   return (
     <>
       <h2>{s.name} progress</h2>
-      <div className="soft"><Bars done={done} spent={p.spentPct} /></div>
+      <div className="soft"><Bars done={done} spent={p.spentPct} amount={p.spent} /></div>
       <Stepper label="Built" value={done} set={setDone} min={0} max={100} unit="%" />
       <p className="soft">Planned by now: {s.planned}%.</p>
       <Handover site={site} preview={done !== p.done ? ops.withProgress(state, site, done) : state} />
@@ -225,6 +220,7 @@ export function StockSheet({ site, item }: { site: SiteId; item: Item }) {
         <div><dt>Next truck</dt><dd>{cap(k.truck).slice(0, 3)}</dd></div>
       </dl>
       {k.short > 0 && <StockFix site={site} item={item} />}
+      <Suppliers item={item} message={`Please send ${k.short ? ops.qty(k.short, item) + ' of ' : ''}${ITEM_NAME[item].toLowerCase()} to ${ops.site(state, site).name}.`} />
       <Pick label="Record" value={mode} set={setMode} options={[['use', "Today's use"], ['late', 'Truck date']]} />
       {mode === 'use' ? (
         <>

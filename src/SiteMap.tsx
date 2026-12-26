@@ -9,15 +9,18 @@ import { fromStation, nearLine, nearestStation, readPlaces, readSpot, stationAt,
 /** A megabyte, so it's fetched only when a map is on screen. If that fails, the drawn map does the job. */
 const LiveMap = lazy(() => import('./LiveMap').catch(() => ({ default: () => <></> })))
 const stationOf = (s: Site) => s.stop ?? s.name
-const describe = (spot: Spot, station: string) => nearLine(spot, station)
+const describe = (spot: Spot, station?: string) => station && nearLine(spot, station)
   ? fromStation(spot, station).text
-  : 'Pinned. Travel times between sites are a rough guess this far from the Virar to Dahanu line.'
+  : `Pinned at ${spot.join(', ')}.`
+/** The middle of India, shown until a place is picked. */
+const INDIA: Spot = [22.5, 79]
 
 /** The ground around a station, north up, with the site's sign planted where it really is. With `pick`, a tap moves the site. */
-function SiteMap({ station, sign, spot, pick }: { station: string; sign: ReactNode; spot?: Spot; pick?: (spot: Spot) => void }) {
-  const [x, y] = stationAt(station), at = spot && fromStation(spot, station)
+function SiteMap({ station, sign, spot, pick }: { station?: string; sign: ReactNode; spot?: Spot; pick?: (spot: Spot) => void }) {
+  // The drawn map covers only the sample coast. Elsewhere the live map does the work.
+  const local = !!station && (!spot || nearLine(spot, station))
+  const [x, y] = stationAt(station ?? 'Virar'), at = spot && fromStation(spot, station ?? 'Virar')
   const shape = pick ? 1.4 : 1.85
-  const local = !spot || nearLine(spot, station)
   const wide = Math.max(34, local && at ? Math.abs(at.east) * UNITS * 1.75 : 0, local && at ? Math.abs(at.north) * UNITS * shape * 2.1 : 0)
   const tall = wide / shape
   const tap = (e: MouseEvent<HTMLElement>) => {
@@ -42,8 +45,8 @@ function SiteMap({ station, sign, spot, pick }: { station: string; sign: ReactNo
       </svg>
       <span className="anchor" style={{ left: '50%', top: '50%' }}>{dot}</span>
       {at && <span className="anchor" style={{ left: `${50 + (at.east * UNITS * 50) / wide}%`, top: `${50 - (at.north * UNITS * 50) / tall}%` }}>{pin}</span>}
-      </> : <p className="nomap">No local map here. Pin at {spot?.join(', ')}.</p>}
-      <Suspense><LiveMap centre={toSpot(x, y)} spot={spot} pick={pick} pin={pin} /></Suspense>
+      </> : <p className="nomap">{spot ? `Pin at ${spot.join(', ')}.` : 'Search for the town or village above, then tap the map.'}</p>}
+      <Suspense><LiveMap centre={local ? toSpot(x, y) : INDIA} zoom={local ? undefined : 3.6} spot={spot} pick={pick} pin={pin} /></Suspense>
       <small>
         <span className="basic">Basic map · </span>
         <span className="provider"><a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> © <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> </span>
@@ -66,8 +69,8 @@ function PlaceSearch({ pick }: { pick: (spot: Spot) => void }) {
     const wait = setTimeout(async () => {
       setFound((had) => (Array.isArray(had) && had.length ? had : 'busy'))
       late = setTimeout(() => stop.abort(), 8000)
-      // Places near this coast come first, the rest of India after them.
-      const query = new URLSearchParams({ q, limit: '8', lat: '19.75', lon: '72.75', bbox: '68,6,97.5,35.7', lang: 'en' })
+      // Anywhere in India.
+      const query = new URLSearchParams({ q, limit: '8', bbox: '68,6,97.5,35.7', lang: 'en' })
       let got: Place[] | 'failed' = 'failed'
       try {
         const r = await fetch(`https://photon.komoot.io/api/?${query}`, { signal: stop.signal })
@@ -103,7 +106,7 @@ function PlaceSearch({ pick }: { pick: (spot: Spot) => void }) {
 
 /** Search, tap the map, or paste from Google Maps. All fill the same box, so what you see is what gets saved. */
 export function SpotPick({ station, sign, text, set, optional = false }: {
-  station: string; sign: ReactNode; text: string; set: (text: string) => void; optional?: boolean
+  station?: string; sign: ReactNode; text: string; set: (text: string) => void; optional?: boolean
 }) {
   const { spot, problem } = readSpot(text)
   return (
@@ -130,13 +133,13 @@ export function SpotSheet({ site }: { site: SiteId }) {
   const s = ops.site(state, site), was = ops.spotOf(state, site)?.join(', ') ?? ''
   const [text, setText] = useState(was)
   const { spot } = readSpot(text)
-  const station = spot && nearLine(spot) ? nearestStation(spot) : stationOf(s)
+  const station = spot && nearLine(spot) ? nearestStation(spot) : undefined
   return (
     <>
       <h2>{s.name}</h2>
       <p className="soft">Tap the map to move the pin to the site entrance.</p>
       <SpotPick station={station} sign={<Plate site={site} />} text={text} set={setText} />
-      {station !== stationOf(s) && <p className="note">New trips will use {station} station instead of {stationOf(s)}.</p>}
+      {station && station !== stationOf(s) && <p className="note">New trips will use {station} station instead of {stationOf(s)}.</p>}
       <Confirm quiet next={spot && spot.join(', ') !== was ? ops.withSpot(state, site, spot) : null}>Save location</Confirm>
     </>
   )
@@ -150,7 +153,7 @@ export function Location({ site }: { site: SiteId }) {
   return (
     <section className="part location">
       <header><h3>Location{s.sampleSpot && <small>Sample pin</small>}</h3>{spot && <button className="textbtn" onClick={set}>Change</button>}</header>
-      {spot && <SiteMap station={stationOf(s)} sign={<Plate site={site} />} spot={spot} />}
+      {spot && <SiteMap station={nearLine(spot) ? stationOf(s) : undefined} sign={<Plate site={site} />} spot={spot} />}
       <div className="spotline">
         <p>{spot ? (ops.sites(state).length < 2 && !nearLine(spot, stationOf(s)) ? 'Pinned on the map.' : describe(spot, stationOf(s))) : 'Not set yet. Add it for a map and directions.'}</p>
         {spot ? <a className="btn small" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(spot.join())}`} target="_blank" rel="noreferrer"><Icon name="go" />Directions</a>

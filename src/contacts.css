@@ -1,0 +1,17 @@
+/* Contacts, and the buttons that ring or message someone. */
+.contacts { display: grid; gap: var(--s4); align-content: start; }
+.contacts > .segment { justify-self: start; }
+.contacts > button.btn { justify-self: start; width: auto; min-width: 200px; }
+.contactlist { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+.contactlist li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); padding: var(--s3) 0; border-bottom: 1px solid var(--hairline); }
+.contactlist .ctwho { display: grid; justify-content: stretch; justify-items: start; flex: 1 1 200px; min-width: 0; margin: 0; padding: 0; border-radius: var(--s2); text-align: left; overflow-wrap: anywhere; }
+.contactlist .ctwho span { font-weight: 400; color: var(--ink-2); font-size: var(--t2); }
+.reach { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.reach a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: var(--r-full); background: var(--act-wash); color: var(--act); font-size: var(--t2); font-weight: var(--w-strong); text-decoration: none; }
+.reach .icon { width: 18px; height: 18px; }
+.itemtile { display: grid; place-items: center; width: 100%; height: 100%; min-width: 36px; aspect-ratio: 1; border-radius: var(--s2); background: var(--well); color: var(--ink-2); font-weight: var(--w-title); }
+
+/* All sites on one map. */
+.sitesmap { height: 340px; border-radius: var(--s3); overflow: hidden; background: var(--well); }
+.mapsite { padding: 4px 10px; border-radius: var(--s2); background: var(--place, #ffd23e); color: #14202b; font-size: var(--t2); font-weight: var(--w-title); white-space: nowrap; box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
+.sitesmapwrap { display: grid; gap: var(--s2); margin-bottom: var(--s4); }

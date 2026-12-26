@@ -6,7 +6,7 @@ import { HookPortrait, PairPortrait, Portrait } from './Art'
 import { Hat } from './Hat'
 import { Icon, type IconName } from './Icon'
 import * as ops from './ops'
-import { Bars, cap, Plate, useApp, useSites, type Sheet } from './shared'
+import { Bars, cap, pctSpent, Plate, useApp, useSites, type Sheet } from './shared'
 import { SitePicture } from './SitePhotos'
 import { todoLines } from './Today'
 import type { WorkerFilter } from './Workers'
@@ -108,7 +108,7 @@ function SiteRow({ id }: { id: SiteId }) {
       <span className="who2"><Plate site={id} /><small className={stop ? 'bad' : ''}>{stop ? t('Stopped') : ops.workToday(state, id)}</small></span>
       <span><small>{ops.hasReported(state, id) ? say('People in', 'आलेली माणसे', 'आए लोग') : say('Expected', 'अपेक्षित', 'अपेक्षित')}</small><b className={here < need ? 'bad' : ''}>{here}{need > 0 && <i> / {need}</i>}</b></span>
       <span><small>{say('Built', 'काम', 'काम')}</small><b>{p.done}%</b></span>
-      {money && <span><small>{say('Spent', 'खर्च', 'खर्च')}</small><b className={heavy ? 'bad' : ''}>{p.spentPct}%</b></span>}
+      {money && <span><small>{say('Spent', 'खर्च', 'खर्च')}</small><b className={heavy ? 'bad' : ''}>{pctSpent(p.spentPct, p.spent)}</b></span>}
       <span><small>{say('Handover', 'ताबा', 'सौंपना')}</small><b>{shortDate(s.finish)}</b></span>
       <span className="state"><b className={late ? 'bad' : ''}>{f.finished ? t('Done') : late ? say(`${f.late} days late`, `${f.late} दिवस उशीर`, `${f.late} दिन देरी`) : f.likely ? t('OnTrack') : say('Not started', 'सुरू नाही', 'शुरू नहीं')}</b></span>
       <Icon name="next" />
@@ -142,7 +142,7 @@ function SiteToday({ id }: { id: SiteId }) {
           {money && <div><dt>{say('Wages today', 'आजची मजुरी', 'आज की मज़दूरी')}</dt><dd>{ops.rupees(ops.wagesAt(state, id))}</dd></div>}
           <div><dt>{say('Handover', 'ताबा', 'सौंपना')}</dt><dd className={late ? 'bad' : ''}>{shortDate(s.finish)}{late && <small> {say(`${f.late} days late`, `${f.late} दिवस उशीर`, `${f.late} दिन देरी`)}</small>}</dd></div>
         </dl>
-        <Bars done={p.done} spent={p.spentPct} />
+        <Bars done={p.done} spent={p.spentPct} amount={p.spent} />
         <div className="ovacts">{acts.map(([icon, label, to]) => <button key={icon} className="chipbtn" onClick={() => open(to)}><Icon name={icon} />{label}</button>)}</div>
       </div>
     </article>

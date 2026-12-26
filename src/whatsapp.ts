@@ -1,4 +1,4 @@
-import { ITEMS, TODAY, TRADES, type Item, type Site } from './data'
+import { ITEM_NAME, ITEMS, TODAY, TRADES, type Item, type Site } from './data'
 import type { Lang } from './i18n'
 import * as ops from './ops'
 
@@ -106,9 +106,9 @@ export function reply(state: ops.State, access: Access, message: string, version
   function status(s: Site) {
     const name = choose(s, lang), n = ops.headcount(state, s.id)
     const gap = TRADES.reduce((sum, trade) => sum + ops.cell(state, s.id, trade).short, 0)
-    const stock = ITEMS.flatMap(item => {
+    const stock = ops.items(state).flatMap(item => {
       const st = ops.stockAt(state, s.id, item)
-      return st ? [t.items[item] + ' ' + st.have + (st.short ? ' · ' + t.short + ' ' + st.short : '')] : []
+      return st ? [((t.items as Record<string, string>)[item] ?? ITEM_NAME[item]) + ' ' + st.have + (st.short ? ' · ' + t.short + ' ' + st.short : '')] : []
     })
     return [name + ' · ' + t.done + ' ' + ops.project(state, s.id).done + '%',
       t.people + ' ' + n + '/' + crew(state, s.id).length + (gap ? ' · ' + t.short + ' ' + gap : ''),
@@ -151,19 +151,22 @@ export function reply(state: ops.State, access: Access, message: string, version
     // Also accept “received 50 cement bags at Virar”. Units must agree with the material.
     const digits = /^[0-9०-९]+$/
     const [itemKey, qty] = digits.test(parts[0]) ? [parts[1], parts[0]] : parts
-    if (!digits.test(qty) || !Object.hasOwn(material, itemKey)) return invalid
-    const item = material[itemKey], n = Number(asciiDigits(qty))
+    // A company's own material goes by its name, when that is one word.
+    const own = ops.materials(state).find((m) => m.name.toLowerCase() === itemKey)?.id
+    const item = Object.hasOwn(material, itemKey) ? material[itemKey] : own
+    if (!digits.test(qty) || !item) return invalid
+    const n = Number(asciiDigits(qty))
     if (n < 1 || n > 1_000_000) return invalid
     const tail = parts.slice(2)
-    const units = { cement: ['bag', 'bags'], steel: ['kg'], blocks: ['blocks'] }
-    if (units[item].includes(tail[0])) tail.shift()
+    const units: Record<string, string[]> = { cement: ['bag', 'bags'], steel: ['kg'], blocks: ['blocks'] }
+    if (units[item]?.includes(tail[0])) tail.shift()
     if (tail[0] === 'at' && tail.length > 1) tail.shift()
     const site = find(tail.join(' '))
     if (!site) return unknown
     const stock = ops.stockAt(state, site.id, item)
     if (!stock) return { text: t.missing }
     return ask(site, ops.withBought(state, site.id, item, n, 0),
-      t.items[item] + ' +' + n + ' (' + stock.have + ' → ' + (stock.have + n) + ')\n' + t.cost)
+      ((t.items as Record<string, string>)[item] ?? ITEM_NAME[item]) + ' +' + n + ' (' + stock.have + ' → ' + (stock.have + n) + ')\n' + t.cost)
   }
   return invalid
 }

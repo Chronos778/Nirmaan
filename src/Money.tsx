@@ -1,14 +1,37 @@
 import { useState } from 'react'
 import { RULES, TODAY, toPayday } from './data'
 import { useT } from './i18n'
-import { dayLabel, dayName, monthShort, phrase, say } from './words'
+import { dayLabel, dayName, monthShort, phrase, say, shortDate } from './words'
 import { addDays } from './dates'
 import { downloadFile, exportPayrollCsv } from './dataio'
 import * as ops from './ops'
 import { Icon } from './Icon'
 import { useApp } from './shared'
 
-type MoneyTab = 'cashflow' | 'sites' | 'wages'
+type MoneyTab = 'cashflow' | 'sites' | 'wages' | 'history'
+
+/** Every payment and receipt on record, newest first, with who entered it. */
+function History() {
+  const { state } = useApp()
+  const rows = ops.ledger(state)
+  const total = (sign: number) => ops.rupees(Math.abs(rows.reduce((n, r) => n + (Math.sign(r.amount) === sign ? r.amount : 0), 0)))
+  return (
+    <section className="block moneyblock">
+      <h2>{say('Every payment', 'प्रत्येक व्यवहार', 'हर लेन-देन')}</h2>
+      {!rows.length ? <p className="soft emptyline">{say('Nothing paid or received yet. Each expense, trip, bill and wage payment is listed here.', 'अजून कोणताही व्यवहार नाही. प्रत्येक खर्च, बिल आणि मजुरी येथे दिसेल.', 'अभी कोई लेन-देन नहीं। हर खर्च, बिल और मज़दूरी यहाँ दिखेगी।')}</p> : <>
+        <p className="line"><span>{say('Paid out', 'दिले', 'दिए')} <b>{total(-1)}</b></span><span>{say('Received', 'मिळाले', 'मिले')} <b className="ok">{total(1)}</b></span></p>
+        <div className="ledger" tabIndex={0}>
+          {rows.map((r, i) => (
+            <p className="line" key={i}>
+              <span>{phrase(r.what)}<small>{[r.date === TODAY ? dayLabel(0) : `${dayName(r.date)} ${shortDate(r.date)}`, r.site, r.by && say(`by ${r.by}`, `${r.by} यांनी`, `${r.by} ने`)].filter(Boolean).join(' · ')}</small></span>
+              <b className={r.amount > 0 ? 'ok' : ''}>{r.amount > 0 ? '+' : '−'}{ops.rupees(Math.abs(r.amount))}</b>
+            </p>
+          ))}
+        </div>
+      </>}
+    </section>
+  )
+}
 
 /** 31,550 as 31.6k and 7,85,000 as 7.85L, for tight spots. */
 const brief = (n: number) => {
@@ -114,6 +137,7 @@ export function Money() {
               <button aria-pressed={tab === 'cashflow'} onClick={() => setTab('cashflow')}>{t('Cashflow')}</button>
               <button aria-pressed={tab === 'sites'} onClick={() => setTab('sites')}>{t('Sites')}</button>
               <button aria-pressed={tab === 'wages'} onClick={() => setTab('wages')}>{t('Wages')}</button>
+              <button aria-pressed={tab === 'history'} onClick={() => setTab('history')}>{say('History', 'इतिहास', 'इतिहास')}</button>
             </div>
             <span className={`runwaypill ${first ? 'bad' : 'ok'}`}>
               {first ? say(`Short on ${first.day}`, `${dayLabel(first.inDays)} ला कमी`, `${dayLabel(first.inDays)} को कमी`) : say(`Safe for ${horizon} days`, `${horizon} दिवस सुरक्षित`, `${horizon} दिन सुरक्षित`)}
@@ -172,6 +196,8 @@ export function Money() {
           </section>
         )}
 
+        {tab === 'history' && <History />}
+
         {tab === 'wages' && (
           <>
             <section className="block moneyblock">
@@ -192,7 +218,7 @@ export function Money() {
             <section className="block">
               <h2>{t('ExpensesToday')} <b>{ops.rupees(expenses.reduce((n, e) => n + e.amount, 0))}</b></h2>
               {expenses.length > 0 ? (
-                expenses.map((e, i) => <p className="line" key={i}><span>{e.kind}, {ops.site(state, e.site).name}</span><b>{ops.rupees(e.amount)}</b></p>)
+                <div className="ledger">{expenses.map((e, i) => <p className="line" key={i}><span>{e.kind}, {ops.site(state, e.site).name}</span><b>{ops.rupees(e.amount)}</b></p>)}</div>
               ) : (
                 <p className="soft emptyline">{say('No site expenses logged today.', 'आज साईट खर्चाची नोंद नाही.', 'आज कोई साइट खर्च दर्ज नहीं।')}</p>
               )}

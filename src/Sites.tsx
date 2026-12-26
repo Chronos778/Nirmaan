@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { TRADES } from './data'
 import { useT } from './i18n'
 import * as ops from './ops'
@@ -6,6 +6,8 @@ import { Icon } from './Icon'
 import { Bars, Plate, useApp, useSites } from './shared'
 import { SitePicture } from './SitePhotos'
 import { say } from './words'
+
+const SitesMap = lazy(() => import('./SitesMap').catch(() => ({ default: () => <></> })))
 
 /** Shown wherever sites would be, until there is one. */
 export function NoSites() {
@@ -37,6 +39,8 @@ export function Sites() {
   const lateCount = allSites.filter((s) => isBehind(s.id)).length
   const stoppedCount = allSites.filter((s) => isStopped(s.id)).length
   const onTrackCount = allSites.filter((s) => isOnTrack(s.id)).length
+  const pins = allSites.flatMap((s) => { const spot = ops.spotOf(state, s.id); return spot ? [{ id: s.id, name: s.name, spot }] : [] })
+  const unpinned = allSites.filter((s) => !ops.spotOf(state, s.id))
   const shown = allSites.filter((s) => filter === 'all' || (filter === 'behind' ? isBehind : filter === 'stopped' ? isStopped : isOnTrack)(s.id))
 
   if (!allSites.length) return <div className="paper"><NoSites /></div>
@@ -57,6 +61,10 @@ export function Sites() {
           </div>
         )}
         {!shown.length && <p className="empty">{say('No sites match this filter.', 'या फिल्टरमध्ये साईट नाही.', 'इस फ़िल्टर में कोई साइट नहीं।')}</p>}
+        <div className="sitesmapwrap">
+          {pins.length > 0 && <Suspense fallback={<div className="sitesmap" />}><SitesMap pins={pins} open={(id) => open({ kind: 'place', place: id })} /></Suspense>}
+          {role !== 'supervisor' && unpinned.map((s) => <button key={s.id} className="textbtn" onClick={() => open({ kind: 'spot', site: s.id })}>{say(`${s.name} isn't on the map yet. Set its pin`, `${s.name} नकाशावर नाही. पिन लावा`, `${s.name} नक्शे पर नहीं है. पिन लगाएँ`)}</button>)}
+        </div>
         <ul className="sitecards">
           {shown.map((s) => {
             const p = ops.project(state, s.id)
@@ -76,7 +84,7 @@ export function Sites() {
                       {stop && <em className="sitechip wait">{t('Stopped')}</em>}
                     </span>
                     <strong>{s.project}</strong>
-                    <Bars done={p.done} spent={p.spentPct} />
+                    <Bars done={p.done} spent={p.spentPct} amount={p.spent} />
                     <span className="sitechips">
                       <em className={crewShort ? 'bad' : ''}>{crewNeed ? `${crewIn}/${crewNeed}` : crewIn} {say('crew', 'कामगार', 'मज़दूर')}</em>
                       <em className={(f.late ?? 0) > 0 ? 'bad' : 'ok'}>

@@ -42,6 +42,7 @@ const STRINGS = {
   Sites: { en: 'Sites', mr: 'साईट', hi: 'साइट' },
   Stock: { en: 'Stock', mr: 'साठा', hi: 'स्टॉक' },
   Money: { en: 'Money', mr: 'पैसे', hi: 'पैसे' },
+  Contacts: { en: 'Contacts', mr: 'संपर्क', hi: 'संपर्क' },
   Calendar: { en: 'Calendar', mr: 'दिनदर्शिका', hi: 'कैलेंडर' },
 
   Report: { en: 'Report', mr: 'नोंद', hi: 'रिपोर्ट' },

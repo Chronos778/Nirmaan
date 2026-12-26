@@ -16,6 +16,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:access": "node supabase/checks/access.mjs",
+    "test:e2e": "node scripts/e2e.mjs",
+    "demo": "node scripts/demo.mjs",
+    "demo:live": "node scripts/demo-live.mjs",
     "functions": "esbuild supabase/source/join.ts --bundle --format=esm --target=es2022 --charset=utf8 --outfile=supabase/functions/join/index.ts && esbuild supabase/source/open-day.ts --bundle --format=esm --target=es2022 --charset=utf8 --minify-syntax --minify-whitespace --outfile=supabase/functions/open-day/index.ts"
   },
   "dependencies": {
@@ -27,6 +30,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",

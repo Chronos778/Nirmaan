@@ -1,3 +1,4 @@
+import { Contacts } from './Contacts'
 import { useState } from 'react'
 import { LANG_SHORT, setLang, useLang, useT, type Lang } from './i18n'
 import { Calendar } from './Calendar'
@@ -25,7 +26,7 @@ function Office() {
   const t = useT()
   const lang = useLang()
   const isSup = role === 'supervisor'
-  const navTabs = [...(isSup ? TABS.filter((tb) => tb !== 'Money') : TABS), 'Calendar' as const]
+  const navTabs = [...(isSup ? TABS.filter((tb) => tb !== 'Money') : TABS), 'Calendar' as const, 'Contacts' as const]
   const activePage = isSup && page === 'Money' ? 'Today' : page
   return (
     <div className={`office on-${activePage.toLowerCase()}`}>
@@ -52,6 +53,7 @@ function Office() {
           {activePage === 'Sites' && <Sites />}
           {activePage === 'Stock' && <Stock />}
           {activePage === 'Money' && !isSup && <Money />}
+          {activePage === 'Contacts' && <Contacts />}
         </main>
       )}
       {activePage !== 'Today' && <News />}

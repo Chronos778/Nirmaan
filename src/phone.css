@@ -34,7 +34,7 @@
 .home > .search input { height: 46px; border-color: transparent; border-radius: 14px; box-shadow: 0 0 0 1px var(--hairline), 0 3px 12px rgb(23 33 31 / 0.09); }
 
 /* Every quick action visible at once */
-.shortcuts { display: grid; grid-template-columns: repeat(5, 1fr); margin: 6px -6px 0; }
+.shortcuts { display: grid; grid-template-columns: repeat(6, 1fr); margin: 6px -6px 0; }
 .shortcuts button { display: grid; justify-items: center; gap: 5px; font-size: var(--t1); font-stretch: 90%; line-height: 1.15; white-space: nowrap; }
 .shortcuts i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 15px; background: var(--act-wash); color: var(--act); }
 .shortcuts button:hover i { filter: brightness(0.95); }
