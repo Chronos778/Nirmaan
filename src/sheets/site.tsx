@@ -15,7 +15,8 @@ import { Came } from './people'
 import { Handover } from './site-forms'
 
 export function Place({ place }: { place: PlaceId }) {
-  const { state, open, money } = useApp()
+  const { state, open, money, role } = useApp()
+  const office = role !== 'supervisor'
   const [picked, setPicked] = useState<number | null>(null)
   if (place === 'camp') return <Camp />
   const points = ops.timeline(state, place), now = points.findIndex((x) => x.when === 'now')
@@ -60,6 +61,12 @@ export function Place({ place }: { place: PlaceId }) {
       <section className="part">
         <h3>Crew</h3>
         <ul className="crewlist">{TRADES.map((t) => <CrewRow key={t} place={place} trade={t} />)}</ul>
+        {!need && !here && <p className="soft">{say('Nobody here yet.', 'इथे अजून कोणी नाही.', 'यहाँ अभी कोई नहीं.')}</p>}
+        {office && <p className="acts">
+          <button className="textbtn" onClick={() => open({ kind: 'hire', site: place })}>{say('Add workers', 'कामगार जोडा', 'मज़दूर जोड़ें')}</button>
+          <button className="textbtn" onClick={() => open({ kind: 'editsite', site: place })}>{say('People needed', 'किती माणसे हवीत', 'कितने लोग चाहिए')}</button>
+          {role === 'owner' && <button className="textbtn" onClick={() => open({ kind: 'team' })}>{say('Add a supervisor', 'सुपरवायझर जोडा', 'सुपरवाइज़र जोड़ें')}</button>}
+        </p>}
       </section>
       <section className="part">
         <h3>Material</h3>
@@ -82,6 +89,7 @@ export function Place({ place }: { place: PlaceId }) {
         <Handover site={place} />
         {money && <p className="line"><span>Wages today</span><b>{ops.rupees(ops.wagesAt(state, place))}</b></p>}
         {money && <p className="line"><span>All costs added today</span><b>{ops.rupees(p.today)}</b></p>}
+        {office && <button className="textbtn lone" onClick={() => open({ kind: 'editsite', site: place })}>{say('Edit or remove this site', 'साईट बदला किंवा काढा', 'साइट बदलें या हटाएँ')}</button>}
       </section>
     </>
   )

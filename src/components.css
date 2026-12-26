@@ -376,3 +376,9 @@ h2 + .reportgroup h3 { margin-top: var(--s2); }
 .setup span { flex: 1; }
 .setup b { display: block; font-size: var(--t3); color: var(--ink); }
 .setup button > .icon { width: 20px; height: 20px; color: var(--edge); }
+
+/* A row of text buttons under a list, such as Add workers. */
+p.acts { display: flex; flex-wrap: wrap; column-gap: 20px; }
+
+/* A very long name must not push out of the notice. */
+.toast span { min-width: 0; overflow-wrap: anywhere; }

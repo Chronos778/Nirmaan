@@ -162,3 +162,8 @@
   .office .siteacc.open .siteacc-dots { display: none; }
 }
 .office .sheet .banner img.scene, .office .sheet .banner .scene { aspect-ratio: 3 / 1; }
+
+/* A narrow or zoomed window: one column, or the site rows run under the cards beside them. */
+@media (max-width: 1023px) {
+  .overview { grid-template-columns: minmax(0, 1fr); }
+}

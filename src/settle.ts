@@ -52,6 +52,13 @@ const valid = shape({
   rates: maybe(shape(Object.fromEntries(TRADES.map((t) => [t, num(1, 1e5)])))),
   left: maybe(shape({ workerId })),
   hired: maybe(each(shape({ id: num(1, Number.MAX_SAFE_INTEGER), name: text, trade, place, present: yesNo, daysThisWeek: num(0, 7), past: never }))),
+  editSite: maybe(shape({
+    id: site, name: maybe(text), project: maybe(text), finish: maybe((v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && v <= lastDate()),
+    budget: maybe(num(1, 1e12)), need: maybe(shape(Object.fromEntries(TRADES.map((t) => [t, num(0, 500)])))),
+  })),
+  closed: maybe(shape({ site })),
+  editWorker: maybe(shape({ id: workerId, name: maybe(text), trade: maybe(trade) })),
+  removed: maybe(shape({ workerId })),
   opened: maybe(shape({
     id: (v) => /^site[a-zA-Z0-9_-]+$/.test(v), name: text, marathi: text, project: text, today: text, stop: oneOf(STOPS.map(([name]) => name)), kind: oneOf(Object.keys(KIND_NAME)),
     railMin: num(0, 500), workDone: num(0, 100), planned: num(0, 99), finish: date, budget: num(1, 1e12), spent: rupees, received: rupees,

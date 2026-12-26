@@ -5,7 +5,15 @@ import { dayFactor, otPay, ratesOf } from './finance'
 
 // People
 
-export const everyone: (state: State) => readonly Worker[] = once((state) => [...WORKERS, ...state.flatMap((a) => a.hired ?? [])])
+const allWorkers: (state: State) => readonly Worker[] = once((state) => {
+  const edits = state.flatMap((a) => a.editWorker ?? [])
+  return [...WORKERS, ...state.flatMap((a) => a.hired ?? [])].map((w) => edits.reduce<Worker>((out, e) => (e.id === out.id ? { ...out, ...e } : out), w))
+})
+export const everyone: (state: State) => readonly Worker[] = once((state) => {
+  const gone = new Set(state.flatMap((a) => a.removed?.workerId ?? []))
+  return allWorkers(state).filter((w) => !gone.has(w.id))
+})
+const closedSites = once((state) => new Set<PlaceId>(state.flatMap((a) => a.closed?.site ?? [])))
 /** Each worker's last move and last attendance mark today. */
 const latest = once((state) => {
   const moves = new Map<number, Move>(), marks = new Map<number, Mark>()
@@ -15,10 +23,13 @@ const latest = once((state) => {
   }
   return { moves, marks }
 })
-export const person = (state: State, id: number) => everyone(state).find((w) => w.id === id)!
+export const person = (state: State, id: number) => allWorkers(state).find((w) => w.id === id)!
 export const firstName = (state: State, id: number) => person(state, id).name.split(' ')[0]
 export const moveFor = (state: State, id: number) => latest(state).moves.get(id)
-export const whereIs = (state: State, w: Worker): PlaceId => moveFor(state, w.id)?.to ?? w.place
+export const whereIs = (state: State, w: Worker): PlaceId => {
+  const at = moveFor(state, w.id)?.to ?? w.place
+  return closedSites(state).has(at) ? 'camp' : at
+}
 const roleOf = (state: State, w: Worker): Trade => moveFor(state, w.id)?.as ?? w.trade
 export const statusOf = (state: State, w: Worker): AttendanceStatus => {
   const m = latest(state).marks.get(w.id)
@@ -68,7 +79,7 @@ export const headcount = (state: State, p: PlaceId) => TRADES.reduce((n, t) => n
 export interface Cell { need: number; crew: readonly Placed[]; short: number; spare: number }
 export function cell(state: State, place: PlaceId, trade: Trade): Cell {
   const crew = crewAt(state, place, trade)
-  const more = state.reduce((n, a) => n + (a.need?.site === place && a.need.trade === trade ? a.need.more : 0), 0)
+  const more = state.reduce((n, a) => (a.editSite?.id === place && a.editSite.need ? 0 : n + (a.need?.site === place && a.need.trade === trade ? a.need.more : 0)), 0)
   const need = place === 'camp' || stopped(state, place) ? 0 : Math.max(0, site(state, place).need[trade] + more)
   return { need, crew, short: Math.max(0, need - crew.length), spare: Math.max(0, crew.length - need) }
 }

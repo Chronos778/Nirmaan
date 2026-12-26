@@ -169,3 +169,31 @@ test('a material the site never kept can arrive, is counted, and is still there 
   // Without a plan, what came is taken to last until the next truck.
   expect(ops.stockAt(ops.withBought([], 'dahanu', 'steel', 600, 0), 'dahanu', 'steel')).toMatchObject({ perDay: 100, days: 6, short: 0 })
 })
+
+test('the office edits and removes sites and workers, and it lasts into the next day', () => {
+  const raju = who('Raju Besra'), virar = ops.site([], 'virar')
+  let s: ops.State = ops.withSiteEdit([], 'virar', { name: 'Virar West', budget: 12345678, need: { mason: 9, bar: 0, carpenter: 0, electrician: 0, plumber: 0, helper: 0 } })
+  s = ops.withWorkerEdit(s, raju, { name: 'Raju B', trade: 'mason' })
+  expect(ops.site(s, 'virar')).toMatchObject({ name: 'Virar West', budget: 12345678, railMin: virar.railMin })
+  expect(ops.cell(s, 'virar', 'mason').need).toBe(9)
+  expect(ops.cell(s, 'virar', 'bar').need).toBe(0)
+  expect(ops.person(s, raju)).toMatchObject({ name: 'Raju B', trade: 'mason' })
+  const gone = WORKERS.find((w) => w.place === 'virar' && w.id !== raju)!
+  s = ops.withWorkerRemoved(s, gone.id)
+  s = ops.withSiteClosed(s, 'saphale')
+  expect(ops.everyone(s).some((w) => w.id === gone.id)).toBe(false)
+  expect(ops.sites(s).some((x) => x.id === 'saphale')).toBe(false)
+  // Its people wait at the camp, and old mentions of the site still have a name.
+  expect(ops.everyone(s).filter((w) => ops.whereIs(s, w) === 'saphale')).toHaveLength(0)
+  expect(ops.site(s, 'saphale').name).toBe('Saphale')
+  expect(settle(entries(s)).filter((a) => a.lost)).toEqual([])
+  expect(() => ops.consequences([], ops.withSiteClosed([], 'saphale'), true)).not.toThrow()
+  const monday = roll(s, '2026-12-28')
+  expect(monday.sites.some((x) => x.id === 'saphale')).toBe(false)
+  expect(monday.sites.find((x) => x.id === 'virar')).toMatchObject({ name: 'Virar West', budget: 12345678 })
+  expect(monday.workers.some((w) => w.id === gone.id || w.place === 'saphale')).toBe(false)
+  expect(monday.workers.find((w) => w.id === raju)).toMatchObject({ name: 'Raju B', trade: 'mason' })
+  expect([...(monday.notes ?? []), ...monday.cash.coming].some((x) => x.site === 'saphale')).toBe(false)
+  load(monday)
+  expect(ops.sites([]).length).toBe(monday.sites.length)
+})
