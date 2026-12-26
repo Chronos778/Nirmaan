@@ -89,10 +89,10 @@ export function dailySummaryText(state: ops.State, only?: readonly string[]): st
   const all = ops.everyone(state).filter((w) => !only || only.includes(ops.whereIs(state, w)))
   const inCount = all.filter((w) => ops.isIn(state, w)).length
   const lines: string[] = [
-    `*Nirmaan Daily Summary — ${TODAY}*`,
+    `*Nirmaan Daily Summary, ${TODAY}*`,
     `Workers in: ${inCount} of ${all.length} (${all.length - inCount} absent)`,
   ]
-  if (!sites.length) return [`*Nirmaan Daily Summary — ${TODAY}*`, 'No sites yet.'].join('\n')
+  if (!sites.length) return [`*Nirmaan Daily Summary, ${TODAY}*`, 'No sites yet.'].join('\n')
   const alerts = only ? only.flatMap((id) => ops.siteDecisions(state, id)) : ops.decisions(state)
   if (alerts.length) {
     lines.push('', '*Open actions:*')

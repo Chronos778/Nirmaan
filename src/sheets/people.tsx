@@ -8,6 +8,7 @@ import { ofWorker, usePhotos } from '../photos'
 import { Face } from '../SitePhotos'
 import { cap, Confirm, hour, Pick, Stepper, TradePick, useApp, useSites } from '../shared'
 import { sent } from './helpers'
+import { say } from '../words'
 
 function FaceButton({ worker }: { worker: Worker }) {
   const { open } = useApp()
@@ -102,7 +103,7 @@ function PastWork({ worker }: { worker: Worker }) {
         {past.map((p) => (
           <li key={p.name + p.from}>
             <img src={`/sites/${p.kind}.jpg`} alt="" />
-            <span className="main"><b>{p.name}</b>{monthYear(p.from)} – {monthYear(p.to)}</span>
+            <span className="main"><b>{p.name}</b>{monthYear(p.from)} {say('to', 'ते', 'से')} {monthYear(p.to)}</span>
             <span className="end"><b>{Math.round((p.came / p.days) * 100)}%</b>{p.came} of {p.days}</span>
           </li>
         ))}
