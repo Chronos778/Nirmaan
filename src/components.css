@@ -429,3 +429,13 @@ p.acts { display: flex; flex-wrap: wrap; column-gap: 20px; }
   .bandactions { width: 100%; flex-wrap: nowrap; }
   .bandactions .onsea { flex: 1 1 auto; justify-content: center; padding-inline: var(--s2); white-space: nowrap; }
 }
+
+/* Every dropdown looks like the other fields, with its own arrow in place of the browser's. */
+select, .sitefields select, .register select {
+  appearance: none; height: 52px; padding: 3px 40px 0 var(--s4); border: 1px solid var(--edge); border-radius: 14px; font: inherit; color: var(--ink); cursor: pointer;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%23555' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 7 7l5.5-5.5'/%3E%3C/svg%3E") no-repeat right 14px center;
+}
+select:focus-visible { outline: 3px solid var(--act); outline-offset: -1px; border-color: transparent; }
+.field select { display: block; width: 100%; }
+.sitefields select { width: 100%; }
+.register select { height: 44px; width: 8.5rem; flex: none; }
