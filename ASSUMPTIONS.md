@@ -52,6 +52,7 @@ It also follows these limits:
 - When cash would run out, the app may suggest paying one bill after the next money arrives. It assumes the supplier agrees. It never suggests delaying wages.
 
 - The History tab lists each expense, trip, bill, receipt and wage payment, with who entered it. It keeps the latest 2,000 lines from earlier days.
+- A bill scanned from a photo is a machine's reading, so it only fills the form. A person checks it and saves. The photo is sent to Google's Gemini to be read, and the app does not keep it.
 
 ## Project cost and finish date
 

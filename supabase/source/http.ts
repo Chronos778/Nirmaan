@@ -1,4 +1,4 @@
-/** Shared by the two functions that run on the server. */
+/** Shared by the functions that run on the server. */
 declare const Deno: { env: { get(name: string): string | undefined }; serve(handler: (req: Request) => Promise<Response>): void }
 
 const cors = {
@@ -13,13 +13,13 @@ export class Refuse extends Error {
   constructor(readonly status: number, readonly code: string) { super(code) }
 }
 
-export function serve(work: (body: Record<string, unknown>, req: Request) => Promise<unknown>) {
+export function serve(work: (body: Record<string, unknown>, req: Request) => Promise<unknown>, most = 10_000) {
   Deno.serve(async (req) => {
     if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
     try {
       if (req.method !== 'POST') throw new Refuse(405, 'post_only')
       const text = await req.text()
-      if (text.length > 10_000) throw new Refuse(413, 'too_much')
+      if (text.length > most) throw new Refuse(413, 'too_much')
       let body: unknown
       try { body = text ? JSON.parse(text) : {} } catch { throw new Refuse(400, 'not_json') }
       if (!body || typeof body !== 'object') throw new Refuse(400, 'not_json')
