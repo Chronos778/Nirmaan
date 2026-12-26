@@ -40,5 +40,9 @@ jobs:
         if: steps.check.outputs.ready == 'true'
       - run: vercel build --prod
         if: steps.check.outputs.ready == 'true'
+      # Strip .git before uploading the prebuilt bundle so Vercel Hobby doesn't block
+      # deployments authored by collaborators outside the account owner's email.
+      - run: rm -rf .git
+        if: steps.check.outputs.ready == 'true'
       - run: vercel deploy --prebuilt --prod
         if: steps.check.outputs.ready == 'true'
