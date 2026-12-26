@@ -187,7 +187,7 @@ export function Money() {
                   </li>
                 ))}
               </ul>
-              <button className="textbtn lone" onClick={() => open({ kind: 'rates' })}>{say('Day rates', 'रोजचा दर', 'रोज़ की दर')}, {ops.rupees(Math.min(...rates))} – {ops.rupees(Math.max(...rates))}</button>
+              <button className="textbtn lone" onClick={() => open({ kind: 'rates' })}>{say('Day rates', 'रोजचा दर', 'रोज़ की दर')}, {ops.rupees(Math.min(...rates))} {say('to', 'ते', 'से')} {ops.rupees(Math.max(...rates))}</button>
             </section>
             <section className="block">
               <h2>{t('ExpensesToday')} <b>{ops.rupees(expenses.reduce((n, e) => n + e.amount, 0))}</b></h2>

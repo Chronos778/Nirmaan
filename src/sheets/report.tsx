@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { TODAY } from '../data'
 import { dailySummaryText, downloadFile, exportAttendanceCsv, exportLogCsv, exportPayrollCsv, exportScenarioJson, templateScenarioJson, validateScenarioJson } from '../dataio'
 import { Icon } from '../Icon'
-import { useT } from '../i18n'
+import { useLang, useT } from '../i18n'
+import { botWords } from '../whatsapp'
 import * as ops from '../ops'
 import { Confirm, useApp, type Sheet } from '../shared'
 import { time } from './helpers'
@@ -22,7 +23,7 @@ export function Preview({ title, next, cta }: { title: string; next: ops.State; 
 
 export function Report() {
   const { state, open, undo, clear, role, roleSite, me, money } = useApp()
-  const t = useT()
+  const t = useT(), bot = botWords(useLang())
   const [sure, setSure] = useState(false)
   const [pendingUndo, setPendingUndo] = useState<string | null>(null)
   const isOwner = role === 'owner'
@@ -40,6 +41,7 @@ export function Report() {
     ...(!isSup ? [[{ kind: 'payment' }, say('A payment date changed', 'पेमेंटची तारीख बदलली', 'भुगतान की तारीख बदली'), say('Or mark a bill paid / received', 'किंवा बिल दिले / मिळाले नोंदवा', 'या बिल दिया / मिला दर्ज करें')] as [Sheet, string, string]] : []),
     [{ kind: 'date' }, say('Add an important date', 'महत्त्वाची तारीख जोडा', 'ज़रूरी तारीख जोड़ें'), say('Inspection, visit, meeting or deadline', 'तपासणी, भेट, मीटिंग किंवा मुदत', 'जांच, दौरा, मीटिंग या आख़िरी तारीख')],
     [{ kind: 'summary' }, say('Daily summary', 'दैनिक सारांश', 'दैनिक सारांश'), say('Copy or share on WhatsApp', 'WhatsApp वर कॉपी किंवा शेअर करा', 'WhatsApp पर कॉपी या शेयर करें')],
+    [{ kind: 'whatsapp' }, bot.title, bot.practice],
     ...(!isSup ? [[{ kind: 'data' }, say('Reports and data', 'रिपोर्ट आणि डेटा', 'रिपोर्ट और डेटा'), say('Attendance, wages and backups to download', 'हजेरी, मजुरी आणि बॅकअप डाउनलोड', 'हाज़िरी, मज़दूरी और बैकअप डाउनलोड')] as [Sheet, string, string]] : []),
   ]
   // A supervisor sees their own changes here. The office sees everyone's.
