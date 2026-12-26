@@ -12,6 +12,7 @@ import * as ops from '../ops'
 import { Confirm, Pick, SitePick, Stepper, useApp, cap, useSites } from '../shared'
 import { say, tradeWord } from '../words'
 import { Digits } from './helpers'
+import './money.css'
 
 const expenseLabel = (k: string) => ({
   Transport: say('Transport', 'वाहतूक', 'ट्रांसपोर्ट'),
