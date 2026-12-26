@@ -113,6 +113,8 @@ export interface Past { name: string; kind: Site['kind']; from: string; to: stri
 export interface Worker {
   id: number
   name: string
+  /** Optional phone number for evening calls and direct dialling. */
+  phone?: string
   trade: Trade
   also?: Trade
   place: PlaceId

@@ -10,11 +10,13 @@ import { Face, SitePicture } from '../SitePhotos'
 import { Location } from '../SiteMap'
 import { PointFacts, PointPicture, Slider } from '../Timeline'
 import { cap, hour, Plate, useApp } from '../shared'
-import { say } from '../words'
+import { useLang } from '../i18n'
+import { itemWord, say, tradeWord } from '../words'
 import { Came } from './people'
 import { Handover } from './site-forms'
 
 export function Place({ place }: { place: PlaceId }) {
+  useLang()
   const { state, open, money, role } = useApp()
   const office = role !== 'supervisor'
   const [picked, setPicked] = useState<number | null>(null)
@@ -42,24 +44,24 @@ export function Place({ place }: { place: PlaceId }) {
       <div className="banner"><SitePicture site={place} /><PhotoButton site={place} /></div>
       <h2 className="where"><Plate site={place} /></h2>
       {slider}
-      <div className="work editable"><p><strong>{ops.workToday(state, place)}</strong>{s.project}</p>{!ops.stopped(state, place) && <button className="textbtn" onClick={() => open({ kind: 'work', site: place })}>Change</button>}</div>
+      <div className="work editable"><p><strong>{ops.workToday(state, place)}</strong>{s.project}</p>{!ops.stopped(state, place) && <button className="textbtn" onClick={() => open({ kind: 'work', site: place })}>{say('Change', 'बदला', 'बदलें')}</button>}</div>
       <dl className="trio">
-        <div><dt>{ops.hasReported(state, place) ? 'In today' : 'Expected'}</dt><dd className={here < need ? 'bad' : ''}>{here}{need > 0 && <small> of {need}</small>}</dd></div>
-        <div><dt>Built</dt><dd>{p.done}%</dd></div>
-        {money ? <div><dt>Spent</dt><dd className={heavy ? 'bad' : ''}>{p.spentPct}%</dd></div> : <div><dt>Planned</dt><dd>{s.planned}%</dd></div>}
+        <div><dt>{ops.hasReported(state, place) ? say('In today', 'आज हजर', 'आज हाज़िर') : say('Expected', 'अपेक्षित', 'अपेक्षित')}</dt><dd className={here < need ? 'bad' : ''}>{here}{need > 0 && <small> {say('of', 'पैकी', 'में से')} {need}</small>}</dd></div>
+        <div><dt>{say('Built', 'पूर्ण', 'पूरा')}</dt><dd>{p.done}%</dd></div>
+        {money ? <div><dt>{say('Spent', 'खर्च', 'खर्च')}</dt><dd className={heavy ? 'bad' : ''}>{p.spentPct}%</dd></div> : <div><dt>{say('Planned', 'नियोजित', 'योजना')}</dt><dd>{s.planned}%</dd></div>}
       </dl>
       <Stopped site={place} />
       <Fixes site={place} />
       <div className="quick">
-        <button onClick={() => open({ kind: 'attendance', site: place })}><i><Icon name="roll" /></i>Attendance</button>
-        <button onClick={() => open({ kind: 'progress', site: place })}><i><Icon name="rise" /></i>Progress</button>
-        <button onClick={() => open({ kind: 'expense', site: place })}><i><Icon name="rupee" /></i>Expense</button>
-        <button onClick={() => open({ kind: 'date' })}><i><Icon name="calendar" /></i>Add date</button>
-        <button onClick={() => open({ kind: 'stop', site: place })}><i><Icon name="pause" /></i>Stop work</button>
+        <button onClick={() => open({ kind: 'attendance', site: place })}><i><Icon name="roll" /></i>{say('Attendance', 'हजेरी', 'हाज़िरी')}</button>
+        <button onClick={() => open({ kind: 'progress', site: place })}><i><Icon name="rise" /></i>{say('Progress', 'प्रगती', 'प्रगति')}</button>
+        <button onClick={() => open({ kind: 'expense', site: place })}><i><Icon name="rupee" /></i>{say('Expense', 'खर्च', 'खर्च')}</button>
+        <button onClick={() => open({ kind: 'date' })}><i><Icon name="calendar" /></i>{say('Add date', 'तारीख', 'तारीख')}</button>
+        <button onClick={() => open({ kind: 'stop', site: place })}><i><Icon name="pause" /></i>{say('Stop work', 'काम बंद', 'काम बंद')}</button>
       </div>
       <Location site={place} />
       <section className="part">
-        <h3>Crew</h3>
+        <h3>{say('Crew', 'कामगार', 'टीम')}</h3>
         <ul className="crewlist">{TRADES.map((t) => <CrewRow key={t} place={place} trade={t} />)}</ul>
         {!need && !here && <p className="soft">{say('Nobody here yet.', 'इथे अजून कोणी नाही.', 'यहाँ अभी कोई नहीं.')}</p>}
         {office && <p className="acts">
@@ -69,26 +71,26 @@ export function Place({ place }: { place: PlaceId }) {
         </p>}
       </section>
       <section className="part">
-        <h3>Material</h3>
+        <h3>{say('Material', 'साहित्य', 'सामान')}</h3>
         <ul className="list stocklines">
           {ITEMS.map((i) => {
             const k = ops.stockAt(state, place, i)
             return k && (
               <li key={i}><button onClick={() => open({ kind: 'stock', site: place, item: i })}>
                 <span className="mini stock"><ItemArt item={i} /></span>
-                <span className="main"><b>{ITEM_NAME[i]}</b><span className={k.short ? 'bad' : ''}>{k.short ? `Runs out before ${k.truck}` : `Lasts until ${cap(k.truck)}`}</span></span>
+                <span className="main"><b>{itemWord(i)}</b><span className={k.short ? 'bad' : ''}>{k.short ? say(`Runs out before ${k.truck}`, `${k.truck} पूर्वी संपेल`, `${k.truck} से पहले खत्म`) : say(`Lasts until ${cap(k.truck)}`, `${cap(k.truck)} पर्यंत पुरेल`, `${cap(k.truck)} तक चलेगा`)}</span></span>
                 <span className="end">{ops.qty(k.have, i)}</span>
               </button></li>
             )
           })}
         </ul>
-        <button className="textbtn" onClick={() => open({ kind: 'buy', site: place })}>Material arrived</button>
+        <button className="textbtn" onClick={() => open({ kind: 'buy', site: place })}>{say('Material arrived', 'साहित्य आले', 'सामान आया')}</button>
       </section>
       <section className="part">
-        <h3>Finish</h3>
+        <h3>{say('Finish', 'पूर्णता', 'समाप्ति')}</h3>
         <Handover site={place} />
-        {money && <p className="line"><span>Wages today</span><b>{ops.rupees(ops.wagesAt(state, place))}</b></p>}
-        {money && <p className="line"><span>All costs added today</span><b>{ops.rupees(p.today)}</b></p>}
+        {money && <p className="line"><span>{say('Wages today', 'आजची मजुरी', 'आज की मज़दूरी')}</span><b>{ops.rupees(ops.wagesAt(state, place))}</b></p>}
+        {money && <p className="line"><span>{say('All costs added today', 'आजचा एकूण खर्च', 'आज का कुल खर्च')}</span><b>{ops.rupees(p.today)}</b></p>}
         {office && <button className="textbtn lone" onClick={() => open({ kind: 'editsite', site: place })}>{say('Edit or remove this site', 'साईट बदला किंवा काढा', 'साइट बदलें या हटाएँ')}</button>}
       </section>
     </>
@@ -104,7 +106,7 @@ export function Stopped({ site }: { site: SiteId }) {
     <div className="fix unsure">
       <strong>Stopped for {stop.days} {stop.days === 1 ? 'day' : 'days'}, {stop.why.toLowerCase()}</strong>
       <p>{ops.headcount(state, site)} people are paid for today and free to send to other sites.</p>
-      <button className="btn" onClick={() => act(ops.withStop(state, site, stop.why, 0))}>Work has started again</button>
+      <button className="btn" onClick={() => act(ops.withStop(state, site, stop.why, 0))}>{say('Work has started again', 'काम पुन्हा सुरू झाले', 'काम फिर शुरू हुआ')}</button>
     </div>
   )
 }
@@ -141,8 +143,8 @@ function CrewRow({ place, trade, start = false }: { place: PlaceId; trade: Trade
       <button className="crewhead" aria-expanded={shown} onClick={() => setShown(!shown)}>
         <Portrait trade={trade} />
         <span className="main">
-          <b>{cap(TRADE_NAME[trade][1])}</b>
-          {c.short > 0 ? <span className="bad">{c.short} short</span> : place !== 'camp' && c.spare > 0 ? <span className="way">{c.spare} spare</span> : null}
+          <b>{cap(tradeWord(trade, true))}</b>
+          {c.short > 0 ? <span className="bad">{c.short} {say('short', 'कमी', 'कम')}</span> : place !== 'camp' && c.spare > 0 ? <span className="way">{c.spare} {say('spare', 'जादा', 'अतिरिक्त')}</span> : null}
           {coming.length > 0 && <span className="way">{coming.length} due {hour(Math.max(...coming.map((p) => p.move!.arrives)))}</span>}
         </span>
         <span className="end">{c.crew.length}{c.short > 0 && <small> of {c.need}</small>}</span>
@@ -177,14 +179,14 @@ function Fixes({ site }: { site: SiteId }) {
   const risk = list.find((d) => d.kind === 'gap' && d.cost === lost && lost > 0)
   return (
     <section className="fixes">
-      <h3>{list.length + (reported ? 0 : 1) + (nobody && gaps.length ? 1 : 0)} to fix</h3>
+      <h3>{list.length + (reported ? 0 : 1) + (nobody && gaps.length ? 1 : 0)} {say('to fix', 'सुधारणे बाकी', 'ठीक करना बाकी')}</h3>
       {risk?.kind === 'gap' && <p className="risk">{ops.stakes(state, site, risk.trade).risk}</p>}
       <ul>
         {!reported && (
           <li><div className="fixrow">
             <span className="mini roll"><ClipboardArt /></span>
-            <span className="main"><b>Attendance not sent</b><span>Nobody can be moved until it's marked</span></span>
-            <button className="btn small" onClick={() => open({ kind: 'attendance', site })}>Mark</button>
+            <span className="main"><b>{say('Attendance not sent', 'हजेरी पाठवली नाही', 'हाज़िरी नहीं आई')}</b><span>{say("Nobody can be moved until it's marked", 'हजेरीशिवाय कामगार हलवता येत नाहीत', 'हाज़िरी के बिना मज़दूर नहीं भेज सकते')}</span></span>
+            <button className="btn small" onClick={() => open({ kind: 'attendance', site })}>{say('Mark', 'नोंदवा', 'लगाएँ')}</button>
           </div></li>
         )}
         {nobody && gaps.length > 0 && (

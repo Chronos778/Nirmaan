@@ -59,14 +59,23 @@ export function EditWorker({ id }: { id: number }) {
   const w = ops.person(state, id)
   const [name, setName] = useState(w.name)
   const [trade, setTrade] = useState<Trade>(w.trade)
+  const [phone, setPhone] = useState(w.phone ?? '')
   const [sure, setSure] = useState(false)
   const next = name.trim()
-  const change = { ...(next !== w.name && { name: next }), ...(trade !== w.trade && { trade }) }
-  const ok = next.length > 1 && !!Object.keys(change).length
+  const cleanPhone = phone.trim()
+  const badPhone = cleanPhone.length > 0 && !/^[+\d\s()-]{7,20}$/.test(cleanPhone)
+  const change = {
+    ...(next !== w.name && { name: next }),
+    ...(trade !== w.trade && { trade }),
+    ...(cleanPhone !== (w.phone ?? '') && { phone: cleanPhone }),
+  }
+  const ok = next.length > 1 && !badPhone && !!Object.keys(change).length
   return (
     <>
       <h2>{say(`Edit ${w.name}`, `${w.name} बदला`, `${w.name} बदलें`)}</h2>
       <label className="field"><span>{say('Name', 'नाव', 'नाम')}</span><input id="edit-worker-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
+      <label className="field"><span>{say('Phone number (optional)', 'फोन नंबर (ऐच्छिक)', 'फ़ोन नंबर (वैकल्पिक)')}</span><input id="edit-worker-phone" type="tel" inputMode="tel" value={phone} maxLength={20} placeholder="+91 98765 43210" onChange={(e) => setPhone(e.target.value)} autoComplete="off" /></label>
+      {badPhone && <p className="bad">{say('Enter a valid phone number (7–20 digits).', 'वैध फोन नंबर भरा.', 'सही फ़ोन नंबर भरें।')}</p>}
       <TradePick value={trade} set={setTrade} />
       <button className="btn go" disabled={!ok} onClick={() => act(ops.withWorkerEdit(state, id, change))}>{ok ? say('Save changes', 'बदल जतन करा', 'बदलाव सहेजें') : say('No change yet', 'अजून बदल नाही', 'अभी कोई बदलाव नहीं')}</button>
       <button className={`textbtn lone danger ${sure ? 'sure' : ''}`} onClick={() => (sure ? act(ops.withWorkerRemoved(state, id)) : setSure(true))}>

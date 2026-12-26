@@ -88,6 +88,14 @@ export const withMarkDetail = (state: State, id: number, status: AttendanceStatu
   const desc = status === 'half' ? 'half day' : status === 'full' ? 'full day' : 'absent'
   return add(state, `${person(state, id).name} marked ${desc}${ot ? ` + ${ot}h OT` : ''}`, { marks: [{ workerId: id, present: status !== 'absent', status, otHours: ot }] })
 }
+/** Marks multiple workers absent at once, e.g. from evening call replies. */
+export const withCallAbsent = (state: State, ids: number[]) => {
+  const unique = [...new Set(ids)]
+  if (!unique.length) return state
+  return add(state, `${unique.length} ${unique.length === 1 ? 'worker' : 'workers'} marked absent (call reply)`, {
+    marks: unique.map((workerId) => ({ workerId, present: false, status: 'absent' as const, otHours: 0 })),
+  })
+}
 export const withNeed = (state: State, id: SiteId, trade: Trade, more: number) =>
   add(state, `${site(state, id).name} needs ${count(Math.abs(more), trade).replace(' ', more > 0 ? ' more ' : ' fewer ')}`, { need: { site: id, trade, more } })
 const dayCount = (n: number) => `${Math.abs(n)} day${Math.abs(n) === 1 ? '' : 's'}`
@@ -122,7 +130,7 @@ export const withSiteEdit = (state: State, id: SiteId, change: Omit<NonNullable<
   add(state, `${change.name ?? site(state, id).name}: details changed`, { editSite: { id, ...change } })
 export const withSiteClosed = (state: State, id: SiteId) =>
   add(state, `${site(state, id).name} removed`, { closed: { site: id } })
-export const withWorkerEdit = (state: State, id: number, change: { name?: string; trade?: Trade }) =>
+export const withWorkerEdit = (state: State, id: number, change: { name?: string; trade?: Trade; phone?: string }) =>
   add(state, `${change.name ?? person(state, id).name}: details changed`, { editWorker: { id, ...change } })
 export const withWorkerRemoved = (state: State, id: number) =>
   add(state, `${person(state, id).name} removed`, { removed: { workerId: id } })

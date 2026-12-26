@@ -1,5 +1,5 @@
 // Activity log with selective undo, role/language switcher, WhatsApp summary, and JSON/CSV data tools.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { TODAY } from '../data'
 import { dailySummaryText, downloadFile, exportAttendanceCsv, exportLogCsv, exportPayrollCsv, exportScenarioJson, templateScenarioJson, validateScenarioJson } from '../dataio'
 import { Icon, type IconName } from '../Icon'
@@ -14,7 +14,7 @@ export function Preview({ title, next, cta }: { title: string; next: ops.State; 
   return (
     <>
       <h2>{title}</h2>
-      <p className="soft">Review what changes across all sites and cash before confirming.</p>
+      <p className="soft">{say('Review what changes across all sites and cash before confirming.', 'निश्चित करण्यापूर्वी सर्व साईट आणि पैशांवरील बदल तपासा.', 'पुष्टि से पहले सभी साइट और पैसों का असर देखें।')}</p>
       <Confirm next={next}>{cta}</Confirm>
     </>
   )
@@ -87,9 +87,9 @@ export function Report() {
                     <button className="undobtn" onClick={() => {
                       if (deps.length && !confirming) { setPendingUndo(a.id); return }
                       undo(a.id); setPendingUndo(null)
-                    }}>{confirming ? 'Undo anyway' : 'Undo'}</button>
+                    }}>{confirming ? say('Undo anyway', 'तरीही मागे घ्या', 'फिर भी वापस लें') : t('Undo')}</button>
                   </div>
-                  {confirming && deps.length > 0 && <p className="bad logwarn">{deps.length} later {deps.length === 1 ? 'change depends' : 'changes depend'} on this and will be marked uncounted. <button className="textbtn" onClick={() => setPendingUndo(null)}>Keep</button></p>}
+                  {confirming && deps.length > 0 && <p className="bad logwarn">{say(`${deps.length} later ${deps.length === 1 ? 'change depends' : 'changes depend'} on this and will be marked uncounted.`, `यावर पुढील ${deps.length} बदल अवलंबून आहेत आणि ते रद्द होतील.`, `अगले ${deps.length} बदलाव इस पर निर्भर हैं और हट जाएँगे.`)} <button className="textbtn" onClick={() => setPendingUndo(null)}>{say('Keep', 'ठेवा', 'रखें')}</button></p>}
                 </li>
               )
             })}
@@ -157,6 +157,7 @@ export function SummarySheet() {
 
 export function DataSheet() {
   const { state, role } = useApp()
+  const t = useT()
   const [read, setRead] = useState<ReturnType<typeof validateScenarioJson> | null>(null)
   const [fileName, setFileName] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -176,36 +177,91 @@ export function DataSheet() {
 
   return (
     <>
-      <h2>Reports and data</h2>
+      <h2>{say('Reports and data', 'रिपोर्ट आणि डेटा', 'रिपोर्ट और डेटा')}</h2>
       <section className="part">
-        <h3>Download</h3>
+        <h3>{say('Download', 'डाउनलोड', 'डाउनलोड')}</h3>
         <div className="exportgrid">
-          <button className="btn quiet" onClick={() => downloadFile(`nirmaan-attendance-${TODAY}.csv`, exportAttendanceCsv(state))}>Attendance</button>
-          <button className="btn quiet" onClick={() => downloadFile(`nirmaan-payroll-${TODAY}.csv`, exportPayrollCsv(state))}>Wages</button>
-          <button className="btn quiet" onClick={() => downloadFile(`nirmaan-changes-${TODAY}.csv`, exportLogCsv(state))}>Today's changes</button>
-          <button className="btn quiet" onClick={() => downloadFile(`nirmaan-backup-${TODAY}.json`, exportScenarioJson(state), 'application/json')}>Full backup</button>
+          <button className="btn quiet" onClick={() => downloadFile(`nirmaan-attendance-${TODAY}.csv`, exportAttendanceCsv(state))}>{t('Attendance')}</button>
+          <button className="btn quiet" onClick={() => downloadFile(`nirmaan-payroll-${TODAY}.csv`, exportPayrollCsv(state))}>{say('Wages', 'मजुरी', 'मज़दूरी')}</button>
+          <button className="btn quiet" onClick={() => downloadFile(`nirmaan-changes-${TODAY}.csv`, exportLogCsv(state))}>{say("Today's changes", 'आजचे बदल', 'आज के बदलाव')}</button>
+          <button className="btn quiet" onClick={() => downloadFile(`nirmaan-backup-${TODAY}.json`, exportScenarioJson(state), 'application/json')}>{say('Full backup', 'संपूर्ण बॅकअप', 'पूरा बैकअप')}</button>
         </div>
       </section>
       {role === 'owner' && (
         <section className="part">
-          <h3>Load records from a file</h3>
-          <p className="soft">Replaces every site, worker and payment with what is in the file.</p>
+          <h3>{say('Load records from a file', 'फाईलमधून डेटा लोड करा', 'फ़ाइल से डेटा लोड करें')}</h3>
+          <p className="soft">{say('Replaces every site, worker and payment with what is in the file.', 'सर्व साईट, कामगार आणि देयके फाईलमधील डेटाने बदलतील.', 'सभी साइट, मज़दूर और भुगतान फ़ाइल से बदल जाएँगे।')}</p>
           <label className="uploadzone">
             <Icon name="plus" />
-            <span><b>{fileName ?? 'Choose a records file'}</b><small>{fileName ? 'Tap to choose another' : 'A backup or a JSON file'}</small></span>
+            <span><b>{fileName ?? say('Choose a records file', 'डेटा फाईल निवडा', 'डेटा फ़ाइल चुनें')}</b><small>{fileName ? say('Tap to choose another', 'दुसरी निवडण्यासाठी दाबा', 'दूसरी चुनने के लिए दबाएँ') : say('A backup or a JSON file', 'बॅकअप किंवा JSON फाईल', 'बैकअप या JSON फ़ाइल')}</small></span>
             <input type="file" accept=".json,application/json" onChange={(e) => void onFile(e.currentTarget.files?.[0])} />
           </label>
           {read && !read.ok && <ul className="errlist">{read.errors.map((e) => <li key={e} className="bad">{e}</li>)}</ul>}
           {read?.ok && (
             <div className="pinbox">
-              <p>The file has {read.summary}. Loading it replaces the records everyone sees now, and clears today's changes. Download a full backup first.</p>
-              <button className="btn danger" disabled={busy} onClick={() => void replace()}>{busy ? 'Loading…' : 'Replace the records'}</button>
+              <p>{say(`The file has ${read.summary}. Loading it replaces the records everyone sees now, and clears today's changes. Download a full backup first.`, `फाईलमध्ये ${read.summary} आहेत. हे लोड केल्यास सर्व डेटा बदलेल. आधी बॅकअप घ्या.`, `फ़ाइल में ${read.summary} हैं। लोड करने पर सबके लिए डेटा बदल जाएगा। पहले बैकअप डाउनलोड करें।`)}</p>
+              <button className="btn danger" disabled={busy} onClick={() => void replace()}>{busy ? say('Loading…', 'लोड सुरू…', 'लोड हो रहा है…') : say('Replace the records', 'डेटा बदला', 'डेटा बदलें')}</button>
             </div>
           )}
           {problem && <p className="bad" role="alert">{problem}</p>}
-          <button className="textbtn lone" onClick={() => downloadFile('nirmaan-example.json', templateScenarioJson(), 'application/json')}>Download an example file</button>
+          <button className="textbtn lone" onClick={() => downloadFile('nirmaan-example.json', templateScenarioJson(), 'application/json')}>{say('Download an example file', 'नमुना फाईल डाउनलोड करा', 'नमूना फ़ाइल डाउनलोड करें')}</button>
         </section>
       )}
+      <HistorySection />
     </>
+  )
+}
+
+interface DaySnap { date: string; headcount: number; wages: number; spentToday: number; changes: number }
+function readHistory(companyId: string): DaySnap[] {
+  try {
+    const raw = localStorage.getItem(`nirmaan-history-${companyId}`)
+    if (raw) return JSON.parse(raw) as DaySnap[]
+  } catch { /* ignore private window / bad JSON */ }
+  return []
+}
+function upsertHistory(companyId: string, snap: DaySnap): DaySnap[] {
+  const next = [snap, ...readHistory(companyId).filter((d) => d.date !== snap.date)].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30)
+  try { localStorage.setItem(`nirmaan-history-${companyId}`, JSON.stringify(next)) } catch { /* ignore quota */ }
+  return next
+}
+
+function HistorySection() {
+  const { state, company, money } = useApp()
+  const sites = ops.sites(state)
+  const totalIn = sites.reduce((n, s) => n + ops.headcount(state, s.id), 0) + ops.headcount(state, 'camp')
+  const totalWages = sites.reduce((n, s) => n + ops.wagesAt(state, s.id), 0) + ops.wagesAt(state, 'camp')
+  const totalSpent = sites.reduce((n, s) => n + ops.project(state, s.id).today, 0)
+  const todaySnap: DaySnap = { date: TODAY, headcount: totalIn, wages: totalWages, spentToday: totalSpent, changes: state.length }
+  const [days, setDays] = useState<DaySnap[]>(() => [todaySnap, ...readHistory(company.id).filter((d) => d.date !== TODAY)].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30))
+  useEffect(() => {
+    setDays(upsertHistory(company.id, { date: TODAY, headcount: totalIn, wages: totalWages, spentToday: totalSpent, changes: state.length }))
+  }, [company.id, totalIn, totalWages, totalSpent, state.length])
+  const pastMonths = sites.flatMap((s) => (s.history ?? []).map((m) => ({ site: s.name, ...m }))).sort((a, b) => b.month.localeCompare(a.month))
+  return (
+    <section className="part">
+      <h3>{say('History & past records', 'मागील दिवसांचा इतिहास', 'पिछले दिनों का रिकॉर्ड')}</h3>
+      <ul className="list">
+        {days.slice(0, 7).map((d) => (
+          <li key={d.date}><div>
+            <span className="main"><b>{d.date === TODAY ? say('Today', 'आज', 'आज') : d.date}</b><span>{d.headcount} {say('workers in', 'कामगार हजर', 'मज़दूर हाज़िर')} · {d.changes} {say('changes', 'बदल', 'बदलाव')}</span></span>
+            {money && <span className="end">{ops.rupees(d.spentToday)}<em>{say('Wages', 'मजुरी', 'मज़दूरी')} {ops.rupees(d.wages)}</em></span>}
+          </div></li>
+        ))}
+      </ul>
+      {pastMonths.length > 0 && (
+        <details className="how">
+          <summary>{say(`Past months (${pastMonths.length})`, `मागील महिने (${pastMonths.length})`, `पिछले महीने (${pastMonths.length})`)}</summary>
+          <ul className="list">
+            {pastMonths.slice(0, 12).map((m) => (
+              <li key={m.site + m.month}><div>
+                <span className="main"><b>{m.site} · {m.month}</b><span>{m.built}% {say('built', 'पूर्ण', 'पूरा')} · {m.what}</span></span>
+                {money && <span className="end">{ops.rupees(m.spent)}</span>}
+              </div></li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
   )
 }

@@ -15,6 +15,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:e2e": "node e2e/smoke.mjs",
     "test:access": "node supabase/checks/access.mjs",
     "functions": "esbuild supabase/source/join.ts --bundle --format=esm --target=es2022 --charset=utf8 --outfile=supabase/functions/join/index.ts && esbuild supabase/source/open-day.ts --bundle --format=esm --target=es2022 --charset=utf8 --minify-syntax --minify-whitespace --outfile=supabase/functions/open-day/index.ts"
   },

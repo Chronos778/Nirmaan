@@ -28,6 +28,7 @@ const rupees = num(0, 1e10), qty = num(0, 1e6), days = num(-60, 60)
 const never: Check = (v) => v === undefined
 const stock = maybe(shape({ have: qty, perDay: num(1, 1e6), days: num(0, 60) }))
 
+const phone: Check = (v) => typeof v === 'string' && v.length <= 20 && /^[+\d\s()-]*$/.test(v)
 const status = maybe(oneOf(['full', 'half', 'absent']))
 const valid = shape({
   label: text,
@@ -57,7 +58,7 @@ const valid = shape({
     budget: maybe(num(1, 1e12)), need: maybe(shape(Object.fromEntries(TRADES.map((t) => [t, num(0, 500)])))),
   })),
   closed: maybe(shape({ site })),
-  editWorker: maybe(shape({ id: workerId, name: maybe(text), trade: maybe(trade) })),
+  editWorker: maybe(shape({ id: workerId, name: maybe(text), trade: maybe(trade), phone: maybe(phone) })),
   removed: maybe(shape({ workerId })),
   opened: maybe(shape({
     id: (v) => /^site[a-zA-Z0-9_-]+$/.test(v), name: text, marathi: text, project: text, today: text, stop: oneOf(STOPS.map(([name]) => name)), kind: oneOf(Object.keys(KIND_NAME)),

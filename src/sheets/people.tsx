@@ -41,7 +41,7 @@ export function Person({ id }: { id: number }) {
       <div className="face">
         <FaceButton worker={w} />
         <h2>{w.name}</h2>
-        <p>{cap(tradeWord(w.trade, false))}{w.also && ` · ${tradeWord(w.also, false)}`} · {at === 'camp' ? say('Labour camp', 'कामगार कॅम्प', 'मज़दूर कैंप') : ops.site(state, at).name}</p>
+        <p>{cap(tradeWord(w.trade, false))}{w.also && ` · ${tradeWord(w.also, false)}`} · {at === 'camp' ? say('Labour camp', 'कामगार कॅम्प', 'मज़दूर कैंप') : ops.site(state, at).name}{w.phone && <> · <a className="textbtn" href={`tel:${w.phone.replace(/[^\d+]/g, '')}`}>{w.phone}</a></>}</p>
       </div>
       {role !== 'supervisor' && <button className="textbtn lone" onClick={() => open({ kind: 'editworker', worker: id })}>{say('Edit or remove', 'बदला किंवा काढा', 'बदलें या हटाएँ')}</button>}
       <dl className="trio">

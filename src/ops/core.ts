@@ -47,7 +47,7 @@ export interface Action {
   editSite?: { id: SiteId; name?: string; project?: string; finish?: string; budget?: number; need?: Record<Trade, number> }
   /** A site taken off the books. Its name is still found for what was recorded before. */
   closed?: { site: SiteId }
-  editWorker?: { id: number; name?: string; trade?: Trade }
+  editWorker?: { id: number; name?: string; trade?: Trade; phone?: string }
   /** Added by mistake. Someone who really worked leaves through `left`, so they are still paid. */
   removed?: { workerId: number }
 }
