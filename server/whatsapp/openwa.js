@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { checkContacts } from './bot.js'
 
-// Talks to github.com/rmyndharis/OpenWA, an unofficial gateway on this laptop that is linked to a WhatsApp account like WhatsApp Web.
+// Talks to OpenWA, an unofficial local gateway linked to a WhatsApp account like WhatsApp Web.
 const API = 'http://127.0.0.1:2785/api'
 export const PORT = 8790
 export const LOCAL = 'http://127.0.0.1:' + PORT

@@ -46,7 +46,7 @@ Run `npm run whatsapp -- --demo` with the Meta settings and allowed contacts abo
 
 ## Use OpenWA instead of Meta
 
-[OpenWA](https://github.com/rmyndharis/OpenWA) links the bot to an ordinary WhatsApp account by QR code, as WhatsApp Web does. It needs no Meta developer account, token or tunnel.
+OpenWA links the bot to an ordinary WhatsApp account by QR code, as WhatsApp Web does. It needs no Meta developer account, token or tunnel.
 
 **It is unofficial, and WhatsApp can restrict or ban the linked number for it.** Its makers say this risk is never zero. OpenWA also stores all of that account's messages on this laptop. Link a spare number with no private chats, never your own. For real use by a contractor, prefer the Meta setup above.
 
@@ -69,11 +69,11 @@ To stop using it, remove the device under **Linked devices** on the phone, then 
 
 ## Use plain SMS instead
 
-The same commands work by ordinary text message, for people without WhatsApp or mobile data. An Android phone with a SIM sends and receives the texts through the free [SMS Gateway](https://github.com/capcom6/android-sms-gateway) app. No Meta account is needed. Texts cost whatever the SIM's plan charges.
+The same commands work by ordinary text message, for people without WhatsApp or mobile data. An Android phone with a SIM sends and receives the texts through the free SMS Gateway for Android app. No Meta account is needed. Texts cost whatever the SIM's plan charges.
 
 Use a spare phone with its own SIM. The app passes **every** text that SIM receives to this laptop, including bank codes. The bot ignores and never logs numbers that aren't in `contacts`, but a personal SIM should not be used.
 
-1. On the phone, install `app-release.apk` from the project's [releases](https://github.com/capcom6/android-sms-gateway/releases) and allow it to send and receive SMS. Turn on **Cloud Server**, tap **Start Service** and choose **Sign Up**. It asks for no email. Turn off battery saving for the app and keep the phone charged and online.
+1. On the phone, install `app-release.apk` from the SMS Gateway for Android releases page and allow it to send and receive SMS. Turn on **Cloud Server**, tap **Start Service** and choose **Sign Up**. It asks for no email. Turn off battery saving for the app and keep the phone charged and online.
 2. Run `npm run sms -- --init`. Fill in `~/.nirmaan-whatsapp/sms.json`. `username` and `gatewayPassword` are on the app's home tab. `signingKey` is under **Settings → Webhooks → Signing Key**. `contacts`, `email` and `password` work as described above.
 3. Run `cloudflared tunnel --url http://127.0.0.1:8788`. Put its address in `webhookUrl`, ending in `/sms`.
 4. Run `npm run sms -- --demo` to try it on sample records, or `npm run sms` for the live ones. Each start gives the phone the current address. Text `help` to the phone's number from an approved one.
