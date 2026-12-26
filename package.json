@@ -11,6 +11,7 @@
     "whatsapp:twilio": "node server/whatsapp/start.js --twilio",
     "sms": "node server/whatsapp/start.js --sms",
     "openwa": "node server/whatsapp/start.js --openwa",
+    "calls": "node server/calls/start.js",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",

@@ -41,6 +41,7 @@ export function Report() {
     ...(!isSup ? [[{ kind: 'payment' }, say('A payment date changed', 'पेमेंटची तारीख बदलली', 'भुगतान की तारीख बदली'), say('Or mark a bill paid / received', 'किंवा बिल दिले / मिळाले नोंदवा', 'या बिल दिया / मिला दर्ज करें')] as [Sheet, string, string]] : []),
     [{ kind: 'date' }, say('Add an important date', 'महत्त्वाची तारीख जोडा', 'ज़रूरी तारीख जोड़ें'), say('Inspection, visit, meeting or deadline', 'तपासणी, भेट, मीटिंग किंवा मुदत', 'जांच, दौरा, मीटिंग या आख़िरी तारीख')],
     [{ kind: 'summary' }, say('Daily summary', 'दैनिक सारांश', 'दैनिक सारांश'), say('Copy or share on WhatsApp', 'WhatsApp वर कॉपी किंवा शेअर करा', 'WhatsApp पर कॉपी या शेयर करें')],
+    ...(!isSup ? [[{ kind: 'calls' }, say('Call the workers', 'कामगारांना फोन करा', 'मज़दूरों को कॉल करें'), say('Tell everyone where to come next', 'पुढे कुठे यायचे ते सांगा', 'बताएं कि आगे कहां आना है')] as [Sheet, string, string]] : []),
     [{ kind: 'whatsapp' }, bot.title, bot.practice],
     ...(!isSup ? [[{ kind: 'data' }, say('Reports and data', 'रिपोर्ट आणि डेटा', 'रिपोर्ट और डेटा'), say('Attendance, wages and backups to download', 'हजेरी, मजुरी आणि बॅकअप डाउनलोड', 'हाज़िरी, मज़दूरी और बैकअप डाउनलोड')] as [Sheet, string, string]] : []),
   ]

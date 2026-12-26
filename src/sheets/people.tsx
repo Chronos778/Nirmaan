@@ -9,7 +9,6 @@ import { Face } from '../SitePhotos'
 import { cap, Confirm, hour, Pick, Stepper, TradePick, useApp, useSites } from '../shared'
 import { say, tradeWord } from '../words'
 import { sent } from './helpers'
-import { say } from '../words'
 
 function FaceButton({ worker }: { worker: Worker }) {
   const { open } = useApp()
