@@ -59,19 +59,7 @@ Before real customers use it, set these in the Supabase dashboard:
 
 ## Assumptions
 
-- Suggested people are never taken from a site that would then be short. After that: own trade first, then nearest, then cheapest.
-- Nobody is moved from a site that has not sent attendance.
-- Travel pays ₹100 up to 30 minutes by train, ₹150 beyond. Someone covering a better-paid trade gets that trade's rate for the day.
-- Someone already sent today can be sent on once that trip is over. The better rate is paid only once.
-- Each contractor sets a day rate for each trade, in Money. Until then the usual rates in `src/data.ts` count. A new rate applies to the whole of the current week's wages. Weekly wages are days worked times day rate. An absence today removes today's pay.
-- The cash forecast runs to next Saturday, or to the last payment on the list, and counts every payday on the way. Coming weeks assume everyone works all six days. Money due the same day goes out before it comes in.
-- A project's spending is last night's record plus today: pay for the people working there, travel, tempo trips, expenses and new bills. People waiting at the camp are paid by the company, not a project.
-- A stopped site needs nobody and uses no material. Its people are still paid and can be sent elsewhere, and its finish moves by the days lost.
-- A new site starts with no people and no material.
-- A site's timeline takes past months from the records and draws the plan as a straight line from the start to today. Coming stages slip or gain in step with the likely finish, at the cost per percent so far. The sample months and their photos are made up.
+How the app picks workers and works out wages, cash, project cost, finish dates and material: [ASSUMPTIONS.md](ASSUMPTIONS.md).
+
 - A new site can start without a pin. Tap the map, enter latitude and longitude, or paste a full Google Maps URL containing coordinates. Short links need to be expanded in Maps first. Pins sync through the same changes list as other updates.
 - Station distances are approximate straight lines. Within 25 km of the line a pin sets the closest listed station for new trips. Farther away, the existing station stays in use and the app flags the estimate. The office overview shows the rail stops. The local map has detailed roads only near the nine stations.
-- Replace the made-up site pins in `spot` and remove `sampleSpot` when loading real coordinates.
-- Worker attendance divides total days attended by total working days across finished projects. It never changes suggestions. Replace `pastOf(id)` with actual project records and remove `samplePast` when loading real data. Omit `past` for a worker without a record.
-- A project's likely finish assumes the rest goes at the pace achieved so far, compared with its plan.
-- Stock is short when it runs out before the next truck. Sunday is off.

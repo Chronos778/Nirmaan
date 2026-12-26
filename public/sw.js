@@ -1,12 +1,40 @@
-// Lightweight offline app-shell cache for Nirmaan (production only).
-// Cross-origin requests (Supabase, map tiles, external APIs) always bypass the cache.
-const CACHE = 'nirmaan-shell-v1'
-const SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png']
+// Nirmaan offline shell worker (registered in production only).
+// Only same-origin GET requests are handled; Supabase, map tiles, and APIs bypass the worker.
+const SHELL_STORE = 'nirmaan-shell-v1'
+const APP_ASSETS = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png']
+
+async function saveToStore(key, response) {
+  if (!response || !response.ok) return
+  try {
+    const store = await caches.open(SHELL_STORE)
+    await store.put(key, response.clone())
+  } catch {
+    // Ignore quota or private-browsing storage failures.
+  }
+}
+
+async function handlePage(request) {
+  try {
+    const fresh = await fetch(request)
+    await saveToStore('/', fresh)
+    return fresh
+  } catch {
+    return (await caches.match('/')) || Response.error()
+  }
+}
+
+async function handleAsset(request) {
+  const existing = await caches.match(request)
+  if (existing) return existing
+  const fetched = await fetch(request)
+  if (fetched.type === 'basic') await saveToStore(request, fetched)
+  return fetched
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE)
-      .then((cache) => cache.addAll(SHELL))
+    caches.open(SHELL_STORE)
+      .then((store) => store.addAll(APP_ASSETS))
       .then(() => self.skipWaiting()),
   )
 })
@@ -14,7 +42,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('nirmaan-shell-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then((names) => Promise.all(names.filter((n) => n.startsWith('nirmaan-shell-') && n !== SHELL_STORE).map((n) => caches.delete(n))))
       .then(() => self.clients.claim()),
   )
 })
@@ -22,36 +50,6 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
-  const url = new URL(request.url)
-  if (url.origin !== self.location.origin) return
-
-  // HTML navigations: prefer fresh network copy, fall back to cached shell when offline.
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone()
-            caches.open(CACHE).then((c) => c.put('/', copy)).catch(() => {})
-          }
-          return res
-        })
-        .catch(() => caches.match('/')),
-    )
-    return
-  }
-
-  // Immutable hashed bundles, fonts, icons and bundled site photos: cache-first.
-  event.respondWith(
-    caches.match(request).then((hit) => {
-      if (hit) return hit
-      return fetch(request).then((res) => {
-        if (res.ok && res.type === 'basic') {
-          const copy = res.clone()
-          caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {})
-        }
-        return res
-      })
-    }),
-  )
+  if (new URL(request.url).origin !== self.location.origin) return
+  event.respondWith(request.mode === 'navigate' ? handlePage(request) : handleAsset(request))
 })
