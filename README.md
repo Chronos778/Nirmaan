@@ -13,7 +13,7 @@ npm run dev
 - Contractors and office managers get the wide view on a computer and the phone view on a phone. They can switch in the account menu, and `http://localhost:5173/#office` always opens the wide view. Supervisors always get the phone view.
 - `npm run phone` also lets phones on the same wifi open it. Use the "Network" address it prints. If a phone can't reach it, allow Node through the Windows firewall, or put everyone on one phone's hotspot: some venue wifi keeps devices apart.
 - `npm test` checks the rules behind the numbers.
-- **Report → WhatsApp bot** opens a practice chat. For real WhatsApp messages or plain SMS, follow the [setup guide](server/whatsapp/README.md).
+- **Report → WhatsApp practice** opens a practice chat. For real WhatsApp messages or plain SMS, follow the [setup guide](server/whatsapp/README.md).
 - **Report → Call the workers** tells everyone by phone where to come on the next working day. Without setup it is practice only. For real calls, follow the [calls guide](server/calls/README.md).
 - `npm run build` makes the site in `dist`. Any static host works. There is no server of our own to run.
 

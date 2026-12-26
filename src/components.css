@@ -235,16 +235,19 @@
 .daysleft { font-size: var(--t1); color: var(--ink-2); }
 .stockactions { margin-top: 16px; justify-content: center; }
 
-/* Compact 2-col Report menu, styled JSON upload zone & Gantt top scale */
-.reportgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+/* The Report menu: one short word or two beside a picture, grouped by what it's about */
+.reportgroup h3 { margin: var(--s4) 0 7px; font-size: var(--t2); font-weight: var(--w-strong); color: var(--ink-2); }
+h2 + .reportgroup h3 { margin-top: var(--s2); }
+.reportgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .reportgrid button {
-  display: grid; align-content: start; gap: 3px; width: 100%; height: 100%; min-height: 68px;
-  padding: 11px 12px 10px; border-radius: 14px; border: 1px solid var(--hairline);
-  background: var(--surface-2); text-align: left; line-height: 1.25;
+  display: flex; align-items: center; gap: 10px; width: 100%; height: 100%; min-height: 50px; padding: 6px 10px;
+  border-radius: 14px; background: var(--surface-2); text-align: left; font-size: var(--t2); font-weight: var(--w-strong); line-height: 1.15;
 }
-.reportgrid button:hover { border-color: var(--act); background: var(--act-wash); }
-.reportgrid b { font-size: 13px; color: var(--ink); line-height: 1.2; }
-.reportgrid span { font-size: 12px; color: var(--ink-2); line-height: 1.25; }
+.reportgrid button:hover { background: var(--act-wash); }
+.reportgrid i { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--act-wash); color: var(--act); }
+.reportgrid .icon { width: 20px; height: 20px; }
+
+/* Styled JSON upload zone & Gantt top scale */
 .uploadzone {
   position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px;
   padding: 12px 14px; border-radius: 14px; border: 1.5px dashed var(--edge);

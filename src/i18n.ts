@@ -106,7 +106,7 @@ const STRINGS = {
   Next7Days: { en: 'Next 7 days', mr: 'पुढील 7 दिवस', hi: 'अगले 7 दिन' },
   WholeMonth: { en: 'Whole month', mr: 'संपूर्ण महिना', hi: 'पूरा महीना' },
 
-  WhatChanged: { en: 'What changed?', mr: 'काय बदलले?', hi: 'क्या बदला?' },
+  WhatToDo: { en: 'What do you want to do?', mr: 'काय करायचे आहे?', hi: 'क्या करना है?' },
   ChangedToday: { en: 'Changed today', mr: 'आजचे बदल', hi: 'आज के बदलाव' },
   ViewAccess: { en: 'View & access', mr: 'भूमिका आणि भाषा', hi: 'भूमिका और भाषा' },
   Role: { en: 'Role', mr: 'भूमिका', hi: 'भूमिका' },

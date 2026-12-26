@@ -1,6 +1,6 @@
 # WhatsApp site updates
 
-In Nirmaan, open **Report → WhatsApp bot** on a phone or **Report a change → WhatsApp bot** in the office. Practice uses a snapshot of the current records. Confirming only changes that snapshot. Reset or close the chat to discard it. This works without Meta credentials.
+In Nirmaan, open **Report → WhatsApp practice** on a phone or **Report a change → WhatsApp practice** in the office. Practice uses a snapshot of the current records. Confirming only changes that snapshot. Reset or close the chat to discard it. This works without Meta credentials.
 
 ## Try a conversation
 
