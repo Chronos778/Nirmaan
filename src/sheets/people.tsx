@@ -1,3 +1,4 @@
+import { WorkerCalendar } from './worker-calendar'
 // Worker profile, shift/overtime attendance, past work history, and hiring dialogs.
 import { Digits } from './helpers'
 import { cleanPhone, Reach } from '../reach'
@@ -46,14 +47,19 @@ export function Person({ id }: { id: number }) {
         <p>{cap(tradeWord(w.trade, false))}{w.also && ` · ${tradeWord(w.also, false)}`} · {at === 'camp' ? say('Labour camp', 'कामगार कॅम्प', 'मज़दूर कैंप') : ops.site(state, at).name}{w.phone && <> · <a className="textbtn" href={`tel:${w.phone.replace(/[^\d+]/g, '')}`}>{w.phone}</a></>}</p>
       </div>
       {w.phone ? <p className="line"><span>{w.phone}</span><Reach phone={w.phone} name={w.name} /></p>
-        : role !== 'supervisor' && <button className="textbtn lone" onClick={() => open({ kind: 'editworker', worker: id })}>{say('Add their phone number', 'फोन नंबर जोडा', 'फ़ोन नंबर जोड़ें')}</button>}
-      {role !== 'supervisor' && <button className="textbtn lone" onClick={() => open({ kind: 'editworker', worker: id })}>{say('Edit or remove', 'बदला किंवा काढा', 'बदलें या हटाएँ')}</button>}
+        : null}
       <dl className="trio">
         {money && <div><dt>{say('Day rate', 'दिवसाचा दर', 'दिहाड़ी')}</dt><dd>{ops.rupees(ops.rateOf(state, w))}</dd></div>}
         <div><dt>{say('Days this week', 'या आठवड्याचे दिवस', 'इस हफ़्ते के दिन')}</dt><dd>{ops.daysWorked(state, w)}</dd></div>
         {money ? <div><dt>{toPayday() ? 'Due so far' : 'Due today'}</dt><dd>{ops.rupees(ops.weekPay(state, w))}</dd></div> : <div><dt>{say('Today', 'आज', 'आज')}</dt><dd>{statusNow === 'full' ? say('In', 'आले', 'आए') : statusNow === 'half' ? say('Half', 'अर्धा', 'आधा') : say('Absent', 'गैरहजर', 'गैरहाज़िर')}</dd></div>}
       </dl>
-      {money && <Advance id={id} />}
+      {role !== 'supervisor' && (
+        <div className="quickrow">
+          <button className="textbtn" onClick={() => open({ kind: 'editworker', worker: id })}>{w.phone ? say('Edit or remove', 'बदला किंवा काढा', 'बदलें या हटाएँ') : say('Add phone, edit or remove', 'फोन जोडा किंवा बदला', 'फ़ोन जोड़ें या बदलें')}</button>
+          {money && <Advance id={id} />}
+        </div>
+      )}
+      <WorkerCalendar worker={w} />
       <PastWork worker={w} />
       {move && <p className="note">Sent to {ops.site(state, move.to).name}, there by {ops.clock(move.arrives)}.</p>}
       {!here && <p className="note bad">{say('Absent today.', 'आज गैरहजर.', 'आज गैरहाज़िर।')}</p>}
@@ -220,7 +226,7 @@ function Advance({ id }: { id: number }) {
           <Digits id="advance" label={say('Advance amount (₹)', 'उचल रक्कम (₹)', 'एडवांस रकम (₹)')} value={amount} set={setAmount} most={6} />
           <button className="btn go" disabled={!amount} onClick={() => { act(ops.withAdvance(state, id, amount)) }}>{say('Record the advance', 'उचल नोंदवा', 'एडवांस दर्ज करें')}{amount ? ` ${ops.rupees(amount)}` : ''}</button>
         </>
-      ) : <button className="textbtn lone" onClick={() => setOpen(true)}>{say('Give an advance', 'उचल द्या', 'एडवांस दें')}</button>}
+      ) : <button className="textbtn" onClick={() => setOpen(true)}>{say('Give an advance', 'उचल द्या', 'एडवांस दें')}</button>}
     </>
   )
 }

@@ -394,3 +394,29 @@ p.acts { display: flex; flex-wrap: wrap; column-gap: 20px; }
 /* The save button never sits against the choices above it. */
 .pick + .btn.go, .field + .btn.go, .uploadzone + .btn.go, .ledger + .btn.go { margin-top: var(--s5); }
 .ledger:has(> .register) { max-height: none; overflow: visible; }
+
+/* The worker's actions sit together as buttons, not as loose links down the page. */
+.quickrow { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); margin-top: var(--s4); }
+.quickrow > p, .quickrow > label, .quickrow > .btn.go { flex-basis: 100%; }
+.quickrow .textbtn { min-height: 44px; padding: 3px var(--s4) 0; border-radius: var(--r-full); background: var(--act-wash); }
+
+.wcal-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.wcal-head button { display: grid; place-content: center; width: 44px; height: 44px; padding: 0; border-radius: var(--r-full); background: var(--surface-3); font-size: 22px; }
+.wcal-head button:disabled { color: var(--ink-2); opacity: .4; }
+.wcal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: var(--s3); }
+.wcal-dow { text-align: center; font-size: var(--t1); color: var(--ink-2); }
+.wcal-day { display: grid; place-content: center; justify-items: center; min-height: 44px; border-radius: 10px; background: var(--surface-3); font-weight: var(--w-strong); line-height: 1.1; color: var(--ink); }
+.wcal-day:disabled { cursor: default; }
+.wcal-day small { font-size: 11px; }
+.wcal-day.full, .wcal-key .full { background: var(--act); color: var(--on-dark); }
+.wcal-day.half, .wcal-key .half { background: var(--act-wash); color: var(--act); }
+.wcal-day.absent, .wcal-key .absent { background: var(--alert); color: var(--on-dark); }
+.wcal-day.today, .wcal-day.picked { outline: 2px solid var(--ink); outline-offset: -2px; }
+.wcal-key { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); font-size: var(--t1); }
+.wcal-key span { padding: 4px 10px 2px; border-radius: var(--r-full); }
+.wcal-fix { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s3); }
+.wcal-fix span { flex-basis: 100%; font-weight: var(--w-strong); }
+.wcal-fix button { min-height: 44px; padding: 3px var(--s4) 0; border-radius: var(--r-full); background: var(--surface-3); font-weight: var(--w-strong); }
+.wcal-fix [aria-pressed='true'] { background: var(--act); color: var(--on-dark); }
+
+.confirm li .why { display: block; margin-top: 2px; font-size: var(--t1); color: var(--ink-2); }

@@ -5,7 +5,7 @@ import { add, count, dayCount, listOf, qty, rupees, site, sites, type Entry, typ
 import { cell, everyone, headcount, stakes, stopped, suggest, withMoves } from './people'
 import { items } from './book'
 import { stockAt, stockSource, withStock } from './stock'
-import { actionCost, cashbook, finishDate, project, ratesOf, weeklyWages } from './finance'
+import { actionCost, cashbook, cashWhy, finishDate, project, ratesOf, weeklyWages } from './finance'
 
 // What needs deciding
 
@@ -87,8 +87,8 @@ export function dependents(state: readonly Entry[], id: string): Entry[] {
 }
 
 /** Plain list of what else changes between two states. Shown before anything is confirmed. Without `money` it leaves costs out. */
-export function consequences(before: State, after: State, money = true): { text: string; bad: boolean }[] {
-  const out: { text: string; bad: boolean }[] = []
+export function consequences(before: State, after: State, money = true): { text: string; bad: boolean; why?: string }[] {
+  const out: { text: string; bad: boolean; why?: string }[] = []
   // New rates touch every site a little. What matters is Saturday's total and the bank.
   const paid = ratesOf(before) !== ratesOf(after)
   if (paid && money) out.push({ text: `This week's wages come to ${rupees(weeklyWages(after))}, ${weeklyWages(after) >= weeklyWages(before) ? 'up' : 'down'} from ${rupees(weeklyWages(before))}`, bad: false })
@@ -106,8 +106,9 @@ export function consequences(before: State, after: State, money = true): { text:
     }
     for (const t of nobody ? [] : TRADES) {
       const a = old ? cell(before, s.id, t).short : 0, b = cell(after, s.id, t).short
-      if (b > a) out.push({ text: `${s.name} will be ${count(b, t)} short. ${stakes(after, s.id, t).risk}`, bad: true })
-      if (b < a && !stop) out.push({ text: b ? `${s.name} is still ${count(b, t)} short` : `${s.name} has all its ${TRADE_NAME[t][1]}`, bad: b > 0 })
+      const now = cell(after, s.id, t), why = `${now.need} needed, ${now.crew.length} there.`
+      if (b > a) out.push({ text: `${s.name} will be ${count(b, t)} short. ${stakes(after, s.id, t).risk}`, bad: true, why })
+      if (b < a && !stop) out.push(b ? { text: `${s.name} is still ${count(b, t)} short`, bad: true, why } : { text: `${s.name} has all its ${TRADE_NAME[t][1]}`, bad: false })
     }
     for (const i of items(after)) {
       const b = stockAt(after, s.id, i)
@@ -123,12 +124,13 @@ export function consequences(before: State, after: State, money = true): { text:
     }
     if (!money && q.done !== p.done) out.push({ text: `${s.name} is ${q.done}% built`, bad: false })
     if (money && (q.spentPct !== p.spentPct || q.done !== p.done)) {
-      out.push({ text: `${s.name} is ${q.done}% built with ${q.spentPct}% of the budget spent`, bad: q.spentPct - q.done > 5 })
+      const over = q.spentPct - q.done > 5
+      out.push({ text: `${s.name} is ${q.done}% built with ${q.spentPct}% of the budget spent`, bad: over, ...(over && { why: 'Money is being spent faster than the work is getting done.' }) })
     }
     const f = finishDate(before, s.id), g = finishDate(after, s.id)
     if (f.likely !== g.likely) {
       out.push(g.finished ? { text: `${s.name} is finished`, bad: false } : g.likely
-        ? { text: `${s.name} should now finish around ${shortDate(g.likely, true)}${g.late! > 0 ? `, ${g.late} days late` : ', on time'}`, bad: g.late! > 0 }
+        ? { text: `${s.name} should now finish around ${shortDate(g.likely, true)}${g.late! > 0 ? `, ${g.late} days late` : ', on time'}`, bad: g.late! > 0, ...(g.late! > 0 && { why: 'Worked out from how fast the work has gone so far, against the handover date.' }) }
         : { text: `${s.name} has no finish date without progress`, bad: true })
     }
   }
@@ -138,6 +140,13 @@ export function consequences(before: State, after: State, money = true): { text:
     if (!first) return `Lowest cash becomes ${rupees(lowest.balance)}, ${lowest.day}`
     return `Cash runs out: ${rupees(-first.balance)} short on ${first.day}${lowest === first ? '' : `, ${rupees(-lowest.balance)} by ${lowest.day}`}`
   }
-  if (cash(before) !== cash(after)) out.push({ text: cash(after), bad: !!cashbook(after).first })
+  if (cash(before) !== cash(after)) {
+    const was = cashbook(before).first, now = cashbook(after).first
+    // A shortfall that was there already must not look like the work of this change.
+    if (was && now && was.day === now.day) {
+      const by = now.balance - was.balance
+      out.push({ text: `Cash was already short before this. It is now ${rupees(-now.balance)} short on ${now.day === 'Today' ? 'today' : now.day}, ${rupees(Math.abs(by))} ${by > 0 ? 'less' : 'more'}`, bad: by < 0, why: cashWhy(after) })
+    } else out.push({ text: cash(after), bad: !!now, why: cashWhy(after) })
+  }
   return out
 }

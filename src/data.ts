@@ -234,11 +234,12 @@ export const RULES = {
   workWeek: 6,
 }
 
-/** Maharashtra holidays that stop most sites. Festival dates follow the published 2027 lists. */
+/** Holidays kept across India that stop most sites. State holidays are not listed. Festival dates follow the 2027 calendar and can move with the moon. */
 export const HOLIDAYS: [date: string, name: string][] = [
-  ['2027-01-26', 'Republic Day'], ['2027-02-19', 'Shivaji Jayanti'], ['2027-03-22', 'Holi'], ['2027-03-26', 'Good Friday'],
-  ['2027-04-07', 'Gudi Padwa'], ['2027-04-14', 'Ambedkar Jayanti'], ['2027-05-01', 'Maharashtra Day'], ['2027-05-17', 'Bakri Eid'],
-  ['2027-08-15', 'Independence Day'], ['2027-09-04', 'Ganesh Chaturthi'], ['2027-10-02', 'Gandhi Jayanti'], ['2027-10-09', 'Dussehra'], ['2027-10-29', 'Diwali'],
+  ['2027-01-26', 'Republic Day'], ['2027-03-10', 'Id-ul-Fitr'], ['2027-03-22', 'Holi'], ['2027-03-26', 'Good Friday'],
+  ['2027-04-14', 'Ambedkar Jayanti'], ['2027-05-01', 'Labour Day'], ['2027-05-17', 'Bakri Eid'], ['2027-08-15', 'Independence Day'],
+  ['2027-08-25', 'Janmashtami'], ['2027-09-04', 'Ganesh Chaturthi'], ['2027-10-02', 'Gandhi Jayanti'], ['2027-10-09', 'Dussehra'],
+  ['2027-10-29', 'Diwali'], ['2027-12-25', 'Christmas'],
 ]
 
 /** Optional worker photos shipped with the app, by full name: 'Ramesh Yadav': '/workers/ramesh-yadav.jpg'. */

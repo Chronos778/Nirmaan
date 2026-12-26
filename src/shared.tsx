@@ -179,7 +179,7 @@ export function Confirm({ next, quiet, children }: { next: ops.State | null; qui
       {next && !quiet && (
         <div aria-live="polite">
           <h3>{t('WhatThisChanges')}</h3>
-          {list.length ? <ul>{list.map((c) => <li key={c.text} className={c.bad ? 'worse' : 'fine'}>{c.text}</li>)}</ul> : <p>Nothing else is affected.</p>}
+          {list.length ? <ul>{list.map((c) => <li key={c.text} className={c.bad ? 'worse' : 'fine'}><span>{c.text}{c.why && <small className="why">{c.why}</small>}</span></li>)}</ul> : <p>Nothing else is affected.</p>}
         </div>
       )}
       <button className="btn go" disabled={!next} onClick={() => next && act(next)}>{children}</button>

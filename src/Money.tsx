@@ -101,6 +101,7 @@ export function CashAlert() {
     <div className="fix">
       <strong>{say(`Cash runs out on ${first.day}`, `${dayLabel(first.inDays)} ला पैसे संपतील`, `${dayLabel(first.inDays)} को पैसे ख़त्म होंगे`)}</strong>
       <p>{ops.rupees(-first.balance)} short.{lowest !== first && ` By ${lowest.day} it's ${ops.rupees(-lowest.balance)}, unless more money comes in.`}</p>
+      <p className="soft">{ops.cashWhy(state)}</p>
       {fix ? <button className="btn go" onClick={() => act(fix.after)}>{say(`Pay ${fix.bill.what.toLowerCase()} on ${ops.dateLabel(fix.until)}`, `${fix.bill.what} ${ops.dateLabel(fix.until)} रोजी द्या`, `${fix.bill.what} ${ops.dateLabel(fix.until)} को दें`)}<span>{say("After the client's money arrives", "क्लायंटचे पैसे आल्यावर", "ग्राहक का पैसा आने के बाद")}</span></button>
         : <p>{say("Moving one bill isn't enough. Ask a client to pay early.", "एक बिल पुढे ढकलून भागणार नाही. क्लायंटला लवकर पैसे द्यायला सांगा.", "एक बिल आगे बढ़ाना काफ़ी नहीं। ग्राहक से जल्दी भुगतान माँगें।")}</p>}
     </div>

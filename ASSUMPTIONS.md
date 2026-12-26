@@ -69,7 +69,7 @@ It also follows these limits:
 ## Material
 
 - Cement, steel and blocks are built in. A company can add its own materials and suppliers.
-- Own day rates, travel fares and the tempo trip price can be changed in the app. Holidays listed are Maharashtra's.
+- Own day rates, travel fares and the tempo trip price can be changed in the app. Holidays listed are the ones kept across India, not state holidays, and festival dates can move with the moon.
 - Attendance is filed when a day closes. A day nobody opened the app has no record until the office fills it in.
 - An advance comes out of Saturday's wages. What the week doesn't cover is carried on.
 - A site is short when its stock will not last until the next truck. Sunday is not a working day.

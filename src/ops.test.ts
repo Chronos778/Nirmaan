@@ -131,7 +131,7 @@ test('the warning names the first day the money runs out, not the lowest day wee
   const s = ops.withBill(ops.withBill([], 'Crane repair', -40000, 2), 'Stage payment', 900000, 31, 'virar')
   expect(ops.cashbook(s).lowest.day).toBe('Sat 23 Jan')
   expect(ops.decisions(s)[0]).toEqual({ kind: 'cash', day: 'Tue 29', short: 14600 })
-  expect(ops.consequences([], s).at(-1)).toEqual({ text: 'Cash runs out: ₹14,600 short on Tue 29, ₹13,55,400 by Sat 23 Jan', bad: true })
+  expect(ops.consequences([], s).at(-1)).toMatchObject({ text: 'Cash runs out: ₹14,600 short on Tue 29, ₹13,55,400 by Sat 23 Jan', bad: true })
   // Moving one bill past Wednesday's school payment still solves Tuesday.
   const fix = ops.billToDelay(s)!
   expect([fix.bill.what, ops.dateLabel(fix.until)]).toEqual(['Crane repair', 'Thu 31'])

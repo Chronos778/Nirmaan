@@ -177,6 +177,17 @@ export function cashbook(state: State) {
   return { rows, lowest: rows.reduce((a, b) => (b.balance < a.balance ? b : a)), first: rows.find((r) => r.balance < 0) }
 }
 
+/** Why the money runs out: what is in the bank, what has to go out by then, and the largest of it. */
+export function cashWhy(state: State): string | undefined {
+  const { rows, first } = cashbook(state)
+  if (!first) return
+  const out = rows.slice(0, rows.indexOf(first) + 1).filter((r) => r.amount < 0)
+  const big = out.reduce((a, b) => (b.amount < a.amount ? b : a))
+  // Site expenses are one line in the forecast. Name the entry behind most of it, so a mistyped amount can be found.
+  const entry = big.id === 'spent' ? state.filter((a) => a.expense).sort((a, b) => b.expense!.amount - a.expense!.amount)[0] : undefined
+  return `${rupees(bankOf(state))} in the bank against ${rupees(-out.reduce((n, r) => n + r.amount, 0))} to pay by then. The biggest is ${entry ? `the expense "${entry.label}"` : `${big.what.toLowerCase()}, ${rupees(-big.amount)}`}.`
+}
+
 /** What has gone out and come in today, one line each, with who entered it. */
 export function todayLedger(state: State): LedgerRow[] {
   const name = (id?: string) => (id ? site(state, id).name : undefined)
