@@ -3,6 +3,8 @@ import { DatabaseSync } from 'node:sqlite'
 
 const filled = value => typeof value === 'string' && !!value.trim()
 const digest = s => createHash('sha256').update(s).digest('hex')
+// Write operator status lines directly to stdout.
+const log = (msg) => process.stdout.write(msg + '\n')
 
 // Count attempts before calling Meta, even on ambiguous network failures. A rolling
 // 32 days is intentionally stricter than a billing month in any account timezone.
@@ -58,7 +60,7 @@ export function textSender({ phoneId, accessToken }, request = fetch) {
       } catch {}
       throw new Error('Meta refused reply (HTTP ' + result.status + code + ')')
     }
-    console.log('Meta accepted reply (HTTP ' + result.status + ')')
+    log('Meta accepted reply (HTTP ' + result.status + ')')
   }
 }
 
@@ -72,7 +74,7 @@ export function createBot({ app, contacts, budget, send }) {
     const key = digest(msg.id)
     const fresh = () => Date.now() - Number(msg.timestamp) * 1000 < 300_000
     if (!fresh() || !budget.claim(key, Date.now())) return
-    console.log('Processing allowed inbound WhatsApp text message')
+    log('Processing allowed inbound WhatsApp text message')
     const before = pending.get(msg.from)
     pending.delete(msg.from)
     const t = app.botWords(access.lang)

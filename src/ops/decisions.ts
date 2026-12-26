@@ -15,7 +15,7 @@ export type SiteDecision =
 export type Decision = SiteDecision | { kind: 'cash'; short: number; day: string }
 
 export function siteDecisions(state: State, only?: SiteId): SiteDecision[] {
-  const list = sites(state).filter((s) => !only || s.id === only)
+  const list = sites(state).filter((s) => !s.handedOver && (!only || s.id === only))
   const gaps = list.flatMap((s) => TRADES.map((trade) => ({
     kind: 'gap' as const, site: s.id, trade, short: cell(state, s.id, trade).short, cost: stakes(state, s.id, trade).cost,
   }))).filter((g) => g.short > 0).sort((a, b) => b.cost - a.cost)

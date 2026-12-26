@@ -18,7 +18,7 @@ const admin = createClient(URL, SECRET, { auth: { persistSession: false } })
 const run = Math.random().toString(36).slice(2, 8), password = `pw-${run}-${run}`
 const fresh = () => createClient(URL, PUBLIC, { auth: { persistSession: false, storageKey: Math.random().toString() } })
 let n = 0
-const ok = (what) => { n++; console.log(`  ok  ${what}`) }
+const ok = (what) => { n++; process.stdout.write(`  ok  ${what}\n`) }
 const call = async (c, name, args) => { const { data, error } = await c.rpc(name, args); if (error) throw new Error(error.message); return data }
 const refuses = async (work, why, what) => { await assert.rejects(work, (e) => (assert.match(String(e.message), why), true), what); ok(what) }
 const entry = (part, id = `${run}-${++entry.n}`) => ({ id, by: 'Somebody else', at: Date.now(), label: 'Test', moves: [], transfers: [], ...part })
@@ -173,5 +173,5 @@ assert.equal(await call(sup, 'get_book'), null); await refuses(() => save(sup, [
 const second = await call(owner, 'create_invite', { p_name: 'Sunita', p_role: 'manager' })
 await call(sup, 'accept_invite', { p_code: second }); assert.equal((await call(sup, 'get_book')).records.cash.bank, next.records.cash.bank); ok('and can be added back with a new code, as a manager who sees the money')
 
-console.log(`\n${n} checks passed`)
+process.stdout.write(`\n${n} checks passed\n`)
 process.exit(0)

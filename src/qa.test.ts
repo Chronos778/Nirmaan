@@ -201,3 +201,15 @@ test('QA: records with a site not named after a station, or a plan already at 10
     expect(ops.site(state, base.id).stop).toBe(base.stop)
   } finally { SITES.length = at }
 })
+
+test('QA: worker phone edits and bulk call-absent replies persist cleanly through settle', () => {
+  const id = wid('Ramesh Yadav')
+  const edited = entry(ops.withWorkerEdit([], id, { phone: '+91 98765 43210' }).at(-1)!, 1)
+  const badPhone = entry(ops.withWorkerEdit([], id, { phone: 'not-a-phone!' }).at(-1)!, 2)
+  const absent = entry(ops.withCallAbsent([edited], [id, wid('Santosh Gupta')]).at(-1)!, 3)
+  const settled = settle([edited, badPhone, absent])
+  expect(ops.person(settled, id).phone).toBe('+91 98765 43210')
+  expect(settled.find((a) => a.id === badPhone.id)?.lost).toBeTruthy()
+  expect(ops.statusOf(settled, ops.person(settled, id))).toBe('absent')
+  expect(ops.statusOf(settled, ops.person(settled, wid('Santosh Gupta')))).toBe('absent')
+})

@@ -88,7 +88,7 @@ export function Sites() {
                     <span className="sitechips">
                       <em className={crewShort ? 'bad' : ''}>{crewNeed ? `${crewIn}/${crewNeed}` : crewIn} {say('crew', 'कामगार', 'मज़दूर')}</em>
                       <em className={(f.late ?? 0) > 0 ? 'bad' : 'ok'}>
-                        {f.finished ? t('Done') : !f.likely ? say("Not started", 'सुरू नाही', 'शुरू नहीं') : f.late! > 0 ? say(`${f.late} days late`, `${f.late} दिवस उशीर`, `${f.late} दिन देरी`) : t('OnTrack')}
+                        {s.handedOver ? (f.late! < 0 ? say(`Handed over ${-f.late!} days early`, `${-f.late!} दिवस लवकर ताबा`, `${-f.late!} दिन पहले सौंपा`) : say('Handed over', 'ताबा दिला', 'सौंप दिया')) : f.finished ? t('Done') : !f.likely ? say("Not started", 'सुरू नाही', 'शुरू नहीं') : f.late! > 0 ? say(`${f.late} days late`, `${f.late} दिवस उशीर`, `${f.late} दिन देरी`) : t('OnTrack')}
                       </em>
                       {money && over && <em className="bad">{ops.crore(p.overBudget)} {say('over', 'जास्त', 'ज़्यादा')}</em>}
                     </span>

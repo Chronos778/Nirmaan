@@ -27,7 +27,7 @@ export function calendar(state: ops.State): CalEvent[] {
     for (const [date, what] of s.stages) out.push({ key: `${s.id}${date}`, date, kind: 'stage', title: what, sub: s.name, site: s.id })
     const f = ops.finishDate(state, s.id)
     out.push({
-      key: `${s.id}-finish`, date: f.planned, kind: 'finish', title: `${s.name} handover`, site: s.id,
+      key: `${s.id}-finish`, date: s.handedOver || f.planned, kind: 'finish', title: s.handedOver ? `${s.name} handed over` : `${s.name} handover`, site: s.id,
       sub: f.finished ? 'Finished' : f.late === null ? s.project : f.late > 0 ? `${s.project}. Heading for ${shortDate(f.likely!, true)}` : `${s.project}. On time`,
     })
     if (f.likely && f.late! > 0) out.push({ key: `${s.id}-late`, date: f.likely, kind: 'late', title: `${s.name} likely to finish`, sub: `${f.late} days after handover date`, site: s.id })

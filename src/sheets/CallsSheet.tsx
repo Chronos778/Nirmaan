@@ -3,6 +3,7 @@ import { TODAY, type SiteId } from '../data'
 import { callList, gaps, pretend, whichDay, type Answer, type Call, type Told } from '../calls'
 import { useLang, type Lang } from '../i18n'
 import { Icon } from '../Icon'
+import * as ops from '../ops'
 import { Face } from '../SitePhotos'
 import { cap, Pick, useApp } from '../shared'
 import { people, say, tradeWord } from '../words'
@@ -13,8 +14,21 @@ const CALLER = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://
 type Real = { phones: number[]; calls: Record<number, Told> }
 const NONE: Real = { phones: [], calls: {} }
 
-/** Practice answers, kept while the app is open. Each one shows from its own moment, like calls being picked up. */
-let practice: { day: string; calls: Record<number, Told & { at: number }> } = { day: '', calls: {} }
+type SavedCalls = { day: string; calls: Record<number, Told & { at: number }> }
+const storeKey = (companyId: string) => `nirmaan-calls-${companyId}-${TODAY}`
+const loadSaved = (companyId: string): SavedCalls => {
+  try {
+    const raw = localStorage.getItem(storeKey(companyId))
+    if (raw) {
+      const parsed = JSON.parse(raw) as SavedCalls
+      if (parsed?.day === TODAY && parsed.calls && typeof parsed.calls === 'object') return parsed
+    }
+  } catch { /* private window or corrupt entry */ }
+  return { day: TODAY, calls: {} }
+}
+const persistSaved = (companyId: string, saved: SavedCalls) => {
+  try { localStorage.setItem(storeKey(companyId), JSON.stringify(saved)) } catch { /* quota or private window */ }
+}
 
 const label = (a: Answer | undefined, off: boolean) => !a ? say('Not called', 'फोन केला नाही', 'कॉल नहीं हुआ') : ({
   calling: say('Calling…', 'फोन सुरू…', 'कॉल जारी…'),
@@ -25,21 +39,21 @@ const label = (a: Answer | undefined, off: boolean) => !a ? say('Not called', '�
 })[a]
 
 export function CallsSheet() {
-  const { state, company } = useApp()
+  const { state, act, company } = useApp()
   const shown = useLang()
   const [lang, setLang] = useState<Lang>(shown === 'en' ? 'hi' : shown)
   const [hour, setHour] = useState<'7' | '8' | '9'>('8')
   const [opened, setOpened] = useState<SiteId | null>(null)
   const [real, setReal] = useState<Real>(NONE)
+  const [saved, setSaved] = useState<SavedCalls>(() => loadSaved(company.id))
   const [failed, setFailed] = useState(false)
   const [now, setNow] = useState(Date.now)
 
   const list = callList(state, lang, Number(hour), company.name)
-  if (practice.day !== TODAY) practice = { day: TODAY, calls: {} }
   const isReal = (id: number) => real.phones.includes(id)
   const told = (c: Call): Told | undefined => {
-    if (isReal(c.worker.id)) return real.calls[c.worker.id]
-    const p = practice.calls[c.worker.id]
+    if (isReal(c.worker.id) && real.calls[c.worker.id]) return real.calls[c.worker.id]
+    const p = saved.calls[c.worker.id]
     return p && { told: p.told, answer: p.at > now ? 'calling' : p.answer }
   }
   /** A call that said another place or time doesn't count any more. */
@@ -49,11 +63,32 @@ export function CallsSheet() {
   useEffect(() => {
     if (!CALLER) return
     let on = true
-    const ask = () => fetch(CALLER).then((r) => r.json()).then((r) => { if (on) setReal(r) }, () => { if (on) setReal(NONE) })
+    const ask = () => fetch(CALLER).then((r) => r.json()).then((r: Real) => {
+      if (!on) return
+      setReal(r)
+      // Cache confirmed real call replies so they remain visible after a reload or server restart.
+      if (r?.calls && Object.keys(r.calls).length) {
+        setSaved((prev) => {
+          const nextCalls = { ...prev.calls }
+          let changed = false
+          for (const [k, v] of Object.entries(r.calls)) {
+            const id = Number(k)
+            if (v && v.answer !== 'calling' && (nextCalls[id]?.told !== v.told || nextCalls[id]?.answer !== v.answer)) {
+              nextCalls[id] = { ...v, at: 0 }
+              changed = true
+            }
+          }
+          if (!changed) return prev
+          const next = { day: TODAY, calls: nextCalls }
+          persistSaved(company.id, next)
+          return next
+        })
+      }
+    }, () => { if (on) setReal(NONE) })
     ask()
     const timer = setInterval(ask, 2000)
     return () => { on = false; clearInterval(timer) }
-  }, [])
+  }, [company.id])
   useEffect(() => {
     if (!waiting) return
     const timer = setInterval(() => setNow(Date.now()), 250)
@@ -65,11 +100,15 @@ export function CallsSheet() {
   const ringing = due.filter((c) => isReal(c.worker.id))
   const call = async () => {
     const start = Date.now()
+    const nextCalls = { ...saved.calls }
     due.filter((c) => !isReal(c.worker.id)).forEach((c, i) => {
       // Someone who missed the first call picks up the second, so practice shows that too.
-      const p = practice.calls[c.worker.id]?.told === c.told ? 'coming' : pretend(c.worker.id)
-      practice.calls[c.worker.id] = { told: c.told, answer: c.off && p === 'cannot' ? 'coming' : p, at: start + 1200 + i * 60 }
+      const p = saved.calls[c.worker.id]?.told === c.told ? 'coming' : pretend(c.worker.id)
+      nextCalls[c.worker.id] = { told: c.told, answer: c.off && p === 'cannot' ? 'coming' : p, at: start + 1200 + i * 60 }
     })
+    const nextSaved = { day: TODAY, calls: nextCalls }
+    setSaved(nextSaved)
+    persistSaved(company.id, nextSaved)
     setNow(start)
     setFailed(false)
     if (!CALLER || !ringing.length) return
@@ -84,6 +123,7 @@ export function CallsSheet() {
   }
 
   const has = (...want: Answer[]) => list.filter((c) => { const a = answer(c); return a && want.includes(a) })
+  const absentToMark = has('cannot').filter((c) => ops.isIn(state, c.worker)).map((c) => c.worker.id)
   const short = gaps(state, new Set(has('cannot').map((c) => c.worker.id)))
   const day = whichDay(shown)
   const example = ringing[0] ?? list[0]
@@ -120,6 +160,11 @@ export function CallsSheet() {
         <div><dt>{say("Can't come", 'येऊ शकत नाही', 'नहीं आ सकते')}</dt><dd>{has('cannot').length}</dd></div>
         <div><dt>{say('No answer', 'उत्तर नाही', 'जवाब नहीं')}</dt><dd>{has('missed', 'silent').length}</dd></div>
       </dl>}
+      {absentToMark.length > 0 && (
+        <button className="btn quiet" onClick={() => act(ops.withCallAbsent(state, absentToMark))}>
+          {say(`Mark ${absentToMark.length} who can't come absent today`, `येऊ न शकणाऱ्या ${absentToMark.length} जणांना आज गैरहजर नोंदवा`, `नहीं आने वाले ${absentToMark.length} लोगों को आज गैरहाज़िर दर्ज करें`)}
+        </button>
+      )}
       {short.length > 0 && <section className="callgaps" aria-live="polite">
         <h3>{say(`Short ${day}`, `${day} कमी`, `${day} कमी`)}</h3>
         <ul>{short.map((g) => (
@@ -151,7 +196,7 @@ export function CallsSheet() {
                 return (
                   <li key={c.worker.id}>
                     <Face worker={c.worker} trade={c.worker.trade} />
-                    <span className="callee"><b>{c.worker.name}</b><small>{cap(tradeWord(c.worker.trade))}{isReal(c.worker.id) ? ` · ${say('real call', 'खरा फोन', 'असली कॉल')}` : ''}</small></span>
+                    <span className="callee"><b>{c.worker.name}</b><small>{cap(tradeWord(c.worker.trade))}{c.worker.phone ? ` · ${c.worker.phone}` : ''}{isReal(c.worker.id) ? ` · ${say('real call', 'खरा फोन', 'असली कॉल')}` : ''}</small></span>
                     <span className={`said ${a ?? ''}`}>{!a && t ? say('Plan changed, call again', 'बदल झाला, पुन्हा फोन करा', 'बदलाव हुआ, फिर कॉल करें') : label(a, c.off)}</span>
                   </li>
                 )

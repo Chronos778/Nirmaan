@@ -182,3 +182,5 @@
 .ledger .line small { display: block; color: var(--ink-2); }
 .ledger .line b { white-space: nowrap; }
 .spentsum { display: block; font-size: var(--t1); color: var(--ink-2); }
+
+.handover-done { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }

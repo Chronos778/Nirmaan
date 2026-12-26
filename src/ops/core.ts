@@ -44,7 +44,7 @@ export interface Action {
   hired?: Worker[]
   opened?: Site
   /** The office corrects a site. `need` replaces the planned crew, including changes made earlier today. */
-  editSite?: { id: SiteId; name?: string; project?: string; finish?: string; budget?: number; need?: Record<Trade, number> }
+  editSite?: { id: SiteId; name?: string; project?: string; finish?: string; budget?: number; need?: Record<Trade, number>; handedOver?: string }
   /** A site taken off the books. Its name is still found for what was recorded before. */
   closed?: { site: SiteId }
   editWorker?: { id: number; name?: string; trade?: Trade; phone?: string }
@@ -112,6 +112,8 @@ const open: (state: State) => readonly Site[] = once((state) => {
 })
 /** The sites in use. */
 export const sites: (state: State) => readonly Site[] = once((state) => open(state).filter((s) => !s.hidden))
+/** The sites still being built, where people can be sent. */
+export const working = (state: State) => sites(state).filter((s) => !s.handedOver)
 /** A site a change may name, including one this person is only told the name of. */
 export const isSite = (state: State, id: SiteId) => open(state).some((s) => s.id === id)
 export const site = (state: State, id: SiteId): Site => allSites(state).find((s) => s.id === id)!

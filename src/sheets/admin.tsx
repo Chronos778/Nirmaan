@@ -69,7 +69,8 @@ export function EditWorker({ id }: { id: number }) {
     <>
       <h2>{say(`Edit ${w.name}`, `${w.name} बदला`, `${w.name} बदलें`)}</h2>
       <label className="field"><span>{say('Name', 'नाव', 'नाम')}</span><input id="edit-worker-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
-      <label className="field"><span>{say('Phone number', 'फोन नंबर', 'फ़ोन नंबर')}</span><input id="edit-worker-phone" type="tel" inputMode="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="off" /></label>
+      <label className="field"><span>{say('Phone number (optional)', 'फोन नंबर (ऐच्छिक)', 'फ़ोन नंबर (वैकल्पिक)')}</span><input id="edit-worker-phone" type="tel" inputMode="tel" value={phone} maxLength={20} placeholder="+91 98765 43210" onChange={(e) => setPhone(e.target.value)} autoComplete="off" /></label>
+      {badPhone && <p className="bad">{say('Enter a valid phone number (7–20 digits).', 'वैध फोन नंबर भरा.', 'सही फ़ोन नंबर भरें।')}</p>}
       <TradePick value={trade} set={setTrade} />
       <button className="btn go" disabled={!ok} onClick={() => act(ops.withWorkerEdit(state, id, change))}>{ok ? say('Save changes', 'बदल जतन करा', 'बदलाव सहेजें') : badPhone ? say('Check the phone number', 'फोन नंबर तपासा', 'फ़ोन नंबर जाँचें') : say('No change yet', 'अजून बदल नाही', 'अभी कोई बदलाव नहीं')}</button>
       <button className={`textbtn lone danger ${sure ? 'sure' : ''}`} onClick={() => (sure ? act(ops.withWorkerRemoved(state, id)) : setSure(true))}>

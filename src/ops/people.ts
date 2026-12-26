@@ -1,6 +1,6 @@
 // Worker location, attendance (full/half/absent + OT), crew allocations, and reassignment suggestions.
 import { NOW, RULES, STAKES, TRADES, WORKERS, type PlaceId, type SiteId, type Trade, type Worker } from '../data'
-import { add, listOf, once, SAME_DAY, site, travelMin, type AttendanceStatus, type Mark, type Move, type State } from './core'
+import { add, listOf, once, SAME_DAY, site, travelMin, type AttendanceStatus, type Mark, type Move, type State, sites } from './core'
 import { dayFactor, otPay, ratesOf } from './finance'
 
 // People
@@ -13,7 +13,8 @@ export const everyone: (state: State) => readonly Worker[] = once((state) => {
   const gone = new Set(state.flatMap((a) => a.removed?.workerId ?? []))
   return allWorkers(state).filter((w) => !gone.has(w.id))
 })
-const closedSites = once((state) => new Set<PlaceId>(state.flatMap((a) => a.closed?.site ?? [])))
+/** Removed or handed over: whoever was there is back at the camp. */
+const closedSites = once((state) => new Set<PlaceId>([...state.flatMap((a) => a.closed?.site ?? []), ...sites(state).filter((s) => s.handedOver).map((s) => s.id)]))
 /** Each worker's last move and last attendance mark today. */
 const latest = once((state) => {
   const moves = new Map<number, Move>(), marks = new Map<number, Mark>()

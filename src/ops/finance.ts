@@ -61,6 +61,7 @@ export function project(state: State, id: SiteId) {
 export function finishDate(state: State, id: SiteId) {
   const s = site(state, id)
   const { done } = project(state, id)
+  if (s.handedOver) return { planned: s.finish, likely: s.handedOver, late: daysBetween(s.finish, s.handedOver), finished: true }
   const left = daysBetween(TODAY, s.finish)
   // Past the handover date the plan says nothing about pace, so count from the day work started.
   const elapsed = left > 0 && s.planned < 100 ? (left / (100 - s.planned)) * s.planned : s.started ? daysBetween(s.started, TODAY) : 0

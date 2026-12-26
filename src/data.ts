@@ -104,6 +104,8 @@ export interface Site {
   stock: Partial<Record<Item, Stock>>
   /** A supervisor is told only the name of a site that isn't theirs. It never shows in any list. */
   hidden?: boolean
+  /** The day the finished building was given to the client. Its people are free from then. */
+  handedOver?: string
 }
 
 /** Workers with no site today stay here. */
@@ -121,9 +123,10 @@ export interface Past { name: string; kind: Site['kind']; from: string; to: stri
 export interface Worker {
   id: number
   name: string
+  /** Optional phone number for evening calls and direct dialling. */
+  phone?: string
   trade: Trade
   also?: Trade
-  phone?: string
   place: PlaceId
   present: boolean
   daysThisWeek: number

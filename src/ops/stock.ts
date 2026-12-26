@@ -1,5 +1,5 @@
 // Material inventory runways, inter-site transfers, deliveries, and daily site report mutators.
-import { ITEM_NAME, RULES, TRADE_NAME, type Item, type PlaceId, type Site, type SiteId, type Spot, type Trade, type Worker } from '../data'
+import { ITEM_NAME, RULES, TRADE_NAME, type Item, type PlaceId, type Site, type SiteId, type Spot, type Trade, type Worker, TODAY } from '../data'
 import { shortDate } from '../dates'
 import { type Action, add, count, dateLabel, newId, qty, rupees, SAME_DAY, site, sites, travelMin, workday, type AttendanceStatus, type Mark, type State } from './core'
 import { everyone, hasReported, otOf, person, statusOf, stopped, whereIs } from './people'
@@ -89,6 +89,14 @@ export const withMarkDetail = (state: State, id: number, status: AttendanceStatu
   const desc = status === 'half' ? 'half day' : status === 'full' ? 'full day' : 'absent'
   return add(state, `${person(state, id).name} marked ${desc}${ot ? ` + ${ot}h OT` : ''}`, { marks: [{ workerId: id, present: status !== 'absent', status, otHours: ot }] })
 }
+/** Marks multiple workers absent at once, e.g. from evening call replies. */
+export const withCallAbsent = (state: State, ids: number[]) => {
+  const unique = [...new Set(ids)]
+  if (!unique.length) return state
+  return add(state, `${unique.length} ${unique.length === 1 ? 'worker' : 'workers'} marked absent (call reply)`, {
+    marks: unique.map((workerId) => ({ workerId, present: false, status: 'absent' as const, otHours: 0 })),
+  })
+}
 export const withNeed = (state: State, id: SiteId, trade: Trade, more: number) =>
   add(state, `${site(state, id).name} needs ${count(Math.abs(more), trade).replace(' ', more > 0 ? ' more ' : ' fewer ')}`, { need: { site: id, trade, more } })
 const dayCount = (n: number) => `${Math.abs(n)} day${Math.abs(n) === 1 ? '' : 's'}`
@@ -121,6 +129,11 @@ export function withSite(state: State, s: Pick<Site, 'name' | 'kind' | 'project'
 }
 export const withSiteEdit = (state: State, id: SiteId, change: Omit<NonNullable<Action['editSite']>, 'id'>) =>
   add(state, `${change.name ?? site(state, id).name}: details changed`, { editSite: { id, ...change } })
+/** A finished site given to the client, early or not. Nothing more is needed there and its people are free. */
+export const withHandover = (state: State, id: SiteId) =>
+  add(state, `${site(state, id).name} handed over`, { editSite: { id, handedOver: TODAY, need: { mason: 0, bar: 0, carpenter: 0, electrician: 0, plumber: 0, helper: 0 } } })
+export const withReopened = (state: State, id: SiteId) =>
+  add(state, `${site(state, id).name} reopened`, { editSite: { id, handedOver: '' } })
 export const withSiteClosed = (state: State, id: SiteId) =>
   add(state, `${site(state, id).name} removed`, { closed: { site: id } })
 export const withWorkerEdit = (state: State, id: number, change: { name?: string; trade?: Trade; phone?: string }) =>

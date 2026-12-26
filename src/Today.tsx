@@ -20,7 +20,7 @@ export function todoList(state: ops.State, only?: SiteId[]): Todo[] {
   // A company without workers has nobody to send: one line for each site says to add them.
   const nobody = !only && !ops.everyone(state).length
   const raw = nobody ? every.filter((d) => d.kind !== 'gap') : every
-  const hire: Todo[] = !nobody ? [] : ops.sites(state).flatMap((s) => {
+  const hire: Todo[] = !nobody ? [] : ops.working(state).flatMap((s) => {
     const gaps = every.flatMap((d) => (d.kind === 'gap' && d.site === s.id ? [d] : []))
     const n = gaps.reduce((sum, d) => sum + d.short, 0)
     return n ? [{ key: `${s.id}-hire`, tone: 'people' as const, flag: s.name, big: say(`${n} needed`, `${n} हवेत`, `${n} चाहिए`), text: say(n === 1 ? 'Worker' : 'Workers', 'कामगार', 'मज़दूर'), sub: gaps.map((d) => crew(d.short, d.trade)).join(', '), art: <WorkerArt trade={gaps[0].trade} />, to: { kind: 'hire', site: s.id } as Sheet, act: say('Add workers', 'कामगार जोडा', 'मज़दूर जोड़ें') }] : []
@@ -31,7 +31,7 @@ export function todoList(state: ops.State, only?: SiteId[]): Todo[] {
     if (d.kind === 'gap') return { key: d.site + d.trade, tone: 'people', flag: s.name, big: `${d.short} ${say("short", 'कमी', 'कम')}`, text: cap(tradeWord(d.trade, d.short !== 1)), sub: s.today, art: <WorkerArt trade={d.trade} />, to: { kind: 'place', place: d.site }, act: say('Send people', 'माणसे पाठवा', 'लोग भेजें') }
     return { key: d.site + d.item, tone: 'stock', flag: s.name, big: d.item === 'blocks' ? d.short.toLocaleString('en-IN') : amountOf(d.short, d.item), text: `${itemWord(d.item)} ${say("short", 'कमी', 'कम')}`, sub: `${say("Truck", 'गाडी', 'गाड़ी')} ${cap(dayWord(ops.stockAt(state, d.site, d.item)!.truck))}`, art: <ItemArt item={d.item} />, to: { kind: 'stock', site: d.site, item: d.item }, act: say('Sort out', 'सोडवा', 'ठीक करें') }
   })
-  const unsent: Todo[] = ops.sites(state).filter((s) => (!only || only.includes(s.id)) && !ops.hasReported(state, s.id)).map((s) => ({
+  const unsent: Todo[] = ops.working(state).filter((s) => (!only || only.includes(s.id)) && !ops.hasReported(state, s.id)).map((s) => ({
     key: `${s.id}-roll`, tone: 'roll', flag: s.name, big: `${ops.everyone(state).filter((w) => ops.whereIs(state, w) === s.id).length} ${say("to mark", 'बाकी', 'बाकी')}`, text: say("Attendance", 'हजेरी', 'हाज़िरी'), sub: say("Not sent yet", 'अजून आली नाही', 'अभी नहीं आई'), art: <ClipboardArt />, to: { kind: 'attendance', site: s.id }, act: say('Mark', 'लावा', 'लगाएं'),
   }))
   return [...hire, ...list, ...unsent]

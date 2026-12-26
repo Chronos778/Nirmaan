@@ -60,7 +60,8 @@
 .tile.cash { background: #d6eddd; color: #185236; }
 .tile.cash .art { right: 4px; bottom: 4px; width: 60px; height: 48px; }
 .tile.site { background: var(--surface-3); color: var(--ink); }
-.tile.site .art { right: 8px; bottom: 8px; width: 72px; height: 50px; }
+/* A photo hides what is under it, so it gets only the room below the words. */
+.tile.site .art { right: 8px; top: 72px; bottom: 6px; width: 72px; height: auto; }
 .tile.site .scene { height: 100%; aspect-ratio: auto; border-radius: 10px; }
 /* The costliest problem is the loud one. */
 .tile.loud { background: var(--alert); color: var(--on-dark); }

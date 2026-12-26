@@ -42,8 +42,10 @@ function init() {
       }
   try { writeFileSync(file, JSON.stringify(config, null, 2) + '\n', { flag: 'wx', mode: 0o600 }) }
   catch (e) { if (e.code !== 'EEXIST') throw e }
-  console.log('Fill in the private settings at ' + file)
+  log('Fill in the private settings at ' + file)
 }
+
+const log = (msg) => process.stdout.write(msg + '\n')
 
 async function makeBot(config, options, demo) {
   if (demo) return createPracticeBot(options)
@@ -75,7 +77,7 @@ async function start() {
       server.close()
       throw new Error('Could not start OpenWA. Is it running? ' + e.message)
     }
-    console.log('WhatsApp bot is ready. Link the spare number at ' + LOCAL + '/link. ' + (demo ? 'Only sample records, discarded on restart.' : 'It changes the live records.'))
+    log('WhatsApp bot is ready. Link the spare number at ' + LOCAL + '/link. ' + (demo ? 'Only sample records, discarded on restart.' : 'It changes the live records.'))
     return
   }
   if (smsMode) {
@@ -89,7 +91,7 @@ async function start() {
       server.close()
       throw new Error('Could not reach the phone\'s SMS gateway. ' + e.message)
     }
-    console.log('SMS bot is ready on port 8788. ' + (demo ? 'Only sample records, discarded on restart.' : 'It changes the live records.'))
+    log('SMS bot is ready on port 8788. ' + (demo ? 'Only sample records, discarded on restart.' : 'It changes the live records.'))
     return
   }
   if (twilioMode) {
@@ -101,13 +103,13 @@ async function start() {
       budget,
       send: async (msg, text) => {
         replies.set(msg.id, text)
-        console.log('Twilio TwiML reply ready (' + text.length + ' chars)')
+        log('Twilio TwiML reply ready (' + text.length + ' chars)')
       },
     }
     let onMessage
     if (demo) {
       onMessage = await createPracticeBot(options)
-      console.log('Twilio WhatsApp demo. Only sample records, discarded on restart.')
+      log('Twilio WhatsApp demo. Only sample records, discarded on restart.')
     } else {
       let app
       try { app = await connectApp(config); await app.snapshot() } catch {
@@ -132,22 +134,22 @@ async function start() {
       process.exitCode = 1
     })
     server.listen(8787, '127.0.0.1', () => {
-      console.log('Twilio WhatsApp is listening at http://127.0.0.1:8787/webhook. Only expose this port.')
+      log('Twilio WhatsApp is listening at http://127.0.0.1:8787/webhook. Only expose this port.')
     })
     return
   }
   let budget, onMessage
   if (process.argv.includes('--listen-only')) {
     // Test Meta's connection before any test recipient has been authorised.
-    onMessage = () => console.log('Verified an inbound test message. Replies and changes are disabled.')
-    console.log('Listen only. No app records, recipients or outbound messaging.')
+    onMessage = () => log('Verified an inbound test message. Replies and changes are disabled.')
+    log('Listen only. No app records, recipients or outbound messaging.')
   } else {
     checkConfig(config, { demo })
     budget = openBudget(join(directory, config.phoneId + '.sqlite'), config.replyLimit)
     const options = { contacts: config.contacts, budget, send: textSender(config) }
     if (demo) {
       onMessage = await createPracticeBot(options)
-      console.log('WhatsApp demo. Only sample records, discarded on restart.')
+      log('WhatsApp demo. Only sample records, discarded on restart.')
     } else {
       let app
       try { app = await connectApp(config); await app.snapshot() } catch {
@@ -158,7 +160,7 @@ async function start() {
   }
   const onStatus = (st) => {
     const errors = Array.isArray(st.errors) ? st.errors.map(e => `${e?.code ?? '?'} ${e?.title ?? ''}`.trim()).join('; ') : ''
-    console.log('WhatsApp delivery status:', st.status + (errors ? ' · ' + errors : ''))
+    log('WhatsApp delivery status: ' + st.status + (errors ? ' · ' + errors : ''))
   }
   const server = createServer(createWebhook({ ...config, onMessage, onStatus }))
   server.once('error', () => {
@@ -167,7 +169,7 @@ async function start() {
     process.exitCode = 1
   })
   server.listen(8787, '127.0.0.1', () => {
-    console.log('WhatsApp is listening at http://127.0.0.1:8787/webhook. Only expose this port.')
+    log('WhatsApp is listening at http://127.0.0.1:8787/webhook. Only expose this port.')
   })
 }
 

@@ -29,6 +29,7 @@ const rupees = num(0, 1e10), qty = num(0, 1e6), days = num(-60, 60)
 const never: Check = (v) => v === undefined
 const stock = maybe(shape({ have: qty, perDay: num(1, 1e6), days: num(0, 60) }))
 
+const phone: Check = (v) => typeof v === 'string' && v.length <= 20 && /^[+\d\s()-]*$/.test(v)
 const status = maybe(oneOf(['full', 'half', 'absent']))
 const valid = shape({
   label: text,
@@ -55,10 +56,11 @@ const valid = shape({
   hired: maybe(each(shape({ id: num(1, Number.MAX_SAFE_INTEGER), name: text, trade, place, present: yesNo, daysThisWeek: num(0, 7), phone: maybe(text), past: never }))),
   editSite: maybe(shape({
     id: site, name: maybe(text), project: maybe(text), finish: maybe((v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && v <= lastDate()),
+    handedOver: maybe((v) => v === '' || (typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v))),
     budget: maybe(num(1, 1e12)), need: maybe(shape(Object.fromEntries(TRADES.map((t) => [t, num(0, 500)])))),
   })),
   closed: maybe(shape({ site })),
-  editWorker: maybe(shape({ id: workerId, name: maybe(text), trade: maybe(trade), phone: maybe(text) })),
+  editWorker: maybe(shape({ id: workerId, name: maybe(text), trade: maybe(trade), phone: maybe(phone) })),
   material: maybe(shape({ id: (v) => /^m\d+$/.test(v), name: text, unit: text, removed: maybe(yesNo) })),
   contact: maybe(shape({ id: (v) => /^c\d+$/.test(v), name: text, phone: text, kind: oneOf(['supplier', 'trade']), items: maybe(each(text)), work: maybe(text), removed: maybe(yesNo) })),
   removed: maybe(shape({ workerId })),

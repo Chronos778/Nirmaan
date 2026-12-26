@@ -1,7 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { checkContacts } from './bot.js'
 
-// Talks to github.com/capcom6/android-sms-gateway, an app that lets an Android phone send and receive texts for us.
+// Talks to SMS Gateway for Android, an app that lets an Android phone send and receive texts for us.
 const CLOUD = 'https://api.sms-gate.app/3rdparty/v1'
 const CABLE = /^http:\/\/127\.0\.0\.1:\d+$/
 const LAN = /^http:\/\/(10|192\.168|172\.(1[6-9]|2\d|3[01]))\.[\d.]+(:\d+)?$/

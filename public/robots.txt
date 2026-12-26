@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://nirmaan-ops.vercel.app/sitemap.xml
+Sitemap: https://nirmaan-green-delta.vercel.app/sitemap.xml
