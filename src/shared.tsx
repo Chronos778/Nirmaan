@@ -24,6 +24,8 @@ export type Sheet =
   | { kind: 'start' }
   | { kind: 'spot'; site: SiteId }
   | { kind: 'hire'; site?: SiteId; trade?: Trade }
+  | { kind: 'import' }
+  | { kind: 'register' }
   | { kind: 'who' }
   | { kind: 'report' }
   | { kind: 'cash' }

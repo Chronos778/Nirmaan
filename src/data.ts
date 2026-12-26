@@ -123,6 +123,10 @@ export interface Past { name: string; kind: Site['kind']; from: string; to: stri
 export interface Worker {
   id: number
   name: string
+  /** This person's own day rate. Without one, the rate for their trade. */
+  rate?: number
+  /** Money given ahead of wages and not yet taken back out of them. */
+  advance?: number
   /** Optional phone number for evening calls and direct dialling. */
   phone?: string
   trade: Trade
@@ -146,6 +150,10 @@ export interface Note { date: string; title: string; site?: SiteId }
 /** What happens if a trade stays short. Anything not listed gets a general line. */
 export type Stakes = Record<string, { by: number; risk: string; cost: number }>
 
+/** Travel pay for a short and a longer trip, and one tempo trip for material. */
+export interface Costs { travelShort: number; travelLong: number; tempoTrip: number }
+/** Who was where on a day that has closed. Filed in its own table by the server, not kept in the records. */
+export interface DayRoll { day: string; rows: { id: string; name: string; trade: Trade; site: string; status: 'full' | 'half' | 'absent'; ot: number }[] }
 /** One payment or receipt on a closed day. Money out is below zero. */
 export interface LedgerRow { date: string; what: string; amount: number; site?: string; by?: string }
 export interface Dataset {
@@ -162,6 +170,8 @@ export interface Dataset {
   materials?: Material[]
   contacts?: Contact[]
   ledger?: LedgerRow[]
+  costs?: Partial<Costs>
+  roll?: DayRoll[]
 }
 
 // The company's records. These names always point at what was loaded last.
@@ -169,6 +179,7 @@ export interface Dataset {
 export let MATERIALS: Material[] = []
 export let CONTACTS: Contact[] = []
 export let LEDGER: LedgerRow[] = []
+export let COSTS: Partial<Costs> = {}
 export let SITES: Site[] = []
 export let WORKERS: Worker[] = []
 export let CASH: Dataset['cash'] = { bank: 0, coming: [] }
@@ -190,7 +201,7 @@ export function clockNow() {
 export function load(pack: Dataset) {
   SITES = pack.sites; WORKERS = pack.workers; CASH = pack.cash; NOTES = pack.notes ?? []; STAKES = pack.stakes ?? {}
   DATASET_NAME = pack.name ?? ''
-  MATERIALS = pack.materials ?? []; CONTACTS = pack.contacts ?? []; LEDGER = pack.ledger ?? []
+  MATERIALS = pack.materials ?? []; CONTACTS = pack.contacts ?? []; LEDGER = pack.ledger ?? []; COSTS = pack.costs ?? {}
   MATERIALS.forEach(nameMaterial)
   DAY_RATE = { ...USUAL_RATE, ...pack.rates }
   TODAY = pack.today!; NOW = pack.now ?? clockNow()

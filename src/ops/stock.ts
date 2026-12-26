@@ -1,9 +1,9 @@
 // Material inventory runways, inter-site transfers, deliveries, and daily site report mutators.
-import { ITEM_NAME, RULES, TRADE_NAME, type Item, type PlaceId, type Site, type SiteId, type Spot, type Trade, type Worker, TODAY } from '../data'
+import { ITEM_NAME, TRADE_NAME, type Item, type PlaceId, type Site, type SiteId, type Spot, type Trade, type Worker, TODAY } from '../data'
 import { shortDate } from '../dates'
 import { type Action, add, count, dateLabel, newId, qty, rupees, SAME_DAY, site, sites, travelMin, workday, type AttendanceStatus, type Mark, type State } from './core'
 import { everyone, hasReported, otOf, person, statusOf, stopped, whereIs } from './people'
-import { payments } from './finance'
+import { payments, costsOf } from './finance'
 
 // Stock
 
@@ -57,7 +57,7 @@ export function stockSource(state: State, to: SiteId, item: Item) {
 
 const load = (n: number, item: Item) => `${qty(n, item)}${item === 'blocks' ? '' : ` of ${ITEM_NAME[item].toLowerCase()}`}`
 export const withStock = (state: State, from: SiteId, to: SiteId, item: Item, n: number) =>
-  add(state, `${load(n, item)} to ${site(state, to).name}`, { transfers: [{ item, from, to, qty: n, cost: RULES.tempoTrip }] })
+  add(state, `${load(n, item)} to ${site(state, to).name}`, { transfers: [{ item, from, to, qty: n, cost: costsOf(state).tempoTrip }] })
 /** New material at a site. What was paid for it on the spot leaves the bank today. */
 export const withBought = (state: State, id: SiteId, item: Item, n: number, amount: number, plan?: { perDay: number; days: number }) =>
   add(state, `${load(n, item)} arrived at ${site(state, id).name}`,
@@ -136,7 +136,7 @@ export const withReopened = (state: State, id: SiteId) =>
   add(state, `${site(state, id).name} reopened`, { editSite: { id, handedOver: '' } })
 export const withSiteClosed = (state: State, id: SiteId) =>
   add(state, `${site(state, id).name} removed`, { closed: { site: id } })
-export const withWorkerEdit = (state: State, id: number, change: { name?: string; trade?: Trade; phone?: string }) =>
+export const withWorkerEdit = (state: State, id: number, change: { name?: string; trade?: Trade; phone?: string; rate?: number }) =>
   add(state, `${change.name ?? person(state, id).name}: details changed`, { editWorker: { id, ...change } })
 export const withWorkerRemoved = (state: State, id: number) =>
   add(state, `${person(state, id).name} removed`, { removed: { workerId: id } })
@@ -152,5 +152,10 @@ export const withWork = (state: State, id: SiteId, text: string) =>
   add(state, `${site(state, id).name}: ${text}`, { work: { site: id, text } })
 export const withLeft = (state: State, id: number) =>
   add(state, `${person(state, id).name} is leaving`, { left: { workerId: id } })
+/** Many people from one file, as one change with one undo. Ids are spread so none clash. */
+export const withImport = (state: State, list: Pick<Worker, 'name' | 'trade' | 'place' | 'phone' | 'rate'>[]): State => {
+  const base = Date.now() * 1000
+  return add(state, `${list.length} ${list.length === 1 ? 'worker' : 'workers'} imported`, { hired: list.map((w, i) => ({ ...w, id: base + i, present: true, daysThisWeek: 1 })) })
+}
 export const withHire = (state: State, name: string, trade: Trade, place: PlaceId, phone?: string): State =>
   add(state, `${name} joined as ${TRADE_NAME[trade][0]}`, { hired: [{ id: newId(), name, trade, place, present: true, daysThisWeek: 1, ...(phone ? { phone } : {}) }] })

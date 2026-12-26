@@ -17,6 +17,9 @@ npm run dev
 - **Report → Call the workers** tells everyone by phone where to come on the next working day. Without setup it is practice only. For real calls, follow the [calls guide](server/calls/README.md).
 - `npm run build` makes the site in `dist`. Any static host works. There is no server of our own to run.
 
+- `npm run demo` runs the whole app on this computer with made-up companies and logins, with no Supabase needed. `npm run test:db` tries the database rules.
+- Workers can be imported from a CSV file (Workers, then Import CSV). Examples are in `demo-csv`.
+
 ## Accounts
 
 - **Contractor**: signs up with an email, confirms it, then names the company. Sees and changes everything, and runs the team.

@@ -40,6 +40,8 @@ const SAID: Record<string, string> = {
   over_request_rate_limit: 'Too many tries. Wait a few minutes and try again.',
   too_many_invites: 'There are 50 codes waiting. Cancel some first.',
   day_closed: 'That day is closed.',
+  name_mismatch: 'Type the company name exactly as shown.',
+  not_past: 'Only earlier days can be changed here. Mark today on the worker.',
 }
 export const explain = (e: unknown) => (e instanceof Problem && SAID[e.code]) || 'Something went wrong on our side. Try again in a minute.'
 

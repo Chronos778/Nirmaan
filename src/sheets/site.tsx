@@ -1,6 +1,6 @@
 // Site detail sheet, crew breakdown, stoppage banner, and quick-fix suggestion rows.
 import { useState } from 'react'
-import { ITEM_NAME, RULES, TRADES, TRADE_NAME, type Item, type PlaceId, type SiteId, type Trade } from '../data'
+import { ITEM_NAME, TRADES, TRADE_NAME, type Item, type PlaceId, type SiteId, type Trade } from '../data'
 import { ClipboardArt, ItemArt, Portrait } from '../Art'
 import { Hat } from '../Hat'
 import { Icon } from '../Icon'
@@ -127,7 +127,7 @@ function Camp() {
       <h2 className="where"><Plate site="camp" /></h2>
       <p className="work"><strong>{n ? `${n} free to send` : 'Everyone is placed'}</strong>{say('Not sent to a site yet', 'अजून साईटवर पाठवले नाहीत', 'अभी साइट पर नहीं भेजे')}</p>
       <ul className="crewlist">{TRADES.map((t) => <CrewRow key={t} place="camp" trade={t} start />)}</ul>
-      <p className="line first"><span>Paid to wait today</span><b>{ops.rupees(ops.wagesAt(state, 'camp'))}</b></p>
+      <p className="line first"><span>{say("Paid to wait today", "आज थांबण्याची मजुरी", "आज इंतज़ार की मज़दूरी")}</span><b>{ops.rupees(ops.wagesAt(state, 'camp'))}</b></p>
     </>
   )
 }
@@ -159,7 +159,7 @@ function CrewRow({ place, trade, start = false }: { place: PlaceId; trade: Trade
               <Face worker={p.worker} trade={p.as} /><span>{p.worker.name.split(' ')[0]}</span>
             </button>
           ))}
-          {Array.from({ length: c.short }, (_, i) => <div key={i}><Hat trade={trade} empty /><span className="bad">Missing</span></div>)}
+          {Array.from({ length: c.short }, (_, i) => <div key={i}><Hat trade={trade} empty /><span className="bad">{say("Missing", "कमी", "कम")}</span></div>)}
         </div>
       )}
     </li>
@@ -194,15 +194,15 @@ function Fixes({ site }: { site: SiteId }) {
         {nobody && gaps.length > 0 && (
           <li><div className="fixrow">
             <span className="fixinfo"><Portrait trade={gaps[0].trade} /><span className="main"><b>{gaps.reduce((n, d) => n + d.short, 0)} people needed</b><span>{gaps.map((d) => ops.count(d.short, d.trade)).join(', ')}</span></span></span>
-            <button className="btn small" onClick={() => open({ kind: 'hire', site })}>Add workers</button>
+            <button className="btn small" onClick={() => open({ kind: 'hire', site })}>{say("Add workers", "कामगार जोडा", "मज़दूर जोड़ें")}</button>
           </div></li>
         )}
         {list.map((d) => (d.kind === 'gap' ? <GapRow key={d.trade} site={site} trade={d.trade} short={d.short} /> : <StockRow key={d.item} site={site} item={d.item} />))}
       </ul>
-      {!office && list.length > 0 && <p className="soft">The office sees this too, and decides who and what to send.</p>}
+      {!office && list.length > 0 && <p className="soft">{say("The office sees this too, and decides who and what to send.", "ऑफिसलाही हे दिसते. कोणाला व काय पाठवायचे ते ते ठरवतात.", "ऑफ़िस भी यह देखता है और तय करता है कि किसे और क्या भेजना है।")}</p>}
       {office && all && list.length > 1 && all.steps > 1 && (
         <button className="btn go" onClick={() => open({ kind: 'preview', title: `Fix ${ops.site(state, site).name}`, next: all.after, cta: `Confirm, ${ops.rupees(all.cost)}` })}>
-          {all.left ? `Send ${all.what}` : 'Fix all'}
+          {all.left ? say(`Send ${all.what}`, `${all.what} पाठवा`, `${all.what} भेजें`) : say("Fix all", "सर्व सोडवा", "सब ठीक करें")}
           <span>{all.left ? `${ops.rupees(all.cost)}. ${all.left} ${all.left === 1 ? 'gap stays' : 'gaps stay'} open` : `${cap(all.what)}, ${ops.rupees(all.cost)}`}</span>
         </button>
       )}
@@ -218,9 +218,9 @@ function StockRow({ site, item }: { site: SiteId; item: Item }) {
   return (
     <li><div className="fixrow">
       <span className="mini stock"><ItemArt item={item} /></span>
-      <span className="main"><b>{ITEM_NAME[item]} <em>{ops.qty(k.short, item)} short</em></b><span>{!office ? `Runs out before ${cap(k.truck)}` : from ? `${from.name} can spare it, ${ops.rupees(RULES.tempoTrip)}` : ops.sites(state).length > 1 ? 'No site can spare it. Ask for an early truck' : `Needed before the truck on ${cap(k.truck)}`}</span></span>
+      <span className="main"><b>{ITEM_NAME[item]} <em>{ops.qty(k.short, item)} {say("short", "कमी", "कम")}</em></b><span>{!office ? say(`Runs out before ${cap(k.truck)}`, `${cap(k.truck)} आधी संपेल`, `${cap(k.truck)} से पहले खत्म होगा`) : from ? say(`${from.name} can spare it, ${ops.rupees(ops.costsOf(state).tempoTrip)}`, `${from.name} देऊ शकते, ${ops.rupees(ops.costsOf(state).tempoTrip)}`, `${from.name} दे सकती है, ${ops.rupees(ops.costsOf(state).tempoTrip)}`) : ops.sites(state).length > 1 ? say("No site can spare it. Ask for an early truck", "कोणत्याही साईटकडे जास्त नाही. ट्रक लवकर मागवा", "किसी साइट पर फ़ालतू नहीं। ट्रक जल्दी मँगाएँ") : say(`Needed before the truck on ${cap(k.truck)}`, `${cap(k.truck)} च्या ट्रकआधी लागेल`, `${cap(k.truck)} के ट्रक से पहले चाहिए`)}</span></span>
       {office && !from && <button className="btn small" onClick={() => open({ kind: 'stock', site, item })}>Fix</button>}
-      {office && from && <button className="btn small" onClick={() => open({ kind: 'preview', title: `Send ${ITEM_NAME[item].toLowerCase()} to ${ops.site(state, site).name}`, next: ops.withStock(state, from.id, site, item, k.short), cta: `Confirm, send ${ops.qty(k.short, item)}` })}>Send</button>}
+      {office && from && <button className="btn small" onClick={() => open({ kind: 'preview', title: `Send ${ITEM_NAME[item].toLowerCase()} to ${ops.site(state, site).name}`, next: ops.withStock(state, from.id, site, item, k.short), cta: `Confirm, send ${ops.qty(k.short, item)}` })}>{say("Send", "पाठवा", "भेजें")}</button>}
     </div></li>
   )
 }
@@ -261,7 +261,7 @@ function GapRow({ site, trade, short }: { site: SiteId; trade: Trade; short: num
       </div>
       {ids.length === 0 && (
         <p className="acts">
-          {held.slice(0, 2).map((h) => h !== 'camp' && <button key={h} className="textbtn" onClick={() => open({ kind: 'attendance', site: h })}>Mark {ops.placeName(state, h)} attendance</button>)}
+          {held.slice(0, 2).map((h) => h !== 'camp' && <button key={h} className="textbtn" onClick={() => open({ kind: 'attendance', site: h })}>{say(`Mark ${ops.placeName(state, h)} attendance`, `${ops.placeName(state, h)} ची हजेरी घ्या`, `${ops.placeName(state, h)} की हाज़िरी लें`)}</button>)}
           <button className="textbtn" onClick={() => open({ kind: 'preview', title: `${ops.site(state, site).name}: ${crew.length} ${TRADE_NAME[trade][crew.length === 1 ? 0 : 1]} is enough`, next: ops.withNeed(state, site, trade, -short), cta: 'Confirm' })}>Only {crew.length} needed</button>
         </p>
       )}
@@ -271,13 +271,13 @@ function GapRow({ site, trade, short }: { site: SiteId; trade: Trade; short: num
             {best.map((c) => `${c.worker.name.split(' ')[0]} is ${c.from === 'camp' ? 'free at the camp' : `spare at ${ops.placeName(state, c.from)}`}${c.secondSkill ? ` and also works as a ${TRADE_NAME[trade][0]}` : ''}.`).join(' ')}
             {best.length > 0 && ' We prioritise availability, then trade and travel time.'}
           </p>
-          <div className="chooseworker"><strong>Tap to send</strong><span>{people.some((c) => c.worker.samplePast) ? 'Sample attendance' : 'Past attendance'}</span></div>
+          <div className="chooseworker"><strong>{say("Tap to send", "पाठवण्यासाठी दाबा", "भेजने के लिए दबाएँ")}</strong><span>{people.some((c) => c.worker.samplePast) ? say("Sample attendance", "नमुना हजेरी", "नमूना हाज़िरी") : say("Past attendance", "मागील हजेरी", "पिछली हाज़िरी")}</span></div>
           <ul className="list">
             {people.slice(0, 8).map((c) => (
               <li key={c.worker.id}>
                 <button onClick={() => open({ kind: 'preview', title: `Send ${c.worker.name} to ${ops.site(state, site).name}`, next: ops.withMoves(state, site, trade, [c.worker.id]), cta: `Confirm, send ${c.worker.name.split(' ')[0]}` })}>
                   <Face worker={c.worker} trade={c.worker.trade} />
-                  <span className="main"><b>{c.worker.name}</b><span className={c.leavesShort ? 'bad' : ''}>{c.leavesShort ? `Leaves ${ops.placeName(state, c.from)} short` : `Free at ${c.from === 'camp' ? 'the camp' : ops.placeName(state, c.from)}`}</span><Came worker={c.worker} kind={ops.site(state, site).kind} /></span>
+                  <span className="main"><b>{c.worker.name}</b><span className={c.leavesShort ? 'bad' : ''}>{c.leavesShort ? say(`Leaves ${ops.placeName(state, c.from)} short`, `${ops.placeName(state, c.from)} मध्ये कमी पडेल`, `${ops.placeName(state, c.from)} में कमी होगी`) : `Free at ${c.from === 'camp' ? 'the camp' : ops.placeName(state, c.from)}`}</span><Came worker={c.worker} kind={ops.site(state, site).kind} /></span>
                   <span className="end">{hour(c.move.arrives)}<em>{ops.rupees(c.move.cost)}</em></span>
                 </button>
               </li>
@@ -297,14 +297,14 @@ export function StockFix({ site, item }: { site: SiteId; item: Item }) {
     <div className="fix">
       <strong>{ITEM_NAME[item]} runs out before {cap(k.truck)}</strong>
       <p>{ops.qty(k.have, item)} left, {ops.qty(k.short, item)} short.</p>
-      {role === 'supervisor' ? <p>The office sees this too. If the truck comes early, record it below.</p> : from ? (
+      {role === 'supervisor' ? <p>{say("The office sees this too. If the truck comes early, record it below.", "ऑफिसलाही हे दिसते. ट्रक लवकर आला तर खाली नोंदवा.", "ऑफ़िस भी यह देखता है। ट्रक जल्दी आए तो नीचे दर्ज करें।")}</p> : from ? (
         <button className="btn go" onClick={() => open({ kind: 'preview', title: `Transfer ${ITEM_NAME[item].toLowerCase()}`, next: ops.withStock(state, from.id, site, item, k.short), cta: `Confirm, send ${ops.qty(k.short, item)}` })}>
-          Send {ops.qty(k.short, item)} from {from.name}<span>One tempo trip, {ops.rupees(RULES.tempoTrip)}. {from.name} still lasts until its own truck.</span>
+          Send {ops.qty(k.short, item)} from {from.name}<span>One tempo trip, {ops.rupees(ops.costsOf(state).tempoTrip)}. {from.name} still lasts until its own truck.</span>
         </button>
       ) : (
         <>
           <p>{ops.sites(state).length > 1 ? 'No site can spare this much. ' : ''}Ask the supplier to come early, or add what is already there.</p>
-          <button className="btn go" onClick={() => open({ kind: 'buy', site, item })}>Add material at the site</button>
+          <button className="btn go" onClick={() => open({ kind: 'buy', site, item })}>{say("Add material at the site", "साईटवर साहित्य नोंदवा", "साइट पर सामान दर्ज करें")}</button>
         </>
       )}
     </div>

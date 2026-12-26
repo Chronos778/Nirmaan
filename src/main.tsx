@@ -9,8 +9,12 @@ import './components.css'
 import { App } from './App'
 import { Phone } from './Phone'
 import { Safety } from './Safety'
+import { report } from './offline'
 import { useShared } from './store'
 import { currentView } from './view'
+
+window.addEventListener('error', (e) => report(e.error ?? e.message))
+window.addEventListener('unhandledrejection', (e) => report(e.reason))
 
 // A computer opens the wide office view, a phone the phone app. Either can be chosen in the account menu.
 const office = currentView() === 'office'

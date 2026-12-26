@@ -1,3 +1,4 @@
+import { alertNews, forgetBooks, keepBook, keptBook } from './offline'
 import * as ops from './ops'
 import { useSyncExternalStore } from 'react'
 import { call, cloud, getBook, Problem, type Book, type Me, type Refused, type Role, type Saved } from './cloud'
@@ -105,11 +106,11 @@ function take(got: { version: number; edition: number; list: Entry[] }, sent = E
   const known = new Set([...list, ...box.add].map((a) => a.id)), waiting = new Set(box.add.map((a) => a.id))
   const newer = got.version >= version
   if (got.version > version || sent !== EMPTY) {
-    if (newer) { version = got.version; list = got.list }
+    if (newer) { version = got.version; list = got.list; keepBook(book.me.id, { ...book, version, list }) }
     const done = new Set([...list, ...sent.add].map((a) => a.id))
     box = { add: box.add.filter((a) => !done.has(a.id)), remove: box.remove.filter((id) => !sent.remove.includes(id)) }
     const fresh = list.findLast((a) => !known.has(a.id))
-    if (fresh) announce(fresh.id)
+    if (fresh) { announce(fresh.id); if (!fresh.own) void alertNews(fresh.by, fresh.label) }
     save()
     // A change made here can reach the server too late to apply, such as after hours without signal. Say so.
     const late = view.state.findLast((a) => a.lost && waiting.has(a.id))
@@ -213,15 +214,26 @@ async function sendLeftovers(user: string, today: string) {
 
 /** Everything needed before the first screen. Says whether this person is in a company. */
 export async function openBook(user: string): Promise<boolean> {
-  await sendLeftovers(user, await call<string>('today'))
-  const got = await getBook()
-  if (got) start(got)
+  let got: Book | null
+  try {
+    await sendLeftovers(user, await call<string>('today'))
+    got = await getBook()
+  } catch (e) {
+    // No signal: open what this phone last saw. Changes wait in the outbox as they do mid-day.
+    got = keptBook(user)
+    if (!got || !(e instanceof Problem && e.code === 'offline')) throw e
+    start(got)
+    setLive(false)
+    return true
+  }
+  if (got) { keepBook(user, got); start(got) }
   return !!got
 }
 
 /** Changes the server doesn't have yet would be lost on a shared phone, so signing out asks about them first. */
 export async function signOut() {
   await cloud.auth.signOut({ scope: 'local' }).catch(() => {})
+  forgetBooks()
   location.reload()
 }
 

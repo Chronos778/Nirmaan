@@ -14,6 +14,8 @@ import { useApp, useSites, type Sheet } from './shared'
 import { Place } from './sheets/site'
 import { AddDate, Buy, Late, Need, Progress, Start, StockSheet, Stop, Work } from './sheets/site-forms'
 import { Attendance, Hire, Person, Who } from './sheets/people'
+import { ImportWorkers } from './sheets/import'
+import { Register } from './sheets/register'
 import { BankSheet, Bill, Expense, Payment, RatesSheet } from './sheets/money'
 import { CallsSheet } from './sheets/CallsSheet'
 import { WhatsAppSheet } from './sheets/WhatsAppSheet'
@@ -47,6 +49,8 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
     case 'stop': return <Stop site={sheet.site} />
     case 'start': return <Start />
     case 'spot': return <SpotSheet key={sheet.site} site={sheet.site} />
+    case 'import': return <ImportWorkers />
+    case 'register': return <Register />
     case 'hire': return <Hire trade={sheet.trade} site={sheet.site} />
     case 'todo': return <TodoSheet />
     case 'photos': return <PhotoSheet key={JSON.stringify(sheet.of)} of={sheet.of} />

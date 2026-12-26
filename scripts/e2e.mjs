@@ -2,7 +2,7 @@
 import { strict as assert } from 'node:assert'
 import { build } from 'esbuild'
 import { writeFileSync, mkdirSync } from 'node:fs'
-import { ACCOUNTS, records as demoRecords } from './demo-data.mjs'
+import { ACCOUNTS, COMPANY as COMPANY_NAME, records as demoRecords } from './demo-data.mjs'
 import { startDemo } from './demo-server.mjs'
 
 mkdirSync('node_modules/.cache', { recursive: true })
@@ -225,6 +225,14 @@ r = await http('/functions/v1/open-day', { token: who.saphale.token })
 same(r.status, 200, JSON.stringify(r.data))
 const after = await book(who.boss), as = open(bossApp, after)
 same(after.list, [], 'a fresh list')
+{
+  const stored = (await demo.db.db.query('select day, records from public.closed_days order by day limit 1')).rows[0]
+  const roll = (await who.boss.rpc('get_attendance', { p_day: stored.day })).data
+  yes(roll.length === bossApp.ops.everyone(bs).length, `every worker is filed for the closed day (${roll.length})`)
+  yes(!('roll' in after.records), 'and the roll is not carried in the records')
+  const mine = (await who.saphale.rpc('get_attendance', { p_day: stored.day })).data
+  yes(mine.length && mine.every((x) => x.site === 'saphale'), 'a supervisor sees only their site')
+}
 same(bossApp.ops.materials(as).map((m) => m.name).sort(), materials, 'materials carried over')
 same(bossApp.ops.contacts(as).length, contacts, 'contacts carried over')
 for (const [key, id] of Object.entries(SITES)) {
@@ -264,6 +272,37 @@ same([own.records.sites, own.records.workers, own.list], [[], [], []], 'it is em
 yes(!JSON.stringify(own).includes('Patil'), 'nothing of the demo company')
 same((await real.get('members?select=name')).data.map((m) => m.name), ['Real Builder'], 'only themselves')
 ok('a new contractor starts empty and is walled off')
+
+// ---- Attendance for every day, advances, and leaving
+{
+  const boss = real
+  const worker = (id, place) => ({ id, name: `W${id}`, trade: 'mason', place, present: true, daysThisWeek: 1 })
+  const today = (await book(boss)).day
+  const site = { id: 'sa', name: 'A', marathi: '', finish: '2027-12-31', minFromVirar: 0, workDone: 0, ready: '', project: 'P', budget: 1, spentBefore: 0, need: { mason: 1, bar: 0, carpenter: 0, electrician: 0, plumber: 0, helper: 0 } }
+  same((await boss.rpc('replace_records', { p_records: { sites: [site], workers: [worker(1, 'sa')], cash: { bank: 0, coming: [] } } })).status, 200, 'records in')
+  const past = '2026-01-05'
+  same((await boss.rpc('mark_attendance', { p_day: past, p_worker: '1', p_status: 'half' })).status, 200, 'office fills a past day')
+  const rows = (await boss.rpc('get_attendance', { p_day: past })).data
+  same([rows.length, rows[0].status, rows[0].fixedBy], [1, 'half', 'Real Builder'], 'it is kept, with who did it')
+  yes((await boss.rpc('mark_attendance', { p_day: today, p_worker: '1', p_status: 'full' })).status !== 200, 'today is not a past day')
+  yes((await boss.rpc('mark_attendance', { p_day: past, p_worker: '999', p_status: 'full' })).status !== 200, 'nobody unknown')
+  same((await boss.rpc('get_attendance_month', { p_month: '2026-01-20' })).data.map((r) => r.day), [past], 'the month download')
+  yes((await real.rpc('get_attendance', { p_day: past })).data.length === 1 && (await who.boss.rpc('get_attendance', { p_day: past })).data.length === 0, 'another company sees none of it')
+  yes((await who.saphale.rpc('mark_attendance', { p_day: past, p_worker: '1', p_status: 'full' })).status !== 200, 'a supervisor cannot change history')
+  yes((await who.saphale.rpc('delete_company', { p_name: COMPANY_NAME })).status !== 200, 'a supervisor cannot delete the company')
+  yes((await save(who.saphale, (await book(who.saphale)).day, [entry({ advance: { workerId: 1, amount: 100 } })])).data.refused.length === 1, 'a supervisor cannot give an advance')
+  yes((await save(who.saphale, (await book(who.saphale)).day, [entry({ costs: { travelShort: 1, travelLong: 1, tempoTrip: 1 } })])).data.refused.length === 1, 'or set costs')
+  ok('attendance history, and who may change it')
+
+  for (let i = 0; i < 25; i++) await boss.rpc('log_error', { p_message: `boom ${i}`, p_place: '/' })
+  yes((await boss.get('client_errors?select=message')).status !== 200 || !(await boss.get('client_errors?select=message')).data.length, 'nobody can read the error log from the app')
+  yes((await boss.rpc('delete_company', { p_name: 'wrong' })).status !== 200, 'the name must match')
+  yes((await boss.rpc('delete_me')).status !== 200, 'an owner deletes the company, not just the login')
+  const gone = await boss.rpc('delete_company', { p_name: 'Real Builders' }); same(gone.status, 200, 'deleted')
+  same((await demo.db.db.query("select count(*)::int as n from auth.users where email = 'real@example.test'")).rows[0].n, 0, 'the login is gone')
+  yes((await book(who.boss)).records.sites.length > 1, 'the other company is untouched')
+  ok('deleting a company removes it and nothing else')
+}
 
 await demo.close()
 console.log(`\n${checks} checks passed`)

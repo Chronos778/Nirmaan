@@ -382,3 +382,10 @@ p.acts { display: flex; flex-wrap: wrap; column-gap: 20px; }
 
 /* A very long name must not push out of the notice. */
 .toast span { min-width: 0; overflow-wrap: anywhere; }
+
+.register { align-items: center; }
+.register select { min-height: 40px; max-width: 8.5rem; }
+
+/* The save button never sits against the choices above it. */
+.pick + .btn.go, .field + .btn.go, .uploadzone + .btn.go, .ledger + .btn.go { margin-top: var(--s5); }
+.ledger:has(> .register) { max-height: none; overflow: visible; }

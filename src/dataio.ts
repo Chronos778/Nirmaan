@@ -40,7 +40,7 @@ export function exportAttendanceCsv(state: ops.State) {
       at === 'camp' ? 'Labour camp' : ops.site(state, at).name,
       status,
       ot,
-      ops.ratesOf(state)[w.trade],
+      ops.rateOf(state, w),
       ops.daysWorked(state, w),
       ops.weekPay(state, w),
     ]
@@ -52,23 +52,23 @@ export function exportAttendanceCsv(state: ops.State) {
 }
 
 export function exportPayrollCsv(state: ops.State) {
-  const all = ops.everyone(state), rates = ops.ratesOf(state)
+  const all = ops.everyone(state)
   const rows: (string | number)[][] = all.map((w) => {
     const at = ops.whereIs(state, w)
     const ot = ops.otOf(state, w)
     const days = ops.daysWorked(state, w)
-    const base = rates[w.trade] * days
+    const base = ops.rateOf(state, w) * days
     // Today's overtime and what is owed from earlier in the week, so each row adds up to what the app shows.
-    const overtime = ops.otPay(state, w.trade, ot) + (w.owed ?? 0)
+    const overtime = ops.otPay(state, w.trade, ot, ops.rateOf(state, w)) + (w.owed ?? 0)
     return [
       w.id, w.name, w.trade,
       at === 'camp' ? 'Labour camp' : ops.site(state, at).name,
-      rates[w.trade], days, base, ot, overtime, base + overtime,
+      ops.rateOf(state, w), days, base, ot, overtime, w.advance ?? 0, ops.weekPay(state, w),
     ]
   })
-  rows.push(['', 'TOTAL', '', '', '', '', all.reduce((n, w) => n + rates[w.trade] * ops.daysWorked(state, w), 0), '', all.reduce((n, w) => n + ops.otPay(state, w.trade, ops.otOf(state, w)) + (w.owed ?? 0), 0), ops.weeklyWages(state)])
+  rows.push(['', 'TOTAL', '', '', '', '', all.reduce((n, w) => n + ops.rateOf(state, w) * ops.daysWorked(state, w), 0), '', all.reduce((n, w) => n + ops.otPay(state, w.trade, ops.otOf(state, w), ops.rateOf(state, w)) + (w.owed ?? 0), 0), all.reduce((n, w) => n + (w.advance ?? 0), 0), ops.weeklyWages(state)])
   return toCsv(
-    ['ID', 'Name', 'Trade', 'Site', 'Day rate (INR)', 'Days worked', 'Base pay (INR)', 'OT hours', 'OT pay (INR)', 'Total due (INR)'],
+    ['ID', 'Name', 'Trade', 'Site', 'Day rate (INR)', 'Days worked', 'Base pay (INR)', 'OT hours', 'OT pay (INR)', 'Advance (INR)', 'Total due (INR)'],
     rows,
   )
 }

@@ -14,14 +14,22 @@ export function ContactForm({ id, as, item }: { id?: string; as: Contact['kind']
   const [picked, setPicked] = useState<Item[]>(old?.items ?? (item ? [item] : []))
   const [work, setWork] = useState(old?.work ?? '')
   const [sure, setSure] = useState(false)
+  // Opened from one material's page, it is already known what they sell.
+  const fixed = !old && item ? item : null
+  const [other, setOther] = useState(false), [newName, setNewName] = useState(''), [newUnit, setNewUnit] = useState('')
+  const made = newName.trim() && cap(newName.trim())
   const number = cleanPhone(phone)
   const missing = name.trim().length < 2 ? say('Enter a name first', 'आधी नाव लिहा', 'पहले नाम लिखें')
     : !number ? say('Enter a phone number of 10 digits', '10 अंकी फोन नंबर लिहा', '10 अंकों का फ़ोन नंबर लिखें')
       : ops.contacts(state).some((c) => c.id !== id && c.kind === as && c.phone === number) ? say('That number is already saved', 'हा नंबर आधीच आहे', 'यह नंबर पहले से है')
-        : as === 'supplier' && !picked.length ? say('Pick what they supply', 'काय पुरवतात ते निवडा', 'क्या देते हैं, चुनें') : null
+        : as === 'supplier' && other && made.length < 2 ? say('Name the other item', 'दुसऱ्या वस्तूचे नाव लिहा', 'दूसरे सामान का नाम लिखें')
+          : as === 'supplier' && other && ops.items(state).some((i) => ITEM_NAME[i].toLowerCase() === made.toLowerCase()) ? say('That item is already a button above', 'ती वस्तू वर आहे', 'वह सामान ऊपर है')
+            : as === 'supplier' && other && !newUnit ? say('Pick what it is counted in', 'कशात मोजतात ते निवडा', 'किसमें गिनते हैं, चुनें')
+              : as === 'supplier' && !other && !picked.length ? say('Pick what they supply', 'काय पुरवतात ते निवडा', 'क्या देते हैं, चुनें') : null
   const done = () => (back ?? close)()
   const save = () => {
-    act(ops.withContact(state, { id, kind: as, name: name.trim(), phone: number, ...(as === 'supplier' ? { items: picked } : { work: work.trim() }) }), true)
+    const contact = { id, kind: as, name: name.trim(), phone: number, ...(as === 'supplier' ? { items: picked } : { work: work.trim() }) }
+    act(as === 'supplier' && other ? ops.withSupplierOfNew(state, contact, { name: made, unit: newUnit }) : ops.withContact(state, contact), true)
     done()
   }
   return (
@@ -30,10 +38,21 @@ export function ContactForm({ id, as, item }: { id?: string; as: Contact['kind']
       {old && <Reach phone={old.phone} name={old.name} />}
       <label className="field"><span>{say('Name or shop', 'नाव किंवा दुकान', 'नाम या दुकान')}</span><input id="contact-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
       <label className="field"><span>{say('Phone number', 'फोन नंबर', 'फ़ोन नंबर')}</span><input id="contact-phone" type="tel" inputMode="tel" value={phone} maxLength={20} onChange={(e) => setPhone(e.target.value)} autoComplete="off" /></label>
-      {as === 'supplier' ? (
-        <fieldset className="pick"><legend>{say('What do they supply?', 'काय पुरवतात?', 'क्या देते हैं?')}</legend>
-          {ops.items(state).map((i) => <button key={i} type="button" aria-pressed={picked.includes(i)} onClick={() => setPicked(picked.includes(i) ? picked.filter((x) => x !== i) : [...picked, i])}>{ITEM_NAME[i]}</button>)}
-        </fieldset>
+      {as === 'supplier' && fixed ? (
+        <p className="soft">{say(`Supplies ${ITEM_NAME[fixed].toLowerCase()}.`, `${ITEM_NAME[fixed]} पुरवतात.`, `${ITEM_NAME[fixed]} देते हैं।`)}</p>
+      ) : as === 'supplier' ? (
+        <>
+          <fieldset className="pick"><legend>{say('What do they supply?', 'काय पुरवतात?', 'क्या देते हैं?')}</legend>
+            {ops.items(state).map((i) => <button key={i} type="button" aria-pressed={picked.includes(i)} onClick={() => setPicked(picked.includes(i) ? picked.filter((x) => x !== i) : [...picked, i])}>{ITEM_NAME[i]}</button>)}
+            <button type="button" aria-pressed={other} onClick={() => setOther(!other)}>{say('+ Other', '+ इतर', '+ अन्य')}</button>
+          </fieldset>
+          {other && (
+            <>
+              <label className="field"><span>{say('Item name', 'वस्तूचे नाव', 'सामान का नाम')}</span><input id="contact-item" value={newName} maxLength={30} placeholder="Sand, tiles, paint" onChange={(e) => setNewName(e.target.value)} autoComplete="off" /></label>
+              <Pick label={say('Counted in', 'कशात मोजतात', 'किसमें गिनते हैं')} value={newUnit} set={setNewUnit} options={UNITS.map((u) => [u, u])} />
+            </>
+          )}
+        </>
       ) : (
         <>
           <Pick label={say('What do they do?', 'काय काम करतात?', 'क्या काम करते हैं?')} value={work} set={setWork} options={[...TRADES.filter((t) => t !== 'helper').map((t) => [cap(TRADE_NAME[t][0]), cap(TRADE_NAME[t][0])] as [string, string]), ['Transport', say('Transport', 'वाहतूक', 'ढुलाई')], ['Labour contractor', say('Labour contractor', 'कामगार ठेकेदार', 'लेबर ठेकेदार')]]} />

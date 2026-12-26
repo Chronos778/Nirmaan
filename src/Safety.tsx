@@ -1,3 +1,4 @@
+import { report } from './offline'
 import { Component, type ReactNode } from 'react'
 import { undoLatest } from './store'
 
@@ -5,6 +6,7 @@ import { undoLatest } from './store'
 export class Safety extends Component<{ children: ReactNode }, { broken: boolean }> {
   state = { broken: false }
   static getDerivedStateFromError() { return { broken: true } }
+  componentDidCatch(error: Error) { report(error) }
   render() {
     if (!this.state.broken) return this.props.children
     return (

@@ -1,4 +1,4 @@
-import { CASH, CONTACTS, DAY_RATE, LEDGER, load, MATERIALS, NOTES, SITES, STAKES, TODAY, toPayday, type Dataset, type Item, type Month, type Site, type Stock, type Worker } from './data'
+import { CASH, CONTACTS, DAY_RATE, LEDGER, load, MATERIALS, NOTES, SITES, STAKES, TODAY, toPayday, type Dataset, type Item, type Month, type Site, type Stock, type Worker, COSTS } from './data'
 import { addDays, daysBetween, weekday } from './dates'
 import * as ops from './ops'
 import { settle } from './settle'
@@ -48,17 +48,22 @@ export function closeDay(state: ops.State, idle = false): Dataset {
     const worked = payday ? 0 : idle ? w.daysThisWeek - Number(w.present) : ops.daysWorked(state, w)
     return {
       ...w, present, place: ops.whereIs(state, w), daysThisWeek: worked + Number(present),
-      owed: payday ? 0 : (w.owed ?? 0) + (idle ? 0 : ops.otPay(state, w.trade, ops.otOf(state, w))),
+      owed: payday ? 0 : (w.owed ?? 0) + (idle ? 0 : ops.otPay(state, w.trade, ops.otOf(state, w), ops.rateOf(state, w))),
+      // Saturday takes advances out of wages. What the week didn't cover is carried on.
+      advance: (payday ? Math.max(0, (w.advance ?? 0) - (idle ? pay(w) + (w.advance ?? 0) : ops.earned(state, w))) : w.advance) || undefined,
       leaving: present ? undefined : true,
     }
   })
 
-  const out = state.reduce((n, a) => n + ops.actionCost(a), 0) + (payday ? all.reduce((n, w) => n + pay(w), 0) : 0)
+  const out = state.reduce((n, a) => n + ops.actionCost(a) + (a.advance?.amount ?? 0), 0) + (payday ? all.reduce((n, w) => n + pay(w), 0) : 0)
   const wagesPaid = payday ? all.reduce((n, w) => n + pay(w), 0) : 0
   // The last couple of thousand lines are kept, so the records don't grow without end.
   const ledger = [...LEDGER, ...ops.todayLedger(state), ...(wagesPaid ? [{ date: TODAY, what: 'Weekly wages', amount: -wagesPaid }] : [])].slice(-2000)
+  // A day nobody opened the app has nothing to say about who came.
+  const roll = idle ? [] : [{ day: TODAY, rows: all.map((w) => ({ id: String(w.id), name: w.name, trade: w.trade, site: ops.whereIs(state, w), status: ops.statusOf(state, w), ot: ops.otOf(state, w) })) }]
   return {
-    today: next, sites, workers, ledger,
+    today: next, sites, workers, ledger, roll,
+    costs: ops.costsOf(state),
     cash: {
       bank: ops.bankOf(state) + settled.reduce((n, p) => n + p.amount, 0) - out,
       // Money still owed outlives a removed site.
@@ -75,13 +80,15 @@ export function closeDay(state: ops.State, idle = false): Dataset {
 export function rollTo(records: Dataset, day: string, list: ops.Entry[], to: string): Dataset {
   const name = records.name
   let pack: Dataset = { ...records, today: day }, changes = list
+  const roll: NonNullable<Dataset['roll']> = []
   for (let d = day, idle = false; d < to; d = nextWorkday(d), idle = true) {
     load(pack)
     pack = { ...closeDay(settle(changes), idle), name }
+    roll.push(...pack.roll!)
     changes = []
   }
-  return pack
+  return roll.length ? { ...pack, roll } : pack
 }
 
 /** The records as they stand, for a backup. */
-export const recordsNow = (): Dataset => ({ today: TODAY, sites: SITES, workers: ops.everyone([]) as Worker[], cash: CASH, notes: NOTES, stakes: STAKES, rates: DAY_RATE, materials: MATERIALS, contacts: CONTACTS, ledger: LEDGER })
+export const recordsNow = (): Dataset => ({ today: TODAY, sites: SITES, workers: ops.everyone([]) as Worker[], cash: CASH, notes: NOTES, stakes: STAKES, rates: DAY_RATE, materials: MATERIALS, contacts: CONTACTS, ledger: LEDGER, costs: COSTS })

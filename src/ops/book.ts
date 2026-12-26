@@ -25,6 +25,12 @@ export function withSupplied(state: State, m: Omit<Material, 'id'>, seller: Omit
   const contact: Contact = known ? { ...known, items } : { ...seller, id: `c${newId()}`, kind: 'supplier', items }
   return [...state, { ...made, contact }]
 }
+/** A supplier who also sells something not on the list yet. One change, like the above. */
+export function withSupplierOfNew(state: State, c: Omit<Contact, 'id'> & { id?: string }, m: Omit<Material, 'id'>): State {
+  const made = withMaterial(state, m).at(-1)!
+  const contact: Contact = { ...c, id: c.id ?? `c${newId()}`, items: [...(c.items ?? []), made.material!.id] }
+  return [...state, { ...made, label: `Contact ${c.name} saved`, contact }]
+}
 export function withContact(state: State, c: Omit<Contact, 'id'> & { id?: string }): State {
   const contact = { ...c, id: c.id ?? `c${newId()}` }
   return add(state, c.removed ? `${c.name} removed from contacts` : `Contact ${c.name} saved`, { contact })

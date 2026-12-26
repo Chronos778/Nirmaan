@@ -1,13 +1,16 @@
 // Worker location, attendance (full/half/absent + OT), crew allocations, and reassignment suggestions.
 import { NOW, RULES, STAKES, TRADES, WORKERS, type PlaceId, type SiteId, type Trade, type Worker } from '../data'
 import { add, listOf, once, SAME_DAY, site, travelMin, type AttendanceStatus, type Mark, type Move, type State, sites } from './core'
-import { dayFactor, otPay, ratesOf } from './finance'
+import { dayFactor, otPay, ratesOf, rateOf, costsOf } from './finance'
 
 // People
 
 const allWorkers: (state: State) => readonly Worker[] = once((state) => {
   const edits = state.flatMap((a) => a.editWorker ?? [])
+  const given = new Map<number, number>()
+  for (const a of state) if (a.advance) given.set(a.advance.workerId, (given.get(a.advance.workerId) ?? 0) + a.advance.amount)
   return [...WORKERS, ...state.flatMap((a) => a.hired ?? [])].map((w) => edits.reduce<Worker>((out, e) => (e.id === out.id ? { ...out, ...e } : out), w))
+    .map((w) => (given.has(w.id) ? { ...w, advance: (w.advance ?? 0) + given.get(w.id)! } : w))
 })
 export const everyone: (state: State) => readonly Worker[] = once((state) => {
   const gone = new Set(state.flatMap((a) => a.removed?.workerId ?? []))
@@ -86,10 +89,10 @@ export function cell(state: State, place: PlaceId, trade: Trade): Cell {
 }
 
 /** A worker is paid the better of their own rate and the rate of the trade they cover, scaled by half-day + OT. */
-export const payToday = (state: State, p: Placed) => Math.max(ratesOf(state)[p.worker.trade], ratesOf(state)[p.as])
+export const payToday = (state: State, p: Placed) => (p.as === p.worker.trade ? rateOf(state, p.worker) : Math.max(rateOf(state, p.worker), ratesOf(state)[p.as]))
 export const wagesAt = (state: State, place: PlaceId) =>
   TRADES.reduce((sum, t) => sum + crewAt(state, place, t).reduce((s, p) => {
-    return s + payToday(state, p) * dayFactor(statusOf(state, p.worker)) + otPay(state, p.worker.trade, otOf(state, p.worker))
+    return s + payToday(state, p) * dayFactor(statusOf(state, p.worker)) + otPay(state, p.worker.trade, otOf(state, p.worker), rateOf(state, p.worker))
   }, 0), 0)
 
 export interface Candidate { worker: Worker; from: PlaceId; move: Move; leavesShort: number; secondSkill: boolean }
@@ -98,11 +101,12 @@ function planMove(state: State, worker: Worker, to: SiteId, as: Trade): Move {
   const from = whereIs(state, worker)
   const minutes = travelMin(state, from, to)
   // A long journey costs more than the usual fare: about ₹2 a kilometre.
-  const travel = from === to ? 0 : minutes <= 30 ? RULES.travelShort : minutes <= 150 ? RULES.travelLong : Math.round((minutes * 0.9) / 50) * 50
+  const fares = costsOf(state)
+  const travel = from === to ? 0 : minutes <= 30 ? fares.travelShort : minutes <= 150 ? fares.travelLong : Math.round((minutes * 0.9) / 50) * 50
   // Someone already sent today finishes that trip first, and keeps the best rate it gave them.
   const start = moveFor(state, worker.id)?.arrives ?? NOW
   const earlier = state.flatMap((a) => a.moves).filter((m) => m.workerId === worker.id)
-  const rates = ratesOf(state), rate = Math.max(rates[worker.trade], ...earlier.map((m) => rates[m.as]))
+  const rates = ratesOf(state), rate = Math.max(rateOf(state, worker), ...earlier.map((m) => rates[m.as]))
   return {
     workerId: worker.id, from, to, as,
     arrives: from === to ? start : start + RULES.getReadyMin + minutes,

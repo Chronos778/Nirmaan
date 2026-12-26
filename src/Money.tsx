@@ -101,8 +101,8 @@ export function CashAlert() {
     <div className="fix">
       <strong>{say(`Cash runs out on ${first.day}`, `${dayLabel(first.inDays)} ला पैसे संपतील`, `${dayLabel(first.inDays)} को पैसे ख़त्म होंगे`)}</strong>
       <p>{ops.rupees(-first.balance)} short.{lowest !== first && ` By ${lowest.day} it's ${ops.rupees(-lowest.balance)}, unless more money comes in.`}</p>
-      {fix ? <button className="btn go" onClick={() => act(fix.after)}>Pay {fix.bill.what.toLowerCase()} on {ops.dateLabel(fix.until)}<span>After the client's money arrives</span></button>
-        : <p>Moving one bill isn't enough. Ask a client to pay early.</p>}
+      {fix ? <button className="btn go" onClick={() => act(fix.after)}>{say(`Pay ${fix.bill.what.toLowerCase()} on ${ops.dateLabel(fix.until)}`, `${fix.bill.what} ${ops.dateLabel(fix.until)} रोजी द्या`, `${fix.bill.what} ${ops.dateLabel(fix.until)} को दें`)}<span>{say("After the client's money arrives", "क्लायंटचे पैसे आल्यावर", "ग्राहक का पैसा आने के बाद")}</span></button>
+        : <p>{say("Moving one bill isn't enough. Ask a client to pay early.", "एक बिल पुढे ढकलून भागणार नाही. क्लायंटला लवकर पैसे द्यायला सांगा.", "एक बिल आगे बढ़ाना काफ़ी नहीं। ग्राहक से जल्दी भुगतान माँगें।")}</p>}
     </div>
   )
 }
@@ -231,8 +231,8 @@ export function Money() {
           <p>Wages are paid on Saturday: days worked this week times the day rate you set for the trade. Half day counts as 0.5 day, absent as 0, and overtime hours pay 1.5× the hourly rate (day rate ÷ 8).</p>
           <p>Next week's wages assume everyone works all {RULES.workWeek} days. The forecast runs to the Saturday after this one, or to the last payment on the list, and counts every payday on the way. Money due the same day goes out before it comes in.</p>
           <p>A project's spending is what was recorded up to last night, plus today's pay for the people working there and any other cost added today. Future bills assigned to a site count in total spent and appear separately as upcoming bills. People at the camp are paid by the company, not a project.</p>
-          <p>Moving a worker costs {ops.rupees(RULES.travelShort)} for up to 30 minutes by train and {ops.rupees(RULES.travelLong)} beyond that. A worker covering a better-paid trade gets that trade's rate for the day.</p>
-          <p>Sending stock costs one tempo trip, {ops.rupees(RULES.tempoTrip)}. Expenses, moves and trips are added to the site that receives them.</p>
+          <p>Moving a worker costs {ops.rupees(ops.costsOf(state).travelShort)} for up to 30 minutes by train and {ops.rupees(ops.costsOf(state).travelLong)} beyond that. A worker covering a better-paid trade gets that trade's rate for the day.</p>
+          <p>Sending stock costs one tempo trip, {ops.rupees(ops.costsOf(state).tempoTrip)}. Expenses, moves and trips are added to the site that receives them.</p>
           <p>Finishing cost assumes the rest of the work costs the same per percent as the work done so far.</p>
         </details>
       </div>

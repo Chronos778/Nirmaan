@@ -68,6 +68,9 @@ export function RatesSheet() {
   const was = ops.ratesOf(state)
   const [rates, setRates] = useState<Rates>(was)
   const missing = TRADES.find((t) => !rates[t]), same = TRADES.every((t) => rates[t] === was[t])
+  const fares = ops.costsOf(state)
+  const [costs, setCosts] = useState(fares)
+  const sameCosts = costs.travelShort === fares.travelShort && costs.travelLong === fares.travelLong && costs.tempoTrip === fares.tempoTrip
   return (
     <>
       <h2>{say('Day rates', 'रोजंदारी दर', 'दिहाड़ी दर')}</h2>
@@ -76,6 +79,11 @@ export function RatesSheet() {
         {TRADES.map((t) => <li key={t}><span className="who"><Portrait trade={t} /></span><Digits id={`rate-${t}`} label={cap(tradeWord(t))} value={rates[t]} set={(n) => setRates({ ...rates, [t]: n })} most={5} /></li>)}
       </ul>
       <Confirm next={!missing && !same ? ops.withRates(state, rates) : null}>{missing ? say(`Enter a rate for ${tradeWord(missing, true)}`, `${tradeWord(missing, true)} साठी दर भरा`, `${tradeWord(missing, true)} की दर भरें`) : same ? say('No change yet', 'अजून बदल नाही', 'अभी कोई बदलाव नहीं') : say('Save day rates', 'दर जतन करा', 'दरें सेव करें')}</Confirm>
+      <h3>{say('Travel and tempo', 'प्रवास आणि टेम्पो', 'यात्रा और टेम्पो')}</h3>
+      <Digits id="cost-short" label={say('Fare for a trip up to 30 minutes (₹)', '30 मिनिटांपर्यंतचे भाडे (₹)', '30 मिनट तक का किराया (₹)')} value={costs.travelShort} set={(n) => setCosts({ ...costs, travelShort: n })} most={5} />
+      <Digits id="cost-long" label={say('Fare for a longer trip (₹)', 'लांब प्रवासाचे भाडे (₹)', 'लंबी यात्रा का किराया (₹)')} value={costs.travelLong} set={(n) => setCosts({ ...costs, travelLong: n })} most={5} />
+      <Digits id="cost-tempo" label={say('One tempo trip (₹)', 'एक टेम्पो फेरी (₹)', 'एक टेम्पो फेरा (₹)')} value={costs.tempoTrip} set={(n) => setCosts({ ...costs, tempoTrip: n })} most={6} />
+      <Confirm next={sameCosts ? null : ops.withCosts(state, costs)}>{sameCosts ? say('No change yet', 'अजून बदल नाही', 'अभी कोई बदलाव नहीं') : say('Save costs', 'खर्च जतन करा', 'खर्च सेव करें')}</Confirm>
     </>
   )
 }

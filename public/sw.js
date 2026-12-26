@@ -16,7 +16,7 @@ async function saveToStore(key, response) {
 async function handlePage(request) {
   try {
     const fresh = await fetch(request)
-    await saveToStore('/', fresh)
+    if (new URL(request.url).pathname === '/') await saveToStore('/', fresh)
     return fresh
   } catch {
     return (await caches.match('/')) || Response.error()

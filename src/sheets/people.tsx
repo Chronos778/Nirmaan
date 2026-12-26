@@ -1,4 +1,5 @@
 // Worker profile, shift/overtime attendance, past work history, and hiring dialogs.
+import { Digits } from './helpers'
 import { cleanPhone, Reach } from '../reach'
 import { useRef, useState } from 'react'
 import { TRADES, TRADE_NAME, type PlaceId, type Site, type SiteId, type Trade, type Worker, toPayday } from '../data'
@@ -48,21 +49,22 @@ export function Person({ id }: { id: number }) {
         : role !== 'supervisor' && <button className="textbtn lone" onClick={() => open({ kind: 'editworker', worker: id })}>{say('Add their phone number', 'फोन नंबर जोडा', 'फ़ोन नंबर जोड़ें')}</button>}
       {role !== 'supervisor' && <button className="textbtn lone" onClick={() => open({ kind: 'editworker', worker: id })}>{say('Edit or remove', 'बदला किंवा काढा', 'बदलें या हटाएँ')}</button>}
       <dl className="trio">
-        {money && <div><dt>Day rate</dt><dd>{ops.rupees(ops.ratesOf(state)[w.trade])}</dd></div>}
-        <div><dt>Days this week</dt><dd>{ops.daysWorked(state, w)}</dd></div>
-        {money ? <div><dt>{toPayday() ? 'Due so far' : 'Due today'}</dt><dd>{ops.rupees(ops.weekPay(state, w))}</dd></div> : <div><dt>Today</dt><dd>{statusNow === 'full' ? 'In' : statusNow === 'half' ? 'Half' : 'Absent'}</dd></div>}
+        {money && <div><dt>{say('Day rate', 'दिवसाचा दर', 'दिहाड़ी')}</dt><dd>{ops.rupees(ops.rateOf(state, w))}</dd></div>}
+        <div><dt>{say('Days this week', 'या आठवड्याचे दिवस', 'इस हफ़्ते के दिन')}</dt><dd>{ops.daysWorked(state, w)}</dd></div>
+        {money ? <div><dt>{toPayday() ? 'Due so far' : 'Due today'}</dt><dd>{ops.rupees(ops.weekPay(state, w))}</dd></div> : <div><dt>{say('Today', 'आज', 'आज')}</dt><dd>{statusNow === 'full' ? say('In', 'आले', 'आए') : statusNow === 'half' ? say('Half', 'अर्धा', 'आधा') : say('Absent', 'गैरहजर', 'गैरहाज़िर')}</dd></div>}
       </dl>
+      {money && <Advance id={id} />}
       <PastWork worker={w} />
       {move && <p className="note">Sent to {ops.site(state, move.to).name}, there by {ops.clock(move.arrives)}.</p>}
-      {!here && <p className="note bad">Absent today.</p>}
-      {statusNow === 'half' && <p className="note">Marked half day today{money && ` (${ops.rupees(ops.ratesOf(state)[w.trade] * 0.5)})`}.</p>}
-      {otNow > 0 && <p className="note">Overtime today: +{otNow}h{money && ` (${ops.rupees(ops.otPay(state, w.trade, otNow))})`}.</p>}
+      {!here && <p className="note bad">{say('Absent today.', 'आज गैरहजर.', 'आज गैरहाज़िर।')}</p>}
+      {statusNow === 'half' && <p className="note">{say('Marked half day today', 'आज अर्धा दिवस', 'आज आधा दिन')}{money && ` (${ops.rupees(ops.rateOf(state, w) * 0.5)})`}.</p>}
+      {otNow > 0 && <p className="note">{say('Overtime today', 'आजचा ओव्हरटाईम', 'आज का ओवरटाइम')}: +{otNow}h{money && ` (${ops.rupees(ops.otPay(state, w.trade, otNow, ops.rateOf(state, w)))})`}.</p>}
       {here && !move && !ops.canMove(state, w) && <p className="note">{ops.placeName(state, at)} hasn't sent attendance, so {ops.firstName(state, id)} can't be moved yet.</p>}
       <section className="part person-att">
         <h3>{say("Today's attendance & overtime", 'आजची हजेरी आणि ओव्हरटाईम', 'आज की हाज़िरी और ओवरटाइम')}</h3>
         <Pick label={say('Shift', 'शिफ्ट', 'शिफ्ट')} value={status} set={(s) => { setStatus(s); if (s === 'absent') setOt(0) }} options={[['full', say('Full day', 'पूर्ण दिवस', 'पूरा दिन')], ['half', say('Half day', 'अर्धा दिवस', 'आधा दिन')], ['absent', say('Absent', 'गैरहजर', 'गैरहाज़िर')]]} />
         {status !== 'absent' && <Stepper label={say('Overtime hours (1.5×)', 'ओव्हरटाईम तास (1.5×)', 'ओवरटाइम घंटे (1.5×)')} value={ot} set={setOt} min={0} max={8} unit="h" />}
-        {detailChanged && <button className="btn go" onClick={() => act(ops.withMarkDetail(state, id, status, ot))}>{say('Save attendance', 'हजेरी जतन करा', 'हाज़िरी सहेजें')}{ot > 0 && money ? ` (+${ops.rupees(ops.otPay(state, w.trade, ot))})` : ''}</button>}
+        {detailChanged && <button className="btn go" onClick={() => act(ops.withMarkDetail(state, id, status, ot))}>{say('Save attendance', 'हजेरी जतन करा', 'हाज़िरी सहेजें')}{ot > 0 && money ? ` (+${ops.rupees(ops.otPay(state, w.trade, ot, ops.rateOf(state, w)))})` : ''}</button>}
       </section>
       {free && (
         <>
@@ -95,7 +97,7 @@ export function Came({ worker, kind }: { worker: Worker; kind: Site['kind'] }) {
 
 function PastWork({ worker }: { worker: Worker }) {
   const r = ops.record(worker), past = worker.past ?? []
-  if (!r) return <p className="note soft">No attendance recorded on previous projects.</p>
+  if (!r) return <p className="note soft">{say("No attendance recorded on previous projects.", "आधीच्या कामांची हजेरी नाही.", "पिछले कामों की हाज़िरी दर्ज नहीं।")}</p>
   return (
     <details className="pastwork">
       <summary>
@@ -112,7 +114,7 @@ function PastWork({ worker }: { worker: Worker }) {
           </li>
         ))}
       </ul>
-      <p>Only working days on completed projects count.</p>
+      <p>{say("Only working days on completed projects count.", "फक्त पूर्ण झालेल्या कामांचे दिवस मोजले आहेत.", "सिर्फ़ पूरे हुए कामों के दिन गिने गए हैं।")}</p>
     </details>
   )
 }
@@ -122,7 +124,7 @@ export function Who() {
   const sites = useSites()
   return (
     <>
-      <h2>Take attendance</h2>
+      <h2>{say("Take attendance", "हजेरी घ्या", "हाज़िरी लें")}</h2>
       <ul className="list menu">
         {sites.map((s) => (
           <li key={s.id}><button onClick={() => open({ kind: 'attendance', site: s.id })}>
@@ -147,7 +149,7 @@ export function Attendance({ site }: { site: SiteId }) {
   return (
     <>
       <h2>{ops.site(state, site).name} attendance</h2>
-      <p className="soft">Tap anyone who is not here.</p>
+      <p className="soft">{say("Tap anyone who is not here.", "जे आले नाहीत त्यांच्यावर दाबा.", "जो नहीं आए उन पर दबाएँ।")}</p>
       {TRADES.map((t) => {
         const list = crew.filter((w) => w.trade === t)
         return list.length > 0 && (
@@ -192,15 +194,33 @@ export function Hire({ site, trade: wanted }: { site?: SiteId; trade?: Trade }) 
   }
   return (
     <>
-      <h2>Add a worker</h2>
-      <label className="field"><span>Name</span><input id="hire-name" maxLength={60} ref={box} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} autoComplete="off" /></label>
+      <h2>{say("Add a worker", "कामगार जोडा", "मज़दूर जोड़ें")}</h2>
+      <label className="field"><span>{say("Name", "नाव", "नाम")}</span><input id="hire-name" maxLength={60} ref={box} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} autoComplete="off" /></label>
       <label className="field"><span>{say('Phone number, if they have one', 'फोन नंबर (असल्यास)', 'फ़ोन नंबर (हो तो)')}</span><input id="hire-phone" type="tel" inputMode="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="off" /></label>
       <TradePick value={trade} set={setTrade} />
       {gaps.length > 0 && <p className="note">{ops.placeName(state, place)} is short of {ops.listOf(gaps.map((t) => ops.count(ops.cell(state, place as SiteId, t).short, t)))}.</p>}
-      <Pick label="Starts at" value={place} set={setPlace} options={[...ops.working(state).map((s) => [s.id, s.name] as [PlaceId, string]), ['camp', 'Labour camp']]} />
-      <button className="btn go addone" disabled={!ok} onClick={add}>{ok ? `Add ${name.trim()}, ${rate} a day` : badPhone ? 'Check the phone number' : 'Enter a name first'}</button>
+      <Pick label={say("Starts at", "कुठे सुरू", "कहाँ से शुरू")} value={place} set={setPlace} options={[...ops.working(state).map((s) => [s.id, s.name] as [PlaceId, string]), ['camp', say("Labour camp", "कामगार कॅम्प", "मज़दूर कैंप")]]} />
+      <button className="btn go addone" disabled={!ok} onClick={add}>{ok ? say(`Add ${name.trim()}, ${rate} a day`, `${name.trim()} जोडा, दिवसाला ${rate}`, `${name.trim()} जोड़ें, ${rate} रोज़`) : badPhone ? say("Check the phone number", "फोन नंबर तपासा", "फ़ोन नंबर जाँचें") : say("Enter a name first", "आधी नाव लिहा", "पहले नाम लिखें")}</button>
       {added.length > 0 && <p className="note" role="status"><b>{added.length === 1 ? '1 worker added' : `${added.length} workers added`}:</b> {added.join(', ')}. Type the next name, or close this when you're done.</p>}
       <button className="textbtn lone" onClick={() => open({ kind: 'rates' })}>{cap(TRADE_NAME[trade][1])} get {rate} a day. Change</button>
+    </>
+  )
+}
+
+/** Money given before Saturday. It comes out of the wages due, and anything left over is carried on. */
+function Advance({ id }: { id: number }) {
+  const { state, act } = useApp()
+  const w = ops.person(state, id)
+  const [open, setOpen] = useState(false), [amount, setAmount] = useState(0)
+  return (
+    <>
+      {!!w.advance && <p className="note">{say(`Advance not yet taken out of wages: ${ops.rupees(w.advance)}`, `मजुरीतून न वळती केलेली उचल: ${ops.rupees(w.advance)}`, `मज़दूरी से न कटा एडवांस: ${ops.rupees(w.advance)}`)}</p>}
+      {open ? (
+        <>
+          <Digits id="advance" label={say('Advance amount (₹)', 'उचल रक्कम (₹)', 'एडवांस रकम (₹)')} value={amount} set={setAmount} most={6} />
+          <button className="btn go" disabled={!amount} onClick={() => { act(ops.withAdvance(state, id, amount)) }}>{say('Record the advance', 'उचल नोंदवा', 'एडवांस दर्ज करें')}{amount ? ` ${ops.rupees(amount)}` : ''}</button>
+        </>
+      ) : <button className="textbtn lone" onClick={() => setOpen(true)}>{say('Give an advance', 'उचल द्या', 'एडवांस दें')}</button>}
     </>
   )
 }

@@ -1,3 +1,5 @@
+import { say } from './words'
+import { alertsOn, askAlerts, canAlert } from './offline'
 import { chooseView, currentView } from './view'
 import { useEffect, useState } from 'react'
 import { auth, call, cloud, explain, problem, type Role } from './cloud'
@@ -187,8 +189,43 @@ export function AccountSheet() {
         </form>
       ) : <button className="textbtn lone" onClick={() => setChanging(true)}>Change password</button>}
       {said && <p role="status" className={said.bad ? 'note bad' : 'note ok'}>{said.text}</p>}
+      {canAlert() && (alertsOn()
+        ? <p className="soft">{say('Alerts are on while the app is open.', 'अ‍ॅप उघडे असताना सूचना चालू आहेत.', 'ऐप खुला रहने पर सूचनाएँ चालू हैं।')}</p>
+        : <button className="textbtn lone" onClick={() => void askAlerts().then((ok) => setSaid(ok ? { text: 'Alerts are on while the app is open.', bad: false } : { text: 'The browser blocked alerts. Allow them in its site settings.', bad: true }))}>{say('Turn on alerts', 'सूचना चालू करा', 'सूचनाएँ चालू करें')}</button>)}
       <button className="btn quiet wide" onClick={() => (waiting && !sure ? setSure(true) : void signOut())}>{sure ? 'Sign out anyway' : 'Sign out'}</button>
       {sure && <p className="note bad">{waiting} {waiting === 1 ? "change hasn't" : "changes haven't"} been sent yet. They stay on this phone and go when you sign in here again today.</p>}
+      <DeleteAccount />
+      <p className="soft"><a href="/privacy.html" target="_blank" rel="noopener">{say('Privacy and terms', 'गोपनीयता आणि अटी', 'निजता और शर्तें')}</a></p>
     </>
+  )
+}
+
+/** Removes the login, and for the contractor the whole company with it. */
+function DeleteAccount() {
+  const { role, company } = useApp()
+  const [open, setOpen] = useState(false), [typed, setTyped] = useState(''), [problem, setProblem] = useState('')
+  const owner = role === 'owner'
+  const go = async () => {
+    try {
+      // Photo files sit outside the database, so they are removed first.
+      if (owner) {
+        const { data } = await cloud.from('photos').select('path').limit(1000)
+        if (data?.length) await cloud.storage.from('photos').remove(data.map((p) => p.path as string))
+      }
+      await call(owner ? 'delete_company' : 'delete_me', owner ? { p_name: typed.trim() } : {})
+      await signOut()
+    } catch (e) { setProblem(explain(e)) }
+  }
+  if (!open) return <button className="textbtn lone danger" onClick={() => setOpen(true)}>{owner ? say('Delete company and account', 'कंपनी आणि खाते हटवा', 'कंपनी और खाता हटाएँ') : say('Delete my account', 'माझे खाते हटवा', 'मेरा खाता हटाएँ')}</button>
+  return (
+    <div className="pinbox">
+      <p className="bad">{owner
+        ? say(`This removes every record and login in ${company.name}. It cannot be undone. Type the company name to confirm.`, `${company.name} मधील सर्व नोंदी आणि खाती कायमची हटतील. खात्रीसाठी कंपनीचे नाव लिहा.`, `${company.name} का हर रिकॉर्ड और खाता हमेशा के लिए हट जाएगा। पुष्टि के लिए कंपनी का नाम लिखें।`)
+        : say('This removes your login. What you recorded stays with the company.', 'तुमचे खाते हटेल. तुमच्या नोंदी कंपनीकडे राहतील.', 'आपका खाता हटेगा। आपके रिकॉर्ड कंपनी के पास रहेंगे।')}</p>
+      {owner && <label className="field"><span>{say('Company name', 'कंपनीचे नाव', 'कंपनी का नाम')}</span><input id="delete-name" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" /></label>}
+      {problem && <p className="bad" role="alert">{problem}</p>}
+      <button className="btn danger" disabled={owner && typed.trim() !== company.name} onClick={() => void go()}>{say('Delete for good', 'कायमचे हटवा', 'हमेशा के लिए हटाएँ')}</button>
+      <button className="textbtn lone" onClick={() => setOpen(false)}>{say('Keep it', 'राहू द्या', 'रहने दें')}</button>
+    </div>
   )
 }

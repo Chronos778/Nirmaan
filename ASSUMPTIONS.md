@@ -23,7 +23,7 @@ It also follows these limits:
 
 ## Travel
 
-- Travel time is the difference between the two places in minutes by local train from Virar, plus 25 minutes to pack up and reach the station. These times are approximate.
+- Travel time is the difference between the two places in minutes (by local train near Virar, and by road distance elsewhere in India), plus 25 minutes to pack up and reach the station. These times are approximate.
 - Travel pay is ₹100 per person up to 30 minutes on the train, and ₹150 beyond that.
 - Covering a better-paid trade earns that trade's rate for the day. The difference is paid once, even if the person is moved again.
 - Someone already sent today finishes that trip before starting the next.
@@ -61,7 +61,10 @@ It also follows these limits:
 
 ## Material
 
-- Only cement, steel and blocks are tracked.
+- Cement, steel and blocks are built in. A company can add its own materials and suppliers.
+- Own day rates, travel fares and the tempo trip price can be changed in the app. Holidays listed are Maharashtra's.
+- Attendance is filed when a day closes. A day nobody opened the app has no record until the office fills it in.
+- An advance comes out of Saturday's wages. What the week doesn't cover is carried on.
 - A site is short when its stock will not last until the next truck. Sunday is not a working day.
 - When a material first arrives at a site without a stated daily use, the app assumes it lasts six working days.
 - A truck adds nothing until someone records what arrived.

@@ -1,13 +1,22 @@
 // Project spending/progress, finish-date forecasting, timelines, wages, cashbook, and bill relief.
-import { CASH, DAY_RATE, RULES, TODAY, TRADES, type Month, type Payment, type SiteId, type Trade, type Worker, type Rates, TRADE_NAME, toPayday, LEDGER, type LedgerRow } from '../data'
+import { CASH, DAY_RATE, RULES, TODAY, TRADES, type Month, type Payment, type SiteId, type Trade, type Worker, type Rates, TRADE_NAME, toPayday, LEDGER, type LedgerRow, COSTS, type Costs } from '../data'
 import { addDays, addMonths, daysBetween } from '../dates'
 import { dateLabel, site, type Action, type AttendanceStatus, type State, rupees, add } from './core'
-import { crewAt, everyone, otOf, statusOf, stopped, workToday, isLeaving } from './people'
+import { crewAt, everyone, person, otOf, statusOf, stopped, workToday, isLeaving } from './people'
 import { withLatePayment } from './stock'
 
 export const dayFactor = (status: AttendanceStatus) => (status === 'full' ? 1 : status === 'half' ? 0.5 : 0)
 /** What each trade is paid a day, with anything changed today. */
 export const ratesOf = (state: State): Rates => state.findLast((a) => a.rates)?.rates ?? DAY_RATE
+/** This person's own rate, or the one for their trade. */
+export const rateOf = (state: State, w: Worker) => w.rate || ratesOf(state)[w.trade]
+export const costsOf = (state: State): Costs => state.findLast((a) => a.costs)?.costs ?? { travelShort: RULES.travelShort, travelLong: RULES.travelLong, tempoTrip: RULES.tempoTrip, ...COSTS }
+export const withCosts = (state: State, costs: Costs): State => {
+  const old = costsOf(state)
+  return old.travelShort === costs.travelShort && old.travelLong === costs.travelLong && old.tempoTrip === costs.tempoTrip ? state : add(state, 'Travel and tempo costs changed', { costs })
+}
+export const withAdvance = (state: State, id: number, amount: number): State =>
+  add(state, `Advance of ${rupees(amount)} to ${person(state, id).name}`, { advance: { workerId: id, amount } })
 export function withRates(state: State, rates: Rates): State {
   const old = ratesOf(state), changed = TRADES.filter((t) => rates[t] !== old[t])
   if (!changed.length) return state
@@ -97,10 +106,13 @@ export function timeline(state: State, id: SiteId): Point[] {
   return [...past, now, ...next]
 }
 
-export const otPay = (state: State, trade: Trade, otHours: number) => Math.round(otHours * (ratesOf(state)[trade] / 8) * 1.5)
-export const basePayToday = (state: State, w: Worker) => ratesOf(state)[w.trade] * dayFactor(statusOf(state, w)) + otPay(state, w.trade, otOf(state, w))
+export const otPay = (state: State, trade: Trade, otHours: number, rate = ratesOf(state)[trade]) => Math.round(otHours * (rate / 8) * 1.5)
+export const basePayToday = (state: State, w: Worker) => rateOf(state, w) * dayFactor(statusOf(state, w)) + otPay(state, w.trade, otOf(state, w), rateOf(state, w))
 const daysWorked = (state: State, w: Worker) => w.daysThisWeek + dayFactor(statusOf(state, w)) - Number(w.present)
-export const weekPay = (state: State, w: Worker) => ratesOf(state)[w.trade] * daysWorked(state, w) + otPay(state, w.trade, otOf(state, w)) + (w.owed ?? 0)
+/** Wages earned this week, before any advance comes out. */
+export const earned = (state: State, w: Worker) => rateOf(state, w) * daysWorked(state, w) + otPay(state, w.trade, otOf(state, w), rateOf(state, w)) + (w.owed ?? 0)
+/** What is still to be handed over on Saturday. */
+export const weekPay = (state: State, w: Worker) => Math.max(0, earned(state, w) - (w.advance ?? 0))
 export { daysWorked }
 export const weeklyWages = (state: State) => everyone(state).reduce((sum, w) => sum + weekPay(state, w), 0)
 export const actionCost = (a: Action) => [...a.moves, ...a.transfers].reduce((n, x) => n + x.cost, 0) + (a.expense?.amount ?? 0)
@@ -140,12 +152,12 @@ export interface CashRow { id: string; inDays: number; day: string; what: string
  * Saturday if that is later, and counts every payday on the way: bills being covered means little if wages are not.
  */
 export function cashbook(state: State) {
+  const advanced = state.reduce((n, a) => n + (a.advance?.amount ?? 0), 0)
   const moved = state.reduce((n, a) => n + actionCost(a) - (a.expense?.amount ?? 0), 0)
   const spent = state.reduce((n, a) => n + (a.expense?.amount ?? 0), 0)
   const due = payments(state)
   const settled = settledPayments(state)
-  const rates = ratesOf(state)
-  const aDay = everyone(state).reduce((n, w) => n + (isLeaving(state, w) ? 0 : rates[w.trade]), 0), week = aDay * RULES.workWeek
+  const aDay = everyone(state).reduce((n, w) => n + (isLeaving(state, w) ? 0 : rateOf(state, w)), 0), week = aDay * RULES.workWeek
   const payday = toPayday()
   const paydays = Math.floor((Math.max(7 + payday, ...due.map((c) => c.inDays)) - payday) / 7)
   const lines = [
@@ -153,6 +165,7 @@ export function cashbook(state: State) {
     { id: 'wages', inDays: payday, what: "This week's wages", amount: -(weeklyWages(state) + aDay * payday) },
     ...(moved ? [{ id: 'moves', inDays: 0, what: 'Travel and extra pay', amount: -moved }] : []),
     ...(spent ? [{ id: 'spent', inDays: 0, what: 'Site expenses', amount: -spent }] : []),
+    ...(advanced ? [{ id: 'advances', inDays: 0, what: 'Advances to workers', amount: -advanced }] : []),
     ...settled,
     ...Array.from({ length: paydays }, (_, i) => ({ id: `wages${i + 1}`, inDays: payday + 7 * (i + 1), what: i ? 'Weekly wages' : "Next week's wages", amount: -week })),
     ...due,
@@ -173,6 +186,7 @@ export function todayLedger(state: State): LedgerRow[] {
     return [
       ...(a.expense ? [{ date: TODAY, what: a.expense.kind, amount: -a.expense.amount, site: name(a.expense.site), by }] : []),
       ...(moved ? [{ date: TODAY, what: a.label, amount: -moved, site: name([...a.moves, ...a.transfers][0].to), by }] : []),
+      ...(a.advance ? [{ date: TODAY, what: a.label.replace(/ of ₹[\d,]+/, ''), amount: -a.advance.amount, by }] : []),
     ]
   })
   return [...rows, ...settledPayments(state).map((p) => ({ date: TODAY, what: p.what, amount: p.amount, site: name(p.site) }))]

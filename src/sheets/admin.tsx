@@ -61,10 +61,12 @@ export function EditWorker({ id }: { id: number }) {
   const [name, setName] = useState(w.name)
   const [trade, setTrade] = useState<Trade>(w.trade)
   const [phone, setPhone] = useState(w.phone ?? '')
+  const [rate, setRate] = useState(w.rate ?? 0)
+  const badRate = !!rate && (rate < 100 || rate > 10000)
   const [sure, setSure] = useState(false)
   const next = name.trim(), number = cleanPhone(phone), badPhone = !!phone.trim() && !number
-  const change = { ...(next !== w.name && { name: next }), ...(trade !== w.trade && { trade }), ...(number !== (w.phone ?? '') && !badPhone && { phone: number }) }
-  const ok = next.length > 1 && !badPhone && !!Object.keys(change).length
+  const change = { ...(next !== w.name && { name: next }), ...(trade !== w.trade && { trade }), ...(number !== (w.phone ?? '') && !badPhone && { phone: number }), ...(rate !== (w.rate ?? 0) && !badRate && { rate }) }
+  const ok = next.length > 1 && !badPhone && !badRate && !!Object.keys(change).length
   return (
     <>
       <h2>{say(`Edit ${w.name}`, `${w.name} बदला`, `${w.name} बदलें`)}</h2>
@@ -72,6 +74,8 @@ export function EditWorker({ id }: { id: number }) {
       <label className="field"><span>{say('Phone number (optional)', 'फोन नंबर (ऐच्छिक)', 'फ़ोन नंबर (वैकल्पिक)')}</span><input id="edit-worker-phone" type="tel" inputMode="tel" value={phone} maxLength={20} placeholder="+91 98765 43210" onChange={(e) => setPhone(e.target.value)} autoComplete="off" /></label>
       {badPhone && <p className="bad">{say('Enter a valid phone number (7–20 digits).', 'वैध फोन नंबर भरा.', 'सही फ़ोन नंबर भरें।')}</p>}
       <TradePick value={trade} set={setTrade} />
+      <Digits id="edit-worker-rate" label={say('Own day rate (₹). Leave empty to use the trade rate.', 'स्वतःचा दिवसाचा दर (₹). रिकामे ठेवल्यास कामाचा दर.', 'अपनी दिहाड़ी (₹)। खाली छोड़ें तो काम की दर।')} value={rate} set={setRate} most={5} />
+      {badRate && <p className="bad">{say('Between 100 and 10,000.', '100 ते 10,000 दरम्यान.', '100 से 10,000 के बीच।')}</p>}
       <button className="btn go" disabled={!ok} onClick={() => act(ops.withWorkerEdit(state, id, change))}>{ok ? say('Save changes', 'बदल जतन करा', 'बदलाव सहेजें') : badPhone ? say('Check the phone number', 'फोन नंबर तपासा', 'फ़ोन नंबर जाँचें') : say('No change yet', 'अजून बदल नाही', 'अभी कोई बदलाव नहीं')}</button>
       <button className={`textbtn lone danger ${sure ? 'sure' : ''}`} onClick={() => (sure ? act(ops.withWorkerRemoved(state, id)) : setSure(true))}>
         {sure ? say(`Tap again to remove ${w.name}. No wages will be paid to them.`, `${w.name} काढण्यासाठी पुन्हा दाबा. मजुरी दिली जाणार नाही.`, `${w.name} हटाने के लिए फिर दबाएँ. मज़दूरी नहीं मिलेगी.`) : say('Added by mistake? Remove', 'चुकून जोडले? काढा', 'गलती से जोड़ा? हटाएँ')}
