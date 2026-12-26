@@ -55,19 +55,39 @@ export function MaterialForm({ id }: { id?: string }) {
   const [name, setName] = useState(old?.name ?? '')
   const [unit, setUnit] = useState(old?.unit ?? '')
   const [sure, setSure] = useState(false)
+  const [seller, setSeller] = useState('')
+  const [phone, setPhone] = useState('')
+  const number = cleanPhone(phone)
+  const supplied = !old && !!(seller.trim() || phone.trim())
   const title = name.trim() && cap(name.trim())
   const taken = [...ITEMS.map((i) => ITEM_NAME[i]), ...ops.materials(state).filter((m) => m.id !== id).map((m) => m.name)].some((n) => n.toLowerCase() === title.toLowerCase())
   const missing = title.length < 2 ? say('Enter a name first', 'आधी नाव लिहा', 'पहले नाम लिखें')
     : taken ? say('That material is already there', 'हे साहित्य आधीच आहे', 'यह सामान पहले से है')
-      : !unit.trim() ? say('Pick what it is counted in', 'कशात मोजतात ते निवडा', 'किसमें गिनते हैं, चुनें') : null
+      : !unit.trim() ? say('Pick what it is counted in', 'कशात मोजतात ते निवडा', 'किसमें गिनते हैं, चुनें')
+        : supplied && seller.trim().length < 2 ? say("Enter the supplier's name", 'पुरवठादाराचे नाव लिहा', 'सप्लायर का नाम लिखें')
+          : supplied && !number ? say("Enter the supplier's phone number", 'पुरवठादाराचा फोन नंबर लिहा', 'सप्लायर का फ़ोन नंबर लिखें') : null
   const done = () => (back ?? close)()
+  // The material and who sells it are saved together, with one undo.
+  const save = () => {
+    const material = { name: title, unit: unit.trim() }
+    const next = supplied ? ops.withSupplied(state, material, { name: seller.trim(), phone: number }) : ops.withMaterial(state, { id, ...material })
+    act(next, true)
+    done()
+  }
   return (
     <>
       <h2>{old ? old.name : say('New material', 'नवीन साहित्य', 'नया सामान')}</h2>
       <label className="field"><span>{say('Name', 'नाव', 'नाम')}</span><input id="material-name" value={name} maxLength={30} placeholder="Sand, tiles, paint" onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
       <Pick label={say('Counted in', 'कशात मोजतात', 'किसमें गिनते हैं')} value={unit} set={setUnit} options={UNITS.map((u) => [u, u])} />
       <label className="field"><span>{say('Or type it', 'किंवा लिहा', 'या लिखें')}</span><input id="material-unit" value={unit} maxLength={12} onChange={(e) => setUnit(e.target.value)} autoComplete="off" /></label>
-      <button className="btn go" disabled={!!missing} onClick={() => { act(ops.withMaterial(state, { id, name: title, unit: unit.trim() }), true); done() }}>{missing ?? say('Save', 'जतन करा', 'सहेजें')}</button>
+      {!old && (
+        <>
+          <p className="soft">{say('Who supplies it? Optional. Supervisors can call or message them.', 'कोण पुरवतो? ऐच्छिक. सुपरवायझर त्यांना फोन करू शकतात.', 'कौन देता है? वैकल्पिक। सुपरवाइज़र उन्हें फ़ोन कर सकते हैं।')}</p>
+          <label className="field"><span>{say('Supplier name or shop', 'पुरवठादार किंवा दुकान', 'सप्लायर या दुकान')}</span><input id="material-seller" value={seller} maxLength={60} onChange={(e) => setSeller(e.target.value)} autoComplete="off" /></label>
+          <label className="field"><span>{say('Supplier phone', 'पुरवठादाराचा फोन', 'सप्लायर का फ़ोन')}</span><input id="material-phone" type="tel" inputMode="tel" value={phone} maxLength={20} onChange={(e) => setPhone(e.target.value)} autoComplete="off" /></label>
+        </>
+      )}
+      <button className="btn go" disabled={!!missing} onClick={save}>{missing ?? say('Save', 'जतन करा', 'सहेजें')}</button>
       {old && <button className={`textbtn lone danger ${sure ? 'sure' : ''}`} onClick={() => { if (!sure) return setSure(true); act(ops.withMaterial(state, { ...old, removed: true }), true); done() }}>
         {sure ? say(`Tap again. ${old.name} and its stock leave every site.`, 'काढण्यासाठी पुन्हा दाबा', 'हटाने के लिए फिर दबाएँ') : say('Remove this material', 'साहित्य काढा', 'सामान हटाएँ')}</button>}
     </>

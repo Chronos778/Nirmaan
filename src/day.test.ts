@@ -275,3 +275,11 @@ test('a finished site can be handed over early: its people go free and it asks f
   expect(ops.finishDate([], 'virar').likely).toBe('2026-12-26')
   expect(ops.working(ops.withReopened([], 'virar')).map((x) => x.id)).toContain('virar')
 })
+
+test('a new material and its supplier are one change, and last past the day', () => {
+  const s = ops.withSupplied([], { name: 'Waterproofing', unit: 'litres' }, { name: 'Dr Fix Traders', phone: '9820012345' })
+  expect(s).toHaveLength(1)
+  load(roll(s, '2026-12-28'))
+  const made = ops.materials([]).find((m) => m.name === 'Waterproofing')!
+  expect(ops.suppliersOf([], made.id).map((c) => c.name)).toEqual(['Dr Fix Traders'])
+})

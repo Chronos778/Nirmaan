@@ -131,7 +131,7 @@ export const withSiteEdit = (state: State, id: SiteId, change: Omit<NonNullable<
   add(state, `${change.name ?? site(state, id).name}: details changed`, { editSite: { id, ...change } })
 /** A finished site given to the client, early or not. Nothing more is needed there and its people are free. */
 export const withHandover = (state: State, id: SiteId) =>
-  add(state, `${site(state, id).name} handed over`, { editSite: { id, handedOver: TODAY, need: { mason: 0, bar: 0, carpenter: 0, electrician: 0, plumber: 0, helper: 0 } } })
+  add(state, `${site(state, id).name} handed over`, { progress: { site: id, done: 100 }, editSite: { id, handedOver: TODAY, need: { mason: 0, bar: 0, carpenter: 0, electrician: 0, plumber: 0, helper: 0 } } })
 export const withReopened = (state: State, id: SiteId) =>
   add(state, `${site(state, id).name} reopened`, { editSite: { id, handedOver: '' } })
 export const withSiteClosed = (state: State, id: SiteId) =>

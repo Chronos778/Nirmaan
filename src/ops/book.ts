@@ -17,6 +17,14 @@ export function withMaterial(state: State, m: Omit<Material, 'id'> & { id?: stri
   nameMaterial(material)
   return add(state, m.removed ? `${m.name} removed from materials` : `Material ${m.name} saved`, { material })
 }
+/** A new material and who sells it, saved as one change so neither can go missing. */
+export function withSupplied(state: State, m: Omit<Material, 'id'>, seller: Omit<Contact, 'id' | 'items' | 'kind'>): State {
+  const next = withMaterial(state, m), made = next.at(-1)!
+  const known = contacts(state).find((c) => c.kind === 'supplier' && c.phone === seller.phone)
+  const items = [...(known?.items ?? []), made.material!.id]
+  const contact: Contact = known ? { ...known, items } : { ...seller, id: `c${newId()}`, kind: 'supplier', items }
+  return [...state, { ...made, contact }]
+}
 export function withContact(state: State, c: Omit<Contact, 'id'> & { id?: string }): State {
   const contact = { ...c, id: c.id ?? `c${newId()}` }
   return add(state, c.removed ? `${c.name} removed from contacts` : `Contact ${c.name} saved`, { contact })

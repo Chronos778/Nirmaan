@@ -96,8 +96,9 @@ export function Buy({ site: firstSite, item: firstItem }: { site?: SiteId; item?
   return (
     <>
       <h2>{say('Material arrived', 'साहित्य आले', 'सामान आया')}</h2>
-      <Pick label={say('Material', 'साहित्य', 'सामान')} value={item} set={(i: Item) => { setItem(i); setUse(null) }} options={ops.items(state).map((i) => [i, itemWord(i)])} />
-      {role !== 'supervisor' && <button className="textbtn" onClick={() => open({ kind: 'material' })}>{say('Something else? Add a material', 'दुसरे काही? साहित्य जोडा', 'कुछ और? सामान जोड़ें')}</button>}
+      {/* "+ Other" sits with the materials, so a new one is found where it is missed. */}
+      <Pick label={say('Material', 'साहित्य', 'सामान')} value={item} set={(i: Item) => { if (i === '+') return open({ kind: 'material' }); setItem(i); setUse(null) }}
+        options={[...ops.items(state).map((i) => [i, itemWord(i)] as [Item, string]), ...(role !== 'supervisor' ? [['+', say('+ Other', '+ इतर', '+ अन्य')] as [Item, string]] : [])]} />
       <SitePick value={at} set={setSite} />
       <Digits id="buy-count" label={say(`How many ${ITEM_UNIT[item][1]}`, `किती ${item === 'cement' ? 'पोती' : item === 'steel' ? 'किलो' : 'ब्लॉक'}`, `कितने ${item === 'cement' ? 'बोरी' : item === 'steel' ? 'किलो' : 'ब्लॉक'}`)} value={n} set={setN} most={6} />
       <Digits id="buy-paid" label={say('Paid today in rupees, if anything', 'आज दिलेली रक्कम (असल्यास)', 'आज दी गई राशि (यदि हो)')} value={paid} set={setPaid} />
@@ -109,6 +110,7 @@ export function Buy({ site: firstSite, item: firstItem }: { site?: SiteId; item?
         </section>
       )}
       <Confirm next={n ? ops.withBought(state, at, item, n, paid, known ? undefined : { perDay, days: truck }) : null}>{n ? say(`Add ${amountOf(n, item)} to ${ops.site(state, at).name}`, `${ops.site(state, at).name} मध्ये ${amountOf(n, item)} जोडा`, `${ops.site(state, at).name} में ${amountOf(n, item)} जोड़ें`) : say('Enter how many first', 'आधी संख्या भरा', 'पहले मात्रा भरें')}</Confirm>
+      <Suppliers item={item} message={`Please send ${itemWord(item).toLowerCase()} to ${ops.site(state, at).name}.`} />
     </>
   )
 }
@@ -280,7 +282,7 @@ export function HandoverAction({ site, from }: { site: SiteId; from?: ops.State 
   if (role === 'supervisor' || ops.project(next, site).done < 100) return null
   const early = TODAY < s.finish
   return (
-    <button className="btn go" onClick={() => open({ kind: 'preview', title: say(`Hand over ${s.name}`, `${s.name} चा ताबा द्या`, `${s.name} सौंपें`), next: ops.withHandover(next, site), cta: say('Confirm handover', 'ताबा निश्चित करा', 'सौंपना पक्का करें') })}>
+    <button className="btn go" onClick={() => open({ kind: 'preview', title: say(`Hand over ${s.name}`, `${s.name} चा ताबा द्या`, `${s.name} सौंपें`), next: ops.withHandover(state, site), cta: say('Confirm handover', 'ताबा निश्चित करा', 'सौंपना पक्का करें') })}>
       {early ? say('Hand over early', 'लवकर ताबा द्या', 'समय से पहले सौंपें') : say('Hand over', 'ताबा द्या', 'सौंपें')}
       <span>{say('Its people become free to send elsewhere', 'इथले कामगार इतरत्र पाठवता येतील', 'यहाँ के मज़दूर कहीं और भेज सकेंगे')}</span>
     </button>
