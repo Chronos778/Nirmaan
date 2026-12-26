@@ -47,7 +47,7 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
     case 'bill': return <Bill />
     case 'buy': return <Buy site={sheet.site} item={sheet.item} />
     case 'stop': return <Stop site={sheet.site} />
-    case 'start': return <Start />
+    case 'start': return <Start name={sheet.name} />
     case 'spot': return <SpotSheet key={sheet.site} site={sheet.site} />
     case 'import': return <ImportWorkers />
     case 'register': return <Register />

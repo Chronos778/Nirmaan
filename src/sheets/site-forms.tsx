@@ -155,10 +155,10 @@ export function Work({ site }: { site: SiteId }) {
   )
 }
 
-export function Start() {
+export function Start({ name: asked }: { name?: string }) {
   useLang()
-  const { state } = useApp()
-  const [name, setName] = useState('')
+  const { state, back } = useApp()
+  const [name, setName] = useState(asked?.slice(0, 24) ?? '')
   const [kind, setKind] = useState<Site['kind']>('flats')
   const [where, setWhere] = useState('')
   const [budget, setBudget] = useState(0)
@@ -200,7 +200,8 @@ export function Start() {
         {ops.items(state).map((i) => <Stepper key={i} label={i === 'blocks' ? itemWord(i) : `${itemWord(i)}, ${i === 'cement' ? say('bags', 'पोती', 'बोरी') : i === 'steel' ? say('kg', 'किलो', 'किलो') : ITEM_UNIT[i][1]}`} value={use[i] ?? 0} set={(n) => setUse({ ...use, [i]: n })} min={0} max={5000} step={i === 'cement' ? 5 : 50} />)}
         {used.length > 0 && <Stepper label={say('First truck', 'पहिली गाडी', 'पहली गाड़ी')} value={truck} show={ops.dateLabel(ops.calendarDays(truck))} set={setTruck} min={1} max={12} />}
       </section>
-      <Confirm next={next}>{missing ?? say(`Start ${title}`, `${title} सुरू करा`, `${title} शुरू करें`)}</Confirm>
+      {/* Asked for from a file being imported: go back to it once the site exists. */}
+      <Confirm next={next} then={asked ? back ?? undefined : undefined}>{missing ?? say(`Start ${title}`, `${title} सुरू करा`, `${title} शुरू करें`)}</Confirm>
     </>
   )
 }

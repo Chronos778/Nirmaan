@@ -23,7 +23,14 @@ test('the demo crew goes in whole, as one change that settles', () => {
 test('the file with mistakes says what is wrong with each line', () => {
   const plan = planImport([], mistakes)
   expect(plan.add.map((w) => w.name)).toEqual(['Sanjay Good', 'Yadav, Ramesh Jr'])
-  expect(plan.skipped.map((s) => s.line)).toEqual([3, 4, 5, 6, 7, 8])
+  expect(plan.skipped.map((s) => s.line)).toEqual([3, 4, 6, 7, 8])
+  expect(plan.missing).toEqual([{ site: 'Mumbai Central', rows: 1 }])
+})
+
+test('a site the company lacks waits for an answer, then its people go where it says', () => {
+  const file = 'name,trade,site\nA One,mason,Alibag\nB Two,helper,alibag'
+  expect(planImport([], file).missing).toEqual([{ site: 'Alibag', rows: 2 }])
+  expect(planImport([], file, { alibag: 'camp' }).add.map((w) => w.place)).toEqual(['camp', 'camp'])
 })
 
 test('a file without the needed columns is refused', () => {

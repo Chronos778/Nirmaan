@@ -21,7 +21,7 @@ export type Sheet =
   | { kind: 'bill' }
   | { kind: 'buy'; site?: SiteId; item?: Item }
   | { kind: 'stop'; site?: SiteId }
-  | { kind: 'start' }
+  | { kind: 'start'; name?: string }
   | { kind: 'spot'; site: SiteId }
   | { kind: 'hire'; site?: SiteId; trade?: Trade }
   | { kind: 'import' }
@@ -170,7 +170,7 @@ export function Offline() {
 }
 
 /** What the change does to everything else, then the button that makes it. */
-export function Confirm({ next, quiet, children }: { next: ops.State | null; quiet?: boolean; children: ReactNode }) {
+export function Confirm({ next, quiet, then, children }: { next: ops.State | null; quiet?: boolean; then?: () => void; children: ReactNode }) {
   const { state, act, money } = useApp()
   const t = useT()
   const list = next ? ops.consequences(state, next, money) : []
@@ -182,7 +182,7 @@ export function Confirm({ next, quiet, children }: { next: ops.State | null; qui
           {list.length ? <ul>{list.map((c) => <li key={c.text} className={c.bad ? 'worse' : 'fine'}><span>{c.text}{c.why && <small className="why">{c.why}</small>}</span></li>)}</ul> : <p>Nothing else is affected.</p>}
         </div>
       )}
-      <button className="btn go" disabled={!next} onClick={() => next && act(next)}>{children}</button>
+      <button className="btn go" disabled={!next} onClick={() => { if (!next) return; act(next, !!then); then?.() }}>{children}</button>
     </div>
   )
 }

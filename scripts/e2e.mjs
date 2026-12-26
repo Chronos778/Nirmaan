@@ -285,6 +285,14 @@ ok('a new contractor starts empty and is walled off')
   const rows = (await boss.rpc('get_attendance', { p_day: past })).data
   same([rows.length, rows[0].status, rows[0].fixedBy], [1, 'half', 'Real Builder'], 'it is kept, with who did it')
   yes((await boss.rpc('mark_attendance', { p_day: today, p_worker: '1', p_status: 'full' })).status !== 200, 'today is not a past day')
+  // Someone added today, who is not in the records until the day closes.
+  same((await save(boss, today, [entry({ hired: [{ id: 77, name: 'New Man', trade: 'mason', place: 'sa', present: true, daysThisWeek: 1 }] })])).data.refused, [], 'hired today')
+  const yesterday = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10)
+  const marked = await boss.rpc('mark_attendance', { p_day: yesterday, p_worker: '77', p_status: 'full' })
+  same(marked.status, 200, JSON.stringify(marked.data))
+  same((await boss.rpc('get_attendance', { p_day: yesterday })).data.map((r) => r.name), ['New Man'], 'filed')
+  const unpaid = new Date(today + 'T00:00:00Z').getUTCDay() !== 0
+  same((await book(boss)).list.flatMap((a) => a.hired ?? [])[0].daysThisWeek, unpaid ? 2 : 1, 'and counted towards this week')
   yes((await boss.rpc('mark_attendance', { p_day: past, p_worker: '999', p_status: 'full' })).status !== 200, 'nobody unknown')
   same((await boss.rpc('get_attendance_month', { p_month: '2026-01-20' })).data.map((r) => r.day), [past], 'the month download')
   yes((await real.rpc('get_attendance', { p_day: past })).data.length === 1 && (await who.boss.rpc('get_attendance', { p_day: past })).data.length === 0, 'another company sees none of it')

@@ -42,6 +42,7 @@ const SAID: Record<string, string> = {
   day_closed: 'That day is closed.',
   name_mismatch: 'Type the company name exactly as shown.',
   not_past: 'Only earlier days can be changed here. Mark today on the worker.',
+  bad_records: "That couldn't be saved. Reload and try again.",
 }
 export const explain = (e: unknown) => (e instanceof Problem && SAID[e.code]) || 'Something went wrong on our side. Try again in a minute.'
 
