@@ -9,6 +9,7 @@ import * as ops from '../ops'
 import { Confirm, useApp, type Sheet } from '../shared'
 import { time } from './helpers'
 import { call, explain } from '../cloud'
+import { say } from '../words'
 
 export function Preview({ title, next, cta }: { title: string; next: ops.State; cta: string }) {
   return (
@@ -28,20 +29,20 @@ export function Report() {
   const isOwner = role === 'owner'
   const isSup = role === 'supervisor'
   const rows: [Sheet, string, string][] = [
-    [isSup && me.sites.length === 1 ? { kind: 'attendance', site: roleSite } : { kind: 'who' }, "Workers didn't come", 'Mark attendance for a site'],
-    [{ kind: 'need', site: isSup ? roleSite : undefined }, 'A site needs more people', 'Or fewer than planned'],
-    [{ kind: 'stop', site: isSup ? roleSite : undefined }, 'Work stopped at a site', 'Rain, an accident, no power or an inspection'],
-    ...(!isSup ? [[{ kind: 'hire' }, 'New worker joined', 'Add them to a site or the camp'] as [Sheet, string, string]] : []),
-    ...(!isSup ? [[{ kind: 'start' }, 'A new site started', 'With its people, material and budget'] as [Sheet, string, string]] : []),
-    [{ kind: 'late' }, 'A delivery date changed', 'Later or earlier than planned'],
-    [{ kind: 'buy', site: isSup ? roleSite : undefined }, 'Material arrived', 'Bought today or sent by a supplier'],
-    [{ kind: 'expense', site: isSup ? roleSite : undefined }, 'Money was spent', 'Transport, repair, tools and more'],
-    ...(!isSup ? [[{ kind: 'bill' }, 'A new bill or payment', 'To pay later, or coming from a client'] as [Sheet, string, string]] : []),
-    ...(!isSup ? [[{ kind: 'payment' }, 'A payment date changed', 'Or mark a bill paid / received'] as [Sheet, string, string]] : []),
-    [{ kind: 'date' }, 'Add an important date', 'Inspection, visit, meeting or deadline'],
-    [{ kind: 'summary' }, 'Daily summary', 'Copy or share on WhatsApp'],
+    [isSup && me.sites.length === 1 ? { kind: 'attendance', site: roleSite } : { kind: 'who' }, say("Workers didn't come", 'कामगार आले नाहीत', 'मज़दूर नहीं आए'), say('Mark attendance for a site', 'साईटची हजेरी लावा', 'साइट की हाज़िरी लगाएं')],
+    [{ kind: 'need', site: isSup ? roleSite : undefined }, say('A site needs more people', 'साईटला जास्त माणसे हवीत', 'साइट को ज़्यादा लोग चाहिए'), say('Or fewer than planned', 'किंवा ठरल्यापेक्षा कमी', 'या तय से कम')],
+    [{ kind: 'stop', site: isSup ? roleSite : undefined }, say('Work stopped at a site', 'साईटवर काम थांबले', 'साइट पर काम रुका'), say('Rain, an accident, no power or an inspection', 'पाऊस, अपघात, वीज नाही किंवा तपासणी', 'बारिश, हादसा, बिजली नहीं या जांच')],
+    ...(!isSup ? [[{ kind: 'hire' }, say('New worker joined', 'नवीन कामगार आला', 'नया मज़दूर आया'), say('Add them to a site or the camp', 'साईट किंवा कॅम्पमध्ये जोडा', 'साइट या कैंप में जोड़ें')] as [Sheet, string, string]] : []),
+    ...(!isSup ? [[{ kind: 'start' }, say('A new site started', 'नवीन साईट सुरू झाली', 'नई साइट शुरू हुई'), say('With its people, material and budget', 'माणसे, साहित्य आणि बजेटसह', 'लोग, सामान और बजट के साथ')] as [Sheet, string, string]] : []),
+    [{ kind: 'late' }, say('A delivery date changed', 'डिलिव्हरीची तारीख बदलली', 'डिलीवरी की तारीख बदली'), say('Later or earlier than planned', 'ठरल्यापेक्षा उशिरा किंवा लवकर', 'तय से देर या जल्दी')],
+    [{ kind: 'buy', site: isSup ? roleSite : undefined }, say('Material arrived', 'साहित्य आले', 'सामान आया'), say('Bought today or sent by a supplier', 'आज घेतले किंवा सप्लायरने पाठवले', 'आज खरीदा या सप्लायर ने भेजा')],
+    [{ kind: 'expense', site: isSup ? roleSite : undefined }, say('Money was spent', 'पैसे खर्च झाले', 'पैसे खर्च हुए'), say('Transport, repair, tools and more', 'वाहतूक, दुरुस्ती, अवजारे इत्यादी', 'ढुलाई, मरम्मत, औज़ार आदि')],
+    ...(!isSup ? [[{ kind: 'bill' }, say('A new bill or payment', 'नवीन बिल किंवा पेमेंट', 'नया बिल या भुगतान'), say('To pay later, or coming from a client', 'नंतर द्यायचे किंवा ग्राहकाकडून येणारे', 'बाद में देना या ग्राहक से आना')] as [Sheet, string, string]] : []),
+    ...(!isSup ? [[{ kind: 'payment' }, say('A payment date changed', 'पेमेंटची तारीख बदलली', 'भुगतान की तारीख बदली'), say('Or mark a bill paid / received', 'किंवा बिल दिले / मिळाले नोंदवा', 'या बिल दिया / मिला दर्ज करें')] as [Sheet, string, string]] : []),
+    [{ kind: 'date' }, say('Add an important date', 'महत्त्वाची तारीख जोडा', 'ज़रूरी तारीख जोड़ें'), say('Inspection, visit, meeting or deadline', 'तपासणी, भेट, मीटिंग किंवा मुदत', 'जांच, दौरा, मीटिंग या आख़िरी तारीख')],
+    [{ kind: 'summary' }, say('Daily summary', 'दैनिक सारांश', 'दैनिक सारांश'), say('Copy or share on WhatsApp', 'WhatsApp वर कॉपी किंवा शेअर करा', 'WhatsApp पर कॉपी या शेयर करें')],
     [{ kind: 'whatsapp' }, bot.title, bot.practice],
-    ...(!isSup ? [[{ kind: 'data' }, 'Reports and data', 'Attendance, wages and backups to download'] as [Sheet, string, string]] : []),
+    ...(!isSup ? [[{ kind: 'data' }, say('Reports and data', 'रिपोर्ट आणि डेटा', 'रिपोर्ट और डेटा'), say('Attendance, wages and backups to download', 'हजेरी, मजुरी आणि बॅकअप डाउनलोड', 'हाज़िरी, मज़दूरी और बैकअप डाउनलोड')] as [Sheet, string, string]] : []),
   ]
   // A supervisor sees their own changes here. The office sees everyone's.
   const log = isSup ? state.filter((a) => a.own) : state
@@ -60,7 +61,7 @@ export function Report() {
       </ul>
       {log.length > 0 && (
         <section className="log">
-          <h3>{isSup ? 'You changed today' : t('ChangedToday')}</h3>
+          <h3>{isSup ? say('You changed today', 'तुमचे आजचे बदल', 'आपके आज के बदलाव') : t('ChangedToday')}</h3>
           <ol>
             {[...log].reverse().map((a) => {
               const deps = ops.dependents(state, a.id)

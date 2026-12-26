@@ -157,9 +157,14 @@ const photoWatchers = new Set<() => void>()
 export const onPhotos = (l: () => void) => { photoWatchers.add(l) }
 let photosAt = 0
 
+/** The company this person last worked for, so someone taken off a team is told so and not just shown an empty start. */
+const teamKey = (user: string) => `nirmaan-team-${user}`
+export function lastTeam(user: string) { try { return localStorage.getItem(teamKey(user)) } catch { return null } }
+
 /** Loads a book and starts keeping it up to date. Runs once per page: whatever replaces the records reloads the page. */
 function start(got: Book) {
   book = got
+  try { if (got.me.role !== 'owner') localStorage.setItem(teamKey(got.me.id), got.company.name) } catch { /* private window */ }
   load({ ...got.records, today: got.day, name: got.records.name ?? '' })
   version = got.version; list = got.list; box = readBox(boxKey(got.me.id, got.day))
   view = look()

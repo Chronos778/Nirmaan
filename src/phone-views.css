@@ -27,7 +27,7 @@
 .mark { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--act); }
 .mark.money { background: var(--fine); }
 .mark.trucks { background: #e39a00; }
-.mark.other { background: #8a5bc7; }
+.mark.other { background: var(--edge); }
 .mark.late { background: var(--alert); border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); width: 9px; height: 8px; }
 .mark.finish { background: var(--place); border-radius: 2px; box-shadow: 0 0 0 1px var(--ink); }
 .calfilter { display: flex; gap: 7px; margin: 12px calc(var(--s4) * -1) 0; padding: 0 var(--s4) 2px; overflow-x: auto; scrollbar-width: none; }
@@ -79,7 +79,7 @@
 /* Sheet */
 .sheet {
   position: fixed; inset: auto 0 var(--frame, 0px); margin: 0 auto; width: 100%; max-width: 480px; max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
-  padding: 0; border: 0; border-radius: var(--r-sheet) var(--r-sheet) 0 0; background: var(--surface); color: var(--ink); box-shadow: var(--lift-high); animation: rise 0.26s cubic-bezier(0.2, 0.8, 0.3, 1);
+  padding: 0; border: 0; border-radius: var(--r-sheet) var(--r-sheet) 0 0; background: var(--surface); color: var(--ink); box-shadow: var(--lift-high); animation: rise 0.26s var(--ease);
 }
 .sheet::-webkit-scrollbar { display: none; }
 .sheet::backdrop { background: rgb(12 32 45 / 0.5); }

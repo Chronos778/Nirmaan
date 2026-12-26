@@ -5,6 +5,7 @@ import { useT } from './i18n'
 import { Icon } from './Icon'
 import type { Trip } from './LineMap'
 import * as ops from './ops'
+import { say } from './words'
 import { clear, commit, gotRefused, remove, useShared, type Shared } from './store'
 
 export type Sheet =
@@ -22,7 +23,7 @@ export type Sheet =
   | { kind: 'stop'; site?: SiteId }
   | { kind: 'start' }
   | { kind: 'spot'; site: SiteId }
-  | { kind: 'hire' }
+  | { kind: 'hire'; site?: SiteId }
   | { kind: 'who' }
   | { kind: 'report' }
   | { kind: 'cash' }
@@ -40,7 +41,7 @@ export type Sheet =
   | { kind: 'preview'; title: string; next: ops.State; cta: string }
 
 interface AppValue extends Shared {
-  act: (next: ops.State) => void
+  act: (next: ops.State, stay?: boolean) => void
   /** Takes back one change, whoever made it. */
   undo: (id: string) => void
   /** Takes back every change, for everyone. */
@@ -63,7 +64,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value: AppValue = {
     ...shared, sheet: stack.at(-1) ?? null,
     trip: news?.moves.length ? { id: news.id, hats: news.moves } : null,
-    act: (next) => { commit(next.at(-1)!); setStack([]) },
+    act: (next, stay) => { commit(next.at(-1)!); if (!stay) setStack([]) },
     undo: (id) => remove([id]),
     clear: () => { clear(); setStack([]) },
     open: (s) => setStack([...stack, s]),
@@ -182,8 +183,8 @@ export function Confirm({ next, quiet, children }: { next: ops.State | null; qui
 export const Bars = ({ done, spent }: { done: number; spent: number }) => {
   const { money } = useApp()
   return <>
-    <span className="built"><span>Built</span><i><u style={{ width: `${Math.min(100, done)}%` }} /></i><b>{done}%</b></span>
-    {money && <span className={`built spent ${spent - done > 5 ? 'too' : ''}`}><span>Spent</span><i><u style={{ width: `${Math.min(100, spent)}%` }} /></i><b>{spent}%</b></span>}
+    <span className="built"><span>{say('Built', 'काम', 'काम')}</span><i><u style={{ width: `${Math.min(100, done)}%` }} /></i><b>{done}%</b></span>
+    {money && <span className={`built spent ${spent - done > 5 ? 'too' : ''}`}><span>{say('Spent', 'खर्च', 'खर्च')}</span><i><u style={{ width: `${Math.min(100, spent)}%` }} /></i><b>{spent}%</b></span>}
   </>
 }
 /** The sites someone works with: all of them for the office, their own for a supervisor. */

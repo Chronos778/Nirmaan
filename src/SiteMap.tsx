@@ -11,7 +11,7 @@ const LiveMap = lazy(() => import('./LiveMap').catch(() => ({ default: () => <><
 const stationOf = (s: Site) => s.stop ?? s.name
 const describe = (spot: Spot, station: string) => nearLine(spot, station)
   ? fromStation(spot, station).text
-  : `Outside the rail corridor. Travel estimates use ${station} station.`
+  : 'Pinned. Travel times between sites are a rough guess this far from the Virar to Dahanu line.'
 
 /** The ground around a station, north up, with the site's sign planted where it really is. With `pick`, a tap moves the site. */
 function SiteMap({ station, sign, spot, pick }: { station: string; sign: ReactNode; spot?: Spot; pick?: (spot: Spot) => void }) {
@@ -150,9 +150,9 @@ export function Location({ site }: { site: SiteId }) {
   return (
     <section className="part location">
       <header><h3>Location{s.sampleSpot && <small>Sample pin</small>}</h3>{spot && <button className="textbtn" onClick={set}>Change</button>}</header>
-      <SiteMap station={stationOf(s)} sign={<Plate site={site} />} spot={spot} />
+      {spot && <SiteMap station={stationOf(s)} sign={<Plate site={site} />} spot={spot} />}
       <div className="spotline">
-        <p>{spot ? describe(spot, stationOf(s)) : 'No pin yet. The map shows the nearest station.'}</p>
+        <p>{spot ? (ops.sites(state).length < 2 && !nearLine(spot, stationOf(s)) ? 'Pinned on the map.' : describe(spot, stationOf(s))) : 'Not set yet. Add it for a map and directions.'}</p>
         {spot ? <a className="btn small" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(spot.join())}`} target="_blank" rel="noreferrer"><Icon name="go" />Directions</a>
           : <button className="btn small" onClick={set}>Set pin</button>}
       </div>

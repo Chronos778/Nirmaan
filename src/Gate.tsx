@@ -3,7 +3,7 @@ import { WorkerArt } from './Art'
 import { auth, call, cloud, explain, Problem, server, type Invited } from './cloud'
 import { Icon } from './Icon'
 import { sampleFor } from './sample'
-import { openBook, signOut } from './store'
+import { lastTeam, openBook, signOut } from './store'
 import './gate.css'
 
 /*
@@ -14,7 +14,7 @@ type At =
   | { at: 'loading' | 'app' | 'signin' | 'signup' | 'forgot' | 'newpass' }
   | { at: 'join'; signedIn: boolean }
   | { at: 'sent'; email: string; why: 'confirm' | 'reset' }
-  | { at: 'setup'; name: string }
+  | { at: 'setup'; name: string; left?: string | null }
   | { at: 'stuck'; why: string }
 
 // What the link in an email left in the address, read before the sign-in library tidies it away.
@@ -36,7 +36,7 @@ export function Gate({ children }: { children: ReactNode }) {
       if (!session) return go(invited ? { at: 'join', signedIn: false } : { at: 'signin' })
       if (sessionStorage.getItem(RECOVERING)) return go({ at: 'newpass' })
       if (await openBook(session.user.id)) { if (invited) forgetInvite(); return go({ at: 'app' }) }
-      go(invited ? { at: 'join', signedIn: true } : { at: 'setup', name: String(session.user.user_metadata.name ?? '') })
+      go(invited ? { at: 'join', signedIn: true } : { at: 'setup', name: String(session.user.user_metadata.name ?? ''), left: lastTeam(session.user.id) })
     } catch (e) {
       go({ at: 'stuck', why: explain(e) })
     }
@@ -68,7 +68,7 @@ export function Gate({ children }: { children: ReactNode }) {
     case 'newpass': return <NewPassword enter={enter} />
     case 'sent': return <Sent {...now} go={go} />
     case 'join': return <Join signedIn={now.signedIn} go={go} enter={enter} />
-    case 'setup': return <Setup name={now.name} go={go} enter={enter} />
+    case 'setup': return <Setup name={now.name} left={now.left} go={go} enter={enter} />
   }
 }
 interface Way { go: (to: At) => void; enter: () => Promise<void> }
@@ -277,7 +277,7 @@ function Join({ signedIn, go, enter }: Way & { signedIn: boolean }) {
 }
 
 /** Two stops: the company, then what to start with. */
-function Setup({ name: known, go, enter }: Way & { name: string }) {
+function Setup({ name: known, left, go, enter }: Way & { name: string; left?: string | null }) {
   const [step, setStep] = useState(0)
   const [company, setCompany] = useState(''), [name, setName] = useState(known), [bank, setBank] = useState(0)
   const [start, setStart] = useState<'own' | 'sample'>('own')
@@ -288,7 +288,7 @@ function Setup({ name: known, go, enter }: Way & { name: string }) {
     await enter()
   })
   return (
-    <Frame title={step ? 'What should we start with?' : 'Set up your company'} back={step ? () => setStep(0) : undefined}>
+    <Frame title={step ? 'What should we start with?' : 'Set up your company'} sub={!step && left ? <span className="bad">You're no longer on the {left} team. If that's a mistake, ask them for a new link. You can also start your own company here.</span> : undefined} back={step ? () => setStep(0) : undefined}>
       <ol className="stops" aria-label={`Step ${step + 1} of 2`}><li className="done">Company</li><li className={step ? 'done' : ''}>Records</li></ol>
       <form onSubmit={form.submit}>
         {step === 0 ? <>

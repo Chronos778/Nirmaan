@@ -12,8 +12,6 @@ export const nextWorkday = (day: string) => addDays(day, weekday(day) === 5 ? 2 
 /** Sunday is off, so it belongs to Saturday. */
 export const bookDay = (date: string) => (weekday(date) === 6 ? addDays(date, -1) : date)
 
-/** Material comes about once a week, so that is the guess for the next truck once one has come. */
-const TRUCK_EVERY = 6
 
 /** The records for the next working day. On an `idle` day nobody opened the app, so no work, pay or material is counted. */
 export function closeDay(state: ops.State, idle = false): Dataset {
@@ -31,7 +29,7 @@ export function closeDay(state: ops.State, idle = false): Dataset {
       const k = ops.stockAt(state, s.id, item)
       if (!k) continue
       const came = k.days === 0 && state.some((a) => a.bought?.site === s.id && a.bought.item === item)
-      stock[item] = { have: Math.max(0, k.have - (idle ? 0 : k.today)), perDay: k.perDay, days: came ? TRUCK_EVERY : Math.max(0, k.days - 1) }
+      stock[item] = { have: Math.max(0, k.have - (idle ? 0 : k.today)), perDay: k.perDay, days: came ? ops.TRUCK_EVERY : Math.max(0, k.days - 1) }
     }
     return {
       ...s, stock, spent, planFrom: from, attendance: null, workDone: p.done, started: s.started ?? TODAY,

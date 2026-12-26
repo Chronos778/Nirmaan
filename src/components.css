@@ -55,7 +55,7 @@
 
 /* Compact Workers directory: site pills, collapsible summaries & 2-col card grid */
 .sitebar {
-  display: flex; gap: 7px; margin: 12px calc(var(--s4) * -1) 0; padding: 0 var(--s4) 2px;
+  display: flex; gap: 8px; margin: 12px calc(var(--s4) * -1) 0; padding: 0 var(--s4) 2px;
   overflow-x: auto; scrollbar-width: none;
 }
 .sitebar::-webkit-scrollbar { display: none; }
@@ -95,7 +95,7 @@
 .siteacc-body { padding: 0 10px 12px; border-top: 1px solid var(--hairline); background: var(--surface-2); }
 .siteacc-actions { display: flex; justify-content: space-between; align-items: center; padding: 6px 4px 4px; font-size: var(--t1); }
 .siteacc-actions .textbtn { min-height: 32px; }
-.workergrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; padding-top: 4px; }
+.workergrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 4px; }
 .wcard {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: 58px;
   padding: 8px 9px; border-radius: 12px; border: 1px solid var(--hairline);
@@ -109,12 +109,14 @@
 .wcard.away .hat, .wcard.away .faceimg img { filter: grayscale(1); }
 .wmeta { flex: 1; display: grid; gap: 1px; min-width: 0; }
 .wmeta b { font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wmeta small { font-size: 11px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wmeta em { font-size: 11px; font-weight: var(--w-strong); line-height: 1.15; }
+.wmeta small { font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wmeta em { font-size: 12px; font-weight: var(--w-strong); line-height: 1.15; }
 .wmeta em.way { color: var(--act); }
-.wmeta em.note { color: #8c5a00; }
+.wmeta em.note { color: #7a5000; }
 @media (min-width: 900px) {
-  .office .roll.compactroll { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  /* Closed sites sit in pairs. An open one takes the full width for its people. */
+  .office .roll.compactroll { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .office .siteacc.open { grid-column: 1 / -1; }
   .office .workergrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 }
 
@@ -142,7 +144,7 @@
 .stephint { color: var(--act); font-size: var(--t1); font-weight: var(--w-text); }
 .fundcards { display: grid; gap: 10px; }
 .fundcard {
-  display: grid; gap: 7px; width: 100%; padding: 12px 14px;
+  display: grid; gap: 8px; width: 100%; padding: 12px 14px;
   border-radius: 14px; border: 1px solid var(--hairline); background: var(--surface); text-align: left;
 }
 .fundcard:hover { border-color: var(--act); background: var(--surface-2); }
@@ -192,8 +194,8 @@
   display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none;
   background: var(--ink-2); opacity: 0.45;
 }
-.syncdot.on { background: #22c55e; opacity: 1; box-shadow: 0 0 0 2px rgb(34 197 94 / 0.22); }
-.syncdot.off { background: var(--alert); opacity: 1; box-shadow: 0 0 0 2px rgb(216 67 43 / 0.25); }
+.syncdot.on { background: #4cc38a; opacity: 1; }
+.syncdot.off { background: var(--alert); opacity: 1; }
 
 /* Compact Sites view */
 .sitesfilter { margin-bottom: 12px; }
@@ -211,7 +213,7 @@
 .factstop { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .sitechip.wait {
   padding: 2px 7px 1px; border-radius: var(--r-full);
-  background: var(--alert-wash); color: var(--alert); font-size: 11px; font-weight: var(--w-strong);
+  background: var(--alert-wash); color: var(--alert); font-size: 12px; font-weight: var(--w-strong);
 }
 .sitechips { display: flex; flex-wrap: wrap; gap: 5px 10px; font-size: 12px; color: var(--ink-2); font-weight: var(--w-strong); }
 .siteitem-foot {
@@ -242,7 +244,7 @@
 }
 .reportgrid button:hover { border-color: var(--act); background: var(--act-wash); }
 .reportgrid b { font-size: 13px; color: var(--ink); line-height: 1.2; }
-.reportgrid span { font-size: 11px; color: var(--ink-2); line-height: 1.25; }
+.reportgrid span { font-size: 12px; color: var(--ink-2); line-height: 1.25; }
 .uploadzone {
   position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px;
   padding: 12px 14px; border-radius: 14px; border: 1.5px dashed var(--edge);
@@ -254,8 +256,8 @@
 .uploadzone b { font-size: var(--t2); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .uploadzone small { font-size: var(--t1); color: var(--ink-2); }
 .uploadzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
-.gscale.top { border-top: 0; border-bottom: 1px solid var(--line); margin: 10px 6px 4px 0; padding-bottom: 4px; }
-.gscale.top span { top: 0; }
+.gscale.above { border-top: 0; border-bottom: 1px solid var(--line); margin: 10px 6px 4px 0; padding-bottom: 4px; }
+.gscale.above span { top: 0; }
 
 /* WhatsApp daily summary sheet */
 .summarybox {
@@ -266,35 +268,28 @@
 }
 
 /* Office board filter & share pill */
-.boardbar {
-  position: fixed; z-index: 3; top: 68px; right: 20px;
-  display: flex; align-items: center; gap: 8px;
-}
 .boardfilter {
   display: inline-flex; padding: 3px; border-radius: var(--r-full);
-  background: rgb(255 255 255 / 0.92); box-shadow: var(--lift); backdrop-filter: blur(6px);
+  background: var(--surface); box-shadow: var(--lift);
 }
 .boardfilter button {
   display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 2px 12px 0;
   border-radius: var(--r-full); font-size: var(--t1); font-weight: var(--w-strong); color: var(--ink-2);
 }
-.boardfilter button span { font-size: 11px; opacity: 0.78; }
+.boardfilter button span { font-size: 12px; opacity: 0.78; }
 .boardfilter button[aria-pressed='true'] { background: var(--ink); color: var(--on-dark); }
 .boardfilter-share {
   min-height: 40px; padding: 2px 14px 0; border-radius: var(--r-full);
-  background: rgb(255 255 255 / 0.92); color: var(--act); font-size: var(--t1); font-weight: var(--w-strong);
-  box-shadow: var(--lift); backdrop-filter: blur(6px);
+  background: var(--surface); color: var(--act); font-size: var(--t1); font-weight: var(--w-strong);
+  box-shadow: var(--lift);
 }
-.boardfilter-share:hover { background: var(--surface); }
-@media (max-width: 1180px) {
-  .boardbar { position: static; padding: 8px var(--s4) 0; background: var(--sea); justify-content: flex-end; }
-}
+.boardfilter-share:hover { background: var(--act-wash); }
 
 /* Printable muster / payroll / cashflow view */
 @media print {
   .ptop .wallet, .ptop .onsea, .ptop .rolepill, .tabs, .toast, .offline,
   .office .top, .moneytoolbar, .moneyactions, .sitebar, .hatrow, .search,
-  .boardbar, .tray, .how, .btn, .textbtn, .chipbtn { display: none !important; }
+  .boardtools, .tray, .how, .btn, .textbtn, .chipbtn { display: none !important; }
   body, .phone, .office .page, .paper { background: #fff !important; color: #000 !important; box-shadow: none !important; max-width: none !important; height: auto !important; overflow: visible !important; }
   .office .page { min-height: 0 !important; padding: 0 !important; }
   .office .page h1, .office .band { color: #000 !important; }
@@ -303,3 +298,52 @@
 }
 
 @media (min-width: 900px) { .moneyview .moneytoolbar { margin-bottom: 14px; } }
+
+
+/* Quiet notes beside a figure: spaced apart instead of joined with a dot */
+.matlabel, .daysleft { margin-left: 8px; }
+.head > span { white-space: nowrap; }
+.stephint { margin-left: 8px; }
+
+/* Devanagari stands taller than Latin, so lines get more room, and tight spacing would clip its marks */
+:is(.phone, .office):lang(mr), :is(.phone, .office):lang(hi) { line-height: 1.45; }
+:lang(mr) :is(h1, h2, h3, .tile b, .cashband b, .figure b), :lang(hi) :is(h1, h2, h3, .tile b, .cashband b, .figure b) { letter-spacing: 0; line-height: 1.25; }
+
+/* On a wide screen a site is its photo first, then the figures */
+@media (min-width: 1200px) {
+  .office .sitecards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .office .siteitem { display: grid; grid-template-rows: 1fr auto; }
+  .office .siteitem .sitemain { grid-template-columns: minmax(0, 1fr); grid-template-rows: 176px auto; gap: 12px; padding: 8px 8px 16px; }
+  .office .siteitem .pic { min-height: 0; border-radius: 8px; }
+  .office .siteitem .facts { gap: 6px; align-content: start; padding: 0 8px; }
+  .office .siteitem-foot { padding: 6px 16px; }
+}
+
+/* The pointer gets an answer: a short change of colour, never a jump */
+.siteitem, .fundcard, .siteacc, .wcard, .chipbtn, .sitebar button, .calfilter button, .reportgrid button, .top nav button, .textbtn, .onsea {
+  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+.siteitem:hover { border-color: var(--edge); }
+.sitebar button:not([aria-pressed='true']):hover, .calfilter button:not([aria-pressed='true']):hover { background: var(--surface-3); }
+
+/* A new company: each page says what goes there and offers the one thing to do */
+.hatline { display: flex; justify-content: center; gap: 8px; padding: var(--s5) 0 var(--s2); }
+.hatline .hat { width: 44px; height: 30px; }
+.office .page > .paper:first-of-type:not(.moneyview, .calendar) { margin-top: var(--s5); }
+.firststep .btn { max-width: 320px; }
+@media (min-width: 900px) {
+  .office .firststep:has(img) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; justify-items: start; gap: 0 56px; max-width: none; padding: 0; text-align: left; }
+  .office .firststep img { grid-row: 1 / -1; aspect-ratio: 16 / 9; }
+  .office .firststep:has(img) strong { grid-column: 2; align-self: end; margin: 0; font-size: 28px; line-height: 1.25; }
+  .office .firststep:has(img) p { grid-column: 2; max-width: 40ch; margin-top: var(--s3); text-wrap: pretty; }
+  .office .firststep:has(img) .btn { grid-column: 2; margin-top: var(--s6); }
+}
+
+.setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; padding-top: 16px; }
+.setup button { display: flex; align-items: center; gap: 16px; width: 100%; height: 100%; padding: 20px 24px; border-radius: var(--r-card); background: var(--surface); box-shadow: 0 1px 2px rgb(23 33 31 / 0.08); font-size: var(--t2); line-height: 1.35; color: var(--ink-2); transition: background-color 0.15s var(--ease); }
+.setup button:hover { background: var(--surface-2); }
+.setup i { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: var(--act-wash); color: var(--act); }
+.setup i .hat { width: 36px; height: 24px; }
+.setup span { flex: 1; }
+.setup b { display: block; font-size: var(--t3); color: var(--ink); }
+.setup button > .icon { width: 20px; height: 20px; color: var(--edge); }

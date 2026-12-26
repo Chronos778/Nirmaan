@@ -38,7 +38,7 @@ const valid = shape({
   need: maybe(shape({ site, trade, more: num(-500, 500) })),
   delivery: maybe(shape({ site, item, days })),
   used: maybe(shape({ site, item, qty })),
-  bought: maybe(shape({ site, item, qty })),
+  bought: maybe(shape({ site, item, qty, perDay: maybe(num(1, 1e6)), days: maybe(num(0, 60)) })),
   payment: maybe(shape({ id: (v, s) => ops.payments(s).some((p) => p.id === v), days })),
   billPaid: maybe(shape({ id: (v, s) => ops.payments(s).some((p) => p.id === v), amount: num(1, 1e10) })),
   bill: maybe(shape({ id: text, what: text, amount: num(-1e10, 1e10), inDays: num(0, 366), site: maybe(site) })),

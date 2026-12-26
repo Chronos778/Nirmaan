@@ -49,8 +49,8 @@
   --t5: 26px;
   --t6: clamp(32px, 11vw, 46px);
   --w-text: 400;
-  --w-strong: 600;
-  --w-title: 720;
+  --w-strong: 550;
+  --w-title: 620;
 
   /* Space: four-pixel base */
   --s1: 4px;
@@ -66,6 +66,8 @@
   --r-card: 16px;
   --r-sheet: 26px;
   --r-full: 999px;
+  /* One curve for everything that moves */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --lift: 0 1px 2px rgb(23 33 31 / 0.1), 0 6px 18px rgb(23 33 31 / 0.12);
   --lift-high: 0 2px 6px rgb(23 33 31 / 0.14), 0 18px 48px rgb(23 33 31 / 0.22);
 }

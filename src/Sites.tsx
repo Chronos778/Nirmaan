@@ -5,6 +5,7 @@ import * as ops from './ops'
 import { Icon } from './Icon'
 import { Bars, Plate, useApp, useSites } from './shared'
 import { SitePicture } from './SitePhotos'
+import { say } from './words'
 
 /** Shown wherever sites would be, until there is one. */
 export function NoSites() {
@@ -12,12 +13,17 @@ export function NoSites() {
   return (
     <div className="firststep">
       <img src="/sites/plot.jpg" alt="" />
-      <strong>No sites yet</strong>
-      {role === 'supervisor' ? <p>Your site isn't on the list any more. Ask the office to give you another.</p>
-        : <><p>Add your first site with its budget, people and handover date. Everything else starts from there.</p><button className="btn go" onClick={() => open({ kind: 'start' })}>Add a site</button></>}
+      <strong>{say('No sites yet', 'अजून साईट नाही', 'अभी कोई साइट नहीं')}</strong>
+      {role === 'supervisor' ? <p>{say("Your site isn't on the list any more. Ask the office to give you another.", 'तुमची साईट आता यादीत नाही. ऑफिसकडून दुसरी मागा.', 'आपकी साइट अब सूची में नहीं है। ऑफिस से दूसरी मांगें।')}</p>
+        : <><p>{say('Add your first site with its budget, people and handover date. Everything else starts from there.', 'पहिली साईट जोडा: बजेट, माणसे आणि ताब्याची तारीख. बाकी सर्व तिथून सुरू होते.', 'पहली साइट जोड़ें: बजट, लोग और सौंपने की तारीख। बाकी सब वहीं से शुरू होता है।')}</p><button className="btn go" onClick={() => open({ kind: 'start' })}>{say('Add a site', 'साईट जोडा', 'साइट जोड़ें')}</button></>}
     </div>
   )
 }
+/** How the work stands against the plan. */
+export const pace = (behind: number) =>
+  behind > 0 ? say(`${behind}% behind plan`, `योजनेपेक्षा ${behind}% मागे`, `योजना से ${behind}% पीछे`)
+    : behind < 0 ? say(`${-behind}% ahead of plan`, `योजनेपेक्षा ${-behind}% पुढे`, `योजना से ${-behind}% आगे`) : say('On plan', 'योजनेप्रमाणे', 'योजना के अनुसार')
+
 type SiteFilter = 'all' | 'behind' | 'ontrack' | 'stopped'
 
 export function Sites() {
@@ -33,11 +39,13 @@ export function Sites() {
   const onTrackCount = allSites.filter((s) => isOnTrack(s.id)).length
   const shown = allSites.filter((s) => filter === 'all' || (filter === 'behind' ? isBehind : filter === 'stopped' ? isStopped : isOnTrack)(s.id))
 
+  if (!allSites.length) return <div className="paper"><NoSites /></div>
+
   return (
     <>
       <div className="band">
-        {allSites.length > 0 && <p className="figure"><b>{allSites.length - lateCount}</b><span>of {allSites.length} {allSites.length === 1 ? 'site' : 'sites'}<br />on schedule</span></p>}
-        {role !== 'supervisor' && <button className="onsea" onClick={() => open({ kind: 'start' })}><Icon name="plus" />Site</button>}
+        <p className="figure"><b>{allSites.length - lateCount}</b><span>{say(`of ${allSites.length} ${allSites.length === 1 ? 'site' : 'sites'}`, `${allSites.length} पैकी साईट`, `${allSites.length} में से साइट`)}<br />{say('on schedule', 'वेळेवर', 'समय पर')}</span></p>
+        {role !== 'supervisor' && <button className="onsea" onClick={() => open({ kind: 'start' })}><Icon name="plus" />{say('Site', 'साईट', 'साइट')}</button>}
       </div>
       <div className="paper">
         {allSites.length > 1 && (
@@ -48,7 +56,7 @@ export function Sites() {
             {stoppedCount > 0 && <button aria-pressed={filter === 'stopped'} onClick={() => setFilter('stopped')}>{t('Stopped')} <span>{stoppedCount}</span></button>}
           </div>
         )}
-        {!allSites.length ? <NoSites /> : !shown.length && <p className="empty">No sites match this filter.</p>}
+        {!shown.length && <p className="empty">{say('No sites match this filter.', 'या फिल्टरमध्ये साईट नाही.', 'इस फ़िल्टर में कोई साइट नहीं।')}</p>}
         <ul className="sitecards">
           {shown.map((s) => {
             const p = ops.project(state, s.id)
@@ -70,17 +78,17 @@ export function Sites() {
                     <strong>{s.project}</strong>
                     <Bars done={p.done} spent={p.spentPct} />
                     <span className="sitechips">
-                      <em className={crewShort ? 'bad' : ''}>{crewIn}/{crewNeed} crew</em>
+                      <em className={crewShort ? 'bad' : ''}>{crewNeed ? `${crewIn}/${crewNeed}` : crewIn} {say('crew', 'कामगार', 'मज़दूर')}</em>
                       <em className={(f.late ?? 0) > 0 ? 'bad' : 'ok'}>
-                        {f.finished ? 'Done' : !f.likely ? 'No pace' : f.late! > 0 ? `${f.late}d late` : 'On time'}
+                        {f.finished ? t('Done') : !f.likely ? say("Not started", 'सुरू नाही', 'शुरू नहीं') : f.late! > 0 ? say(`${f.late} days late`, `${f.late} दिवस उशीर`, `${f.late} दिन देरी`) : t('OnTrack')}
                       </em>
-                      {money && over && <em className="bad">{ops.crore(p.overBudget)} over</em>}
+                      {money && over && <em className="bad">{ops.crore(p.overBudget)} {say('over', 'जास्त', 'ज़्यादा')}</em>}
                     </span>
                   </span>
                 </button>
                 <div className="siteitem-foot">
                   <span className={p.behind > 3 ? 'bad' : 'soft'}>
-                    {p.behind > 0 ? `${p.behind}% behind plan` : p.behind < 0 ? `${-p.behind}% ahead of plan` : 'On plan'}
+                    {pace(p.behind)}
                   </span>
                   <button className="textbtn" onClick={() => open({ kind: 'progress', site: s.id })}>{t('UpdateProgress')}</button>
                 </div>

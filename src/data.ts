@@ -99,7 +99,7 @@ export interface Site {
 }
 
 /** Workers with no site today stay here. */
-export const CAMP = { id: 'camp' as const, name: 'Not placed', at: 'Palghar labour camp', railMin: 36 }
+export const CAMP = { id: 'camp' as const, name: 'Not placed', at: 'the labour camp', railMin: 36 }
 
 /** Stations a new site can be near, with minutes by local train from Virar. Approximate. */
 export const STOPS: [name: string, railMin: number][] = [

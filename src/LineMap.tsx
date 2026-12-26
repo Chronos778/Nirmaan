@@ -4,8 +4,9 @@ import { HIGHWAY, ISLANDS, RAIL, RIVERS, SEA, SMALL_STATIONS } from './geo'
 import * as ops from './ops'
 import { HatShape } from './Hat'
 import { stationAt } from './spot'
+import { say } from './words'
 
-const VIEW = { x: 40, y: 8, w: 1484, h: 470 }
+const VIEW = { x: 40, y: 100, w: 1484, h: 372 }
 const FLOOR = VIEW.y + VIEW.h
 /** Where each place sits, and how high its name goes. A second site at a station stands beside the first, and a name that would run into another moves up a line. */
 export function pins(state: ops.State) {
@@ -76,8 +77,8 @@ export function LineMap({ state, route, trip, columns }: Props) {
       <path d={RAIL} className="sleepers" />
       {lit && <path d={RAIL} className="route" strokeDasharray={`0 ${lit[0]} ${lit[1] - lit[0]} 9999`} />}
 
-      <text className="sea-name" x="215" y="136">Arabian Sea</text>
-      <g className="north" transform="translate(1490 100)">
+      <text className="sea-name" x="215" y="136">{say('Arabian Sea', 'अरबी समुद्र', 'अरब सागर')}</text>
+      <g className="north" transform="translate(440 130)">
         <path d="M-26 0H6M-2-7 6 0-2 7" /><text x="-42" y="6">N</text>
       </g>
 
@@ -91,7 +92,7 @@ export function LineMap({ state, route, trip, columns }: Props) {
         const a = at[sites[i].id], b = at[s.id]
         if (a === undefined || b === undefined || s.railMin === sites[i].railMin) return null
         const mid = rail.current!.getPointAtLength((a + b) / 2)
-        return <text key={s.id} className="minutes" x={mid.x} y={mid.y + 25}>{s.railMin - sites[i].railMin} min</text>
+        return <text key={s.id} className="minutes" x={mid.x} y={mid.y + 25}>{s.railMin - sites[i].railMin} {say('min', 'मि.', 'मि.')}</text>
       })}
       {sites.map((s) => {
         const { x, y, name } = spot.get(s.id)!

@@ -10,10 +10,11 @@ import { App } from './App'
 import { Phone } from './Phone'
 import { Safety } from './Safety'
 import { useShared } from './store'
+import { currentView } from './view'
 
-// The phone app is the main screen. The wide office view is at /#office.
-const office = location.hash === '#office'
-window.addEventListener('hashchange', () => { if ((location.hash === '#office') !== office) location.reload() })
+// A computer opens the wide office view, a phone the phone app. Either can be chosen in the account menu.
+const office = currentView() === 'office'
+window.addEventListener('hashchange', () => { if ((currentView() === 'office') !== office) location.reload() })
 
 // The office view puts every site side by side. A supervisor has one or two, so they always get the phone app.
 function Main() {
