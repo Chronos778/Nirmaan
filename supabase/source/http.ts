@@ -49,3 +49,20 @@ export async function rpc<T>(name: string, body: unknown): Promise<T> {
   if (['bad_code', 'already_in_a_company'].includes(r.data?.message)) throw new Refuse(400, r.data.message)
   throw new Error(`${name}: ${JSON.stringify(r.data)}`)
 }
+
+// Each has its own free allowance, so when one is used up, busy or withdrawn the next still answers.
+const MODELS = ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite']
+
+/** Asks Google's models in turn and hands back the parts of the first answer. */
+export async function gemini(key: string, body: unknown): Promise<{ text?: string; functionCall?: { name: string; args?: object } }[]> {
+  for (const model of MODELS) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST', signal: AbortSignal.timeout(12_000),
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body),
+    }).catch(() => null)
+    if (r?.ok) return (await r.json())?.candidates?.[0]?.content?.parts ?? []
+    if (r && ![404, 429, 500, 503].includes(r.status)) throw new Error(`${model}: ${r.status} ${(await r.text()).slice(0, 300)}`)
+  }
+  // A slow or busy listener is something to try again, not a fault.
+  throw new Refuse(429, 'busy')
+}

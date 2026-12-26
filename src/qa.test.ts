@@ -1,4 +1,6 @@
 import { expect, test } from 'vitest'
+import type { StyleSpecification } from 'maplibre-gl'
+import { cleanMapStyle } from './borders'
 import { DAY_RATE, SITES, WORKERS } from './data'
 import { dailySummaryText, exportAttendanceCsv, exportLogCsv, exportPayrollCsv, exportScenarioJson, templateScenarioJson, validateScenarioJson } from './dataio'
 import { calendar } from './events'
@@ -226,4 +228,31 @@ test('QA: projected final cost (EAC) and CPI match PMI EVM and hide below 10% bu
   expect(pe.projectedCost).toBeNull()
   expect(pe.cpi).toBeNull()
   expect(pe.overBudget).toBe(0)
+})
+
+test('QA: cleanMapStyle removes boundary layers and guards null numeric filters', () => {
+  const raw = {
+    version: 8,
+    sources: {},
+    layers: [
+      { id: 'boundary_2', type: 'line', source: 's', 'source-layer': 'boundary' },
+      {
+        id: 'poi_r7',
+        type: 'symbol',
+        source: 's',
+        'source-layer': 'poi',
+        filter: ['all', ['==', ['get', 'class'], 'park'], ['>=', ['get', 'rank'], 7], ['<', ['get', 'rank'], 20]],
+      },
+      { id: 'bg', type: 'background' },
+    ],
+  } as unknown as StyleSpecification
+  const cleaned = cleanMapStyle(raw)
+  expect(cleaned.layers.map((l) => l.id)).toEqual(['poi_r7', 'bg'])
+  const poi = cleaned.layers[0] as { filter: unknown[] }
+  expect(poi.filter).toEqual([
+    'all',
+    ['==', ['get', 'class'], 'park'],
+    ['case', ['==', ['typeof', ['get', 'rank']], 'number'], ['>=', ['get', 'rank'], 7], false],
+    ['case', ['==', ['typeof', ['get', 'rank']], 'number'], ['<', ['get', 'rank'], 20], false],
+  ])
 })

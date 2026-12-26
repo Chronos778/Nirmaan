@@ -155,14 +155,15 @@ export function Work({ site }: { site: SiteId }) {
   )
 }
 
-export function Start({ name: asked }: { name?: string }) {
+/** `draft` is what was already said to the voice assistant. The place is still picked on the map. */
+export function Start({ name: asked, draft }: { name?: string; draft?: { name?: string; kind?: Site['kind']; budget?: number; finish?: string } }) {
   useLang()
   const { state, back } = useApp()
-  const [name, setName] = useState(asked?.slice(0, 24) ?? '')
-  const [kind, setKind] = useState<Site['kind']>('flats')
+  const [name, setName] = useState(asked?.slice(0, 24) ?? draft?.name ?? '')
+  const [kind, setKind] = useState<Site['kind']>(draft?.kind ?? 'flats')
   const [where, setWhere] = useState('')
-  const [budget, setBudget] = useState(0)
-  const [finish, setFinish] = useState(addDays(TODAY, 182))
+  const [budget, setBudget] = useState(draft?.budget ?? 0)
+  const [finish, setFinish] = useState(draft?.finish ?? addDays(TODAY, 182))
   const [need, setNeed] = useState(() => Object.fromEntries(TRADES.map((t) => [t, 0])) as Record<Trade, number>)
   const [use, setUse] = useState<Record<Item, number>>({})
   const [truck, setTruck] = useState(2)

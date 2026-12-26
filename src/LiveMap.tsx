@@ -2,7 +2,7 @@ import { Map as Live, Marker, NavigationControl } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { hideBorders } from './borders'
+import { loadMapStyle } from './borders'
 import type { Spot } from './data'
 
 const lngLat = ([lat, lng]: Spot): [number, number] => [lng, lat]
@@ -23,27 +23,31 @@ export default function LiveMap({ centre, spot, pick, pin, zoom = 13.1 }: Props)
   useEffect(() => { tap.current = pick })
 
   useEffect(() => {
-    let live: Live
-    try {
-      live = new Live({
-        container: box.current!, style: 'https://tiles.openfreemap.org/styles/bright',
-        center: lngLat(spot ?? centre), zoom: spot ? 14.1 : zoom,
-        interactive: !!pick, attributionControl: false, scrollZoom: false,
-        dragRotate: false, pitchWithRotate: false, touchPitch: false, doubleClickZoom: false,
-      })
-    } catch { return }
-    hideBorders(live)
+    let cancelled = false
     let failed = false
-    const fallback = () => { failed = true; setMap(null) }
-    live.on('error', fallback)
-    live.on('webglcontextlost', fallback)
-    live.once('load', () => { if (!failed) setMap(live) })
-    if (pick) {
-      live.touchZoomRotate.disableRotation()
-      live.addControl(new NavigationControl({ showCompass: false }))
-      live.on('click', ({ lngLat }) => tap.current?.([+lngLat.lat.toFixed(5), +lngLat.wrap().lng.toFixed(5)]))
-    }
-    return () => { failed = true; live.remove() }
+    let live: Live | undefined
+    loadMapStyle().then((style) => {
+      if (cancelled || !box.current) return
+      try {
+        live = new Live({
+          container: box.current, style,
+          center: lngLat(spot ?? centre), zoom: spot ? 14.1 : zoom,
+          interactive: !!pick, attributionControl: false, scrollZoom: false,
+          dragRotate: false, pitchWithRotate: false, touchPitch: false, doubleClickZoom: false,
+        })
+      } catch { return }
+      const instance = live
+      const fallback = () => { failed = true; setMap(null) }
+      instance.on('error', fallback)
+      instance.on('webglcontextlost', fallback)
+      instance.once('load', () => { if (!failed && !cancelled) setMap(instance) })
+      if (pick) {
+        instance.touchZoomRotate.disableRotation()
+        instance.addControl(new NavigationControl({ showCompass: false }))
+        instance.on('click', ({ lngLat }) => tap.current?.([+lngLat.lat.toFixed(5), +lngLat.wrap().lng.toFixed(5)]))
+      }
+    }).catch(() => {})
+    return () => { cancelled = true; failed = true; live?.remove() }
   }, [])
 
   // Preserve pan and zoom when dropping a pin. Bring it back into view after a paste or a tap near the edge.
