@@ -1,0 +1,31 @@
+.wa-practice { display: grid; gap: var(--s3); }
+.wa-note { display: flex; align-items: center; gap: var(--s3); font-size: var(--t2); color: var(--ink-2); }
+.wa-note button { flex-shrink: 0; }
+.wa-chat {
+  display: flex; flex-direction: column; gap: var(--s3); padding: var(--s3);
+  height: clamp(190px, 35dvh, 335px); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--surface-2); border-radius: var(--r-card);
+}
+.wa-turn { display: grid; gap: var(--s2); }
+.wa-message, .wa-answer {
+  padding: 10px var(--s3); max-width: 95%; white-space: pre-wrap; overflow-wrap: anywhere;
+  font-size: var(--t2); line-height: 1.4; border-radius: 13px; box-shadow: 0 1px 2px rgb(23 33 31 / .09);
+}
+.wa-answer { justify-self: start; align-self: flex-start; background: var(--surface); border-top-left-radius: 3px; }
+.wa-answer b { display: block; margin-bottom: 2px; color: var(--fine); }
+.wa-message { justify-self: end; background: var(--act); color: var(--on-dark); border-bottom-right-radius: 3px; }
+.wa-options { display: flex; gap: 6px; flex-wrap: wrap; }
+.wa-options button {
+  background: var(--act-wash); color: var(--act-press); font-size: var(--t2); font-weight: var(--w-strong);
+  padding: 7px 12px; min-height: 38px; border-radius: var(--r-full); overflow-wrap: anywhere;
+}
+.wa-options button:disabled { color: var(--ink-2); background: var(--surface-2); }
+.wa-options button:hover:not(:disabled) { background: var(--act); color: var(--on-dark); }
+.wa-practice form { display: flex; gap: var(--s2); }
+.wa-practice input { flex: 1; font: inherit; border: 1px solid var(--edge); border-radius: var(--r-full); padding: 0 var(--s4); }
+.wa-practice form button { width: 48px; padding: 0; }
+.wa-practice a { display: flex; align-items: center; justify-content: center; }
+.wa-chat:has(> .wa-answer:only-child) { height: auto; min-height: 174px; max-height: 35dvh; }
+@media (min-width: 780px) {
+  .office .wa-chat { height: clamp(250px, 50dvh, 570px); }
+}

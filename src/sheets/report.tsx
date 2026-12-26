@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { TODAY } from '../data'
 import { dailySummaryText, downloadFile, exportAttendanceCsv, exportLogCsv, exportPayrollCsv, exportScenarioJson, templateScenarioJson, validateScenarioJson } from '../dataio'
 import { Icon } from '../Icon'
-import { useT } from '../i18n'
+import { useLang, useT } from '../i18n'
+import { botWords } from '../whatsapp'
 import * as ops from '../ops'
 import { Confirm, useApp, type Sheet } from '../shared'
 import { time } from './helpers'
@@ -21,7 +22,7 @@ export function Preview({ title, next, cta }: { title: string; next: ops.State; 
 
 export function Report() {
   const { state, open, undo, clear, role, roleSite, me, money } = useApp()
-  const t = useT()
+  const t = useT(), bot = botWords(useLang())
   const [sure, setSure] = useState(false)
   const [pendingUndo, setPendingUndo] = useState<string | null>(null)
   const isOwner = role === 'owner'
@@ -39,6 +40,7 @@ export function Report() {
     ...(!isSup ? [[{ kind: 'payment' }, 'A payment date changed', 'Or mark a bill paid / received'] as [Sheet, string, string]] : []),
     [{ kind: 'date' }, 'Add an important date', 'Inspection, visit, meeting or deadline'],
     [{ kind: 'summary' }, 'Daily summary', 'Copy or share on WhatsApp'],
+    [{ kind: 'whatsapp' }, bot.title, bot.practice],
     ...(!isSup ? [[{ kind: 'data' }, 'Reports and data', 'Attendance, wages and backups to download'] as [Sheet, string, string]] : []),
   ]
   // A supervisor sees their own changes here. The office sees everyone's.

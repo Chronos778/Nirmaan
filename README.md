@@ -13,6 +13,7 @@ npm run dev
 - `http://localhost:5173/#office` is the wide view for the office.
 - `npm run phone` also lets phones on the same wifi open it. Use the "Network" address it prints. If a phone can't reach it, allow Node through the Windows firewall, or put everyone on one phone's hotspot: some venue wifi keeps devices apart.
 - `npm test` checks the rules behind the numbers.
+- **Report → WhatsApp bot** opens a practice chat. For real WhatsApp messages or plain SMS, follow the [setup guide](server/whatsapp/README.md).
 - `npm run build` makes the site in `dist`. Any static host works. There is no server of our own to run.
 
 ## Accounts
