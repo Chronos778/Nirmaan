@@ -231,7 +231,7 @@ export function Money() {
           <p>Wages are paid on Saturday: days worked this week times the day rate you set for the trade. Half day counts as 0.5 day, absent as 0, and overtime hours pay 1.5× the hourly rate (day rate ÷ 8).</p>
           <p>Next week's wages assume everyone works all {RULES.workWeek} days. The forecast runs to the Saturday after this one, or to the last payment on the list, and counts every payday on the way. Money due the same day goes out before it comes in.</p>
           <p>A project's spending is what was recorded up to last night, plus today's pay for the people working there and any other cost added today. Future bills assigned to a site count in total spent and appear separately as upcoming bills. People at the camp are paid by the company, not a project.</p>
-          <p>Moving a worker costs {ops.rupees(RULES.travelShort)} for up to 30 minutes by train and {ops.rupees(RULES.travelLong)} beyond that. A worker covering a better-paid trade gets that trade's rate for the day.</p>
+          <p>Moving a worker costs {ops.rupees(RULES.travelShort)} for up to 30 minutes of travel, {ops.rupees(RULES.travelLong)} up to two and a half hours, and about ₹0.90 a minute on longer journeys, rounded to ₹50. A worker covering a better-paid trade gets that trade's rate for the day.</p>
           <p>Sending stock costs one tempo trip, {ops.rupees(RULES.tempoTrip)}. Expenses, moves and trips are added to the site that receives them.</p>
           <p>Finishing cost assumes the rest of the work costs the same per percent as the work done so far.</p>
         </details>
