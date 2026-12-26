@@ -33,7 +33,7 @@ async function read(req) {
   return Buffer.concat(parts).toString('utf8')
 }
 
-export function createCaller({ accountSid, authToken, from, phones, publicUrl, request = fetch, now = Date.now, log = console.log }) {
+export function createCaller({ accountSid, authToken, from, phones, publicUrl, request = fetch, now = Date.now, log = (msg) => process.stdout.write(msg + '\n') }) {
   /** One per worker, and the same entry again by the secret in its web address. */
   const calls = new Map(), secrets = new Map()
   const open = (c) => c?.answer === 'calling' && now() - c.at < LOST

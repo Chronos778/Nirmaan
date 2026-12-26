@@ -5,6 +5,9 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { API_PORT, checkCallsConfig, createCaller, HOOK_PORT } from './calls.js'
 
+// Write operator status lines directly to stdout.
+const log = (msg) => process.stdout.write(msg + '\n')
+
 // The key and phone numbers stay out of the repo and are never served by Vite.
 const directory = join(homedir(), '.nirmaan-whatsapp'), file = join(directory, 'calls.json')
 
@@ -35,7 +38,7 @@ try {
     mkdirSync(directory, { recursive: true, mode: 0o700 })
     try { writeFileSync(file, JSON.stringify({ accountSid: '', authToken: '', from: '', phones: { 1: '+COUNTRYCODE_AND_NUMBER' } }, null, 2) + '\n', { flag: 'wx', mode: 0o600 }) }
     catch (e) { if (e.code !== 'EEXIST') throw e }
-    console.log('Fill in the private settings at ' + file)
+    log('Fill in the private settings at ' + file)
   } else {
     let config
     try { config = JSON.parse(readFileSync(file, 'utf8')) } catch { throw new Error('Missing or invalid settings. Run npm run calls -- --init and check ' + file) }
@@ -43,7 +46,7 @@ try {
     const caller = createCaller({ ...config, publicUrl: await tunnel() })
     await listen(caller.hook, HOOK_PORT)
     await listen(caller.api, API_PORT)
-    console.log(`Ready to call ${Object.keys(config.phones).length} real ${Object.keys(config.phones).length === 1 ? 'phone' : 'phones'}. Nobody is called until someone taps the button in the app.`)
+    log(`Ready to call ${Object.keys(config.phones).length} real ${Object.keys(config.phones).length === 1 ? 'phone' : 'phones'}. Nobody is called until someone taps the button in the app.`)
   }
 } catch (e) {
   console.error(e.message)
