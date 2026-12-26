@@ -51,7 +51,7 @@ export function Contacts({ start = 'workers' }: { start?: ContactTab }) {
   const others = ops.contacts(state).filter((c) => c.kind === tab)
     .filter((c) => match(c.name, c.phone, c.work, ...(c.items ?? []).map((i) => ITEM_NAME[i])))
   const about = (c: Contact) => c.kind === 'supplier'
-    ? (c.items ?? []).filter((i) => ops.items(state).includes(i)).map((i) => ITEM_NAME[i]).join(', ') || say('No material picked', 'साहित्य निवडले नाही', 'सामान नहीं चुना')
+    ? (c.items ?? []).filter((i) => ops.items(state).includes(i)).map((i) => itemWord(i)).join(', ') || say('No material picked', 'साहित्य निवडले नाही', 'सामान नहीं चुना')
     : c.work || say('Trade contact', 'कामाचा संपर्क', 'काम का संपर्क')
 
   return (

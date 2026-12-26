@@ -23,7 +23,7 @@ button:disabled { cursor: default; }
 .btn {
   display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; min-height: 48px; padding: 10px var(--s6) 8px;
   border-radius: var(--r-full); background: var(--act); color: var(--on-dark); font-weight: var(--w-strong); line-height: 1.2; text-align: center;
-  transition: background-color 0.12s;
+  transition: background-color 0.12s, color 0.12s;
 }
 .btn:hover, .btn:active { background: var(--act-press); }
 .btn:disabled { background: var(--surface-3); color: var(--ink-2); }

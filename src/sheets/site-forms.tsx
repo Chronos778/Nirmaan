@@ -14,6 +14,8 @@ import { amountOf, itemWord, longDate, say, shortDate, tradeWord } from '../word
 import { Digits } from './helpers'
 import { StockFix, Stopped } from './site'
 
+const unitWord = (item: Item) => item === 'cement' ? say('bags', 'पोती', 'बोरी') : item === 'steel' ? say('kg', 'किलो', 'किलो') : item === 'blocks' ? say('blocks', 'ब्लॉक', 'ब्लॉक') : ITEM_UNIT[item][1]
+
 const stopReasonLabel = (r: string) => ({
   Rain: say('Rain', 'पाऊस', 'बारिश'),
   Accident: say('Accident', 'अपघात', 'दुर्घटना'),
@@ -100,7 +102,7 @@ export function Buy({ site: firstSite, item: firstItem }: { site?: SiteId; item?
       <Pick label={say('Material', 'साहित्य', 'सामान')} value={item} set={(i: Item) => { if (i === '+') return open({ kind: 'material' }); setItem(i); setUse(null) }}
         options={[...ops.items(state).map((i) => [i, itemWord(i)] as [Item, string]), ['+', say('+ Other', '+ इतर', '+ अन्य')] as [Item, string]]} />
       <SitePick value={at} set={setSite} />
-      <Digits id="buy-count" label={say(`How many ${ITEM_UNIT[item][1]}`, `किती ${item === 'cement' ? 'पोती' : item === 'steel' ? 'किलो' : 'ब्लॉक'}`, `कितने ${item === 'cement' ? 'बोरी' : item === 'steel' ? 'किलो' : 'ब्लॉक'}`)} value={n} set={setN} most={6} />
+      <Digits id="buy-count" label={say(`How many ${ITEM_UNIT[item][1]}`, `किती ${unitWord(item)}`, `कितने ${unitWord(item)}`)} value={n} set={setN} most={6} />
       <Digits id="buy-paid" label={say('Paid today in rupees, if anything', 'आज दिलेली रक्कम (असल्यास)', 'आज दी गई राशि (यदि हो)')} value={paid} set={setPaid} />
       {!known && n > 0 && (
         <section className="part steppers">
@@ -233,7 +235,7 @@ export function StockSheet({ site, item }: { site: SiteId; item: Item }) {
     <>
       <h2>{say(`${itemWord(item)} at ${ops.site(state, site).name}`, `${ops.site(state, site).name} येथे ${itemWord(item)}`, `${ops.site(state, site).name} पर ${itemWord(item)}`)}</h2>
       <dl className="trio">
-        <div><dt>{say('In store', 'शिल्लक', 'बचा हुआ')}</dt><dd>{k.have.toLocaleString('en-IN')} <small>{item === 'cement' ? say('bags', 'पोती', 'बोरी') : item === 'steel' ? say('kg', 'किलो', 'किलो') : say('blocks', 'ब्लॉक', 'ब्लॉक')}</small></dd></div>
+        <div><dt>{say('In store', 'शिल्लक', 'बचा हुआ')}</dt><dd>{k.have.toLocaleString('en-IN')} <small>{unitWord(item)}</small></dd></div>
         <div><dt>{say('Used a day', 'रोजचा वापर', 'रोज़ की खपत')}</dt><dd>{k.perDay.toLocaleString('en-IN')}</dd></div>
         <div><dt>{say('Next truck', 'पुढची गाडी', 'अगली गाड़ी')}</dt><dd>{cap(k.truck).slice(0, 3)}</dd></div>
       </dl>
