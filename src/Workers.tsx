@@ -57,11 +57,13 @@ export function Workers({ start = null }: { start?: WorkerFilter }) {
     <>
       <div className="band">
         <p className="figure"><b>{sure}</b><span>{say(`of ${all.length} ${all.length === 1 ? 'worker' : 'workers'}`, `${all.length} पैकी कामगार`, `${all.length} में से मज़दूर`)}<br />{say('confirmed in today', 'आज हजर', 'आज हाज़िर')}</span></p>
-        {role !== 'supervisor' && <button className="onsea" onClick={() => open({ kind: 'hire' })}><Icon name="plus" />{t('Add')}</button>}
-        {role !== 'supervisor' && <button className="onsea" onClick={() => open({ kind: 'import' })}>{say('Import CSV', 'CSV आयात', 'CSV आयात')}</button>}
+        <div className="bandactions">
+          <button className="onsea" onClick={() => open({ kind: 'register' })}><Icon name="calendar" />{say('Past attendance', 'मागील हजेरी', 'पिछली हाज़िरी')}</button>
+          {role !== 'supervisor' && <button className="onsea" onClick={() => open({ kind: 'import' })}>{say('Import CSV', 'CSV आयात', 'CSV आयात')}</button>}
+          {role !== 'supervisor' && <button className="onsea main" onClick={() => open({ kind: 'hire' })}><Icon name="plus" />{t('Add')}</button>}
+        </div>
       </div>
       <div className="paper">
-        <button className="textbtn lone" onClick={() => open({ kind: 'register' })}>{say('Attendance for earlier days', 'आधीच्या दिवसांची हजेरी', 'पिछले दिनों की हाज़िरी')}</button>
         {waiting.map((s) => (
           <div key={s.id} className="nudge">
             <p><strong>{say(`${s.name} hasn't sent attendance`, `${s.name} ची हजेरी आली नाही`, `${s.name} की हाज़िरी नहीं आई`)}</strong>{say(`${countAt(s.id)} ${countAt(s.id) === 1 ? 'worker' : 'workers'} to mark`, `${countAt(s.id)} कामगारांची हजेरी बाकी`, `${countAt(s.id)} मज़दूरों की हाज़िरी बाकी`)}</p>
