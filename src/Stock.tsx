@@ -108,7 +108,7 @@ export function Stock() {
         <div className="moneyactions stockactions">
           <button className="chipbtn" onClick={() => open({ kind: 'buy', item: item === 'all' ? undefined : item })}>{t('MaterialArrived')}</button>
           {entries.length > 0 && <button className="chipbtn" onClick={() => open({ kind: 'late' })}>{t('ChangeDelivery')}</button>}
-          {!isSup && <button className="chipbtn" onClick={() => open({ kind: 'material' })}>{say('Add a material', 'साहित्य जोडा', 'सामान जोड़ें')}</button>}
+          <button className="chipbtn" onClick={() => open({ kind: 'material' })}>{say('Add a material', 'साहित्य जोडा', 'सामान जोड़ें')}</button>
           {!isSup && custom(item) && <button className="chipbtn" onClick={() => { open({ kind: 'material', id: item }) }}>{say('Edit this material', 'हे साहित्य बदला', 'यह सामान बदलें')}</button>}
           <button className="chipbtn" onClick={() => open({ kind: 'contacts', tab: 'supplier' })}>{say('Suppliers', 'पुरवठादार', 'सप्लायर')}</button>
         </div>

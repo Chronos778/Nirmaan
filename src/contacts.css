@@ -15,3 +15,5 @@
 .sitesmap { height: 340px; border-radius: var(--s3); overflow: hidden; background: var(--well); }
 .mapsite { padding: 4px 10px; border-radius: var(--s2); background: var(--place, #ffd23e); color: #14202b; font-size: var(--t2); font-weight: var(--w-title); white-space: nowrap; box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
 .sitesmapwrap { display: grid; gap: var(--s2); margin-bottom: var(--s4); }
+.suppliercard .contactlist li:last-child { border-bottom: 0; }
+.suppliercard .reach a { min-height: 34px; padding: 0 10px; }

@@ -7,6 +7,7 @@ import { Hat } from './Hat'
 import { Icon, type IconName } from './Icon'
 import * as ops from './ops'
 import { Bars, cap, pctSpent, Plate, useApp, useSites, type Sheet } from './shared'
+import { SuppliersCard } from './Contacts'
 import { SitePicture } from './SitePhotos'
 import { todoLines } from './Today'
 import type { WorkerFilter } from './Workers'
@@ -62,6 +63,7 @@ export function Overview({ showWorkers, showCalendar, showMoney, tools }: Links 
         </div>
         <div className="sidecol">
           {money && <Cash showMoney={showMoney} />}
+          {office && <SuppliersCard />}
           {office && money && <SetUp />}
           {people.length > 0 && (
             <section className="card">

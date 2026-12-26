@@ -9,6 +9,7 @@ import { Icon, type IconName } from './Icon'
 import * as ops from './ops'
 import { Face, SitePicture } from './SitePhotos'
 import { cap, pctSpent, useApp, useSites, type Sheet } from './shared'
+import { SuppliersCard } from './Contacts'
 import { NoSites, pace as paceOf } from './Sites'
 import type { WorkerFilter } from './Workers'
 
@@ -150,6 +151,8 @@ export function Today({ showWorkers, showCalendar }: { showWorkers: (f: WorkerFi
               <li><button onClick={() => showWorkers('absent')}><HookPortrait /><b>{all.filter((w) => !ops.isIn(state, w)).length}</b>{t('Absent')}</button></li>
             </ul>
           </section>
+
+          {role !== 'supervisor' && <SuppliersCard />}
 
           <section>
             <header><h2>{t('ComingUp')}</h2><button className="textbtn" onClick={showCalendar}>{t('Calendar')}</button></header>

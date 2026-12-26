@@ -81,7 +81,7 @@ export const NoStock = ({ item }: { item: Item }) => <p className="note">{say(`N
 
 export function Buy({ site: firstSite, item: firstItem }: { site?: SiteId; item?: Item }) {
   useLang()
-  const { state, open, role } = useApp()
+  const { state, open } = useApp()
   const [item, setItem] = useState<Item>(firstItem ?? 'cement')
   const [site, setSite] = useState<SiteId>(firstSite ?? '')
   const [n, setN] = useState(0)
@@ -98,7 +98,7 @@ export function Buy({ site: firstSite, item: firstItem }: { site?: SiteId; item?
       <h2>{say('Material arrived', 'साहित्य आले', 'सामान आया')}</h2>
       {/* "+ Other" sits with the materials, so a new one is found where it is missed. */}
       <Pick label={say('Material', 'साहित्य', 'सामान')} value={item} set={(i: Item) => { if (i === '+') return open({ kind: 'material' }); setItem(i); setUse(null) }}
-        options={[...ops.items(state).map((i) => [i, itemWord(i)] as [Item, string]), ...(role !== 'supervisor' ? [['+', say('+ Other', '+ इतर', '+ अन्य')] as [Item, string]] : [])]} />
+        options={[...ops.items(state).map((i) => [i, itemWord(i)] as [Item, string]), ['+', say('+ Other', '+ इतर', '+ अन्य')] as [Item, string]]} />
       <SitePick value={at} set={setSite} />
       <Digits id="buy-count" label={say(`How many ${ITEM_UNIT[item][1]}`, `किती ${item === 'cement' ? 'पोती' : item === 'steel' ? 'किलो' : 'ब्लॉक'}`, `कितने ${item === 'cement' ? 'बोरी' : item === 'steel' ? 'किलो' : 'ब्लॉक'}`)} value={n} set={setN} most={6} />
       <Digits id="buy-paid" label={say('Paid today in rupees, if anything', 'आज दिलेली रक्कम (असल्यास)', 'आज दी गई राशि (यदि हो)')} value={paid} set={setPaid} />

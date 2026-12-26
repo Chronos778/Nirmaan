@@ -82,7 +82,7 @@ export function MaterialForm({ id }: { id?: string }) {
       <label className="field"><span>{say('Or type it', 'किंवा लिहा', 'या लिखें')}</span><input id="material-unit" value={unit} maxLength={12} onChange={(e) => setUnit(e.target.value)} autoComplete="off" /></label>
       {!old && (
         <>
-          <p className="soft">{say('Who supplies it? Optional. Supervisors can call or message them.', 'कोण पुरवतो? ऐच्छिक. सुपरवायझर त्यांना फोन करू शकतात.', 'कौन देता है? वैकल्पिक। सुपरवाइज़र उन्हें फ़ोन कर सकते हैं।')}</p>
+          <p className="soft">{say('Who supplies it? Optional. The office and site supervisors can call or message them.', 'कोण पुरवतो? ऐच्छिक. ऑफिस आणि सुपरवायझर त्यांना फोन करू शकतात.', 'कौन देता है? वैकल्पिक। ऑफ़िस और सुपरवाइज़र उन्हें फ़ोन कर सकते हैं।')}</p>
           <label className="field"><span>{say('Supplier name or shop', 'पुरवठादार किंवा दुकान', 'सप्लायर या दुकान')}</span><input id="material-seller" value={seller} maxLength={60} onChange={(e) => setSeller(e.target.value)} autoComplete="off" /></label>
           <label className="field"><span>{say('Supplier phone', 'पुरवठादाराचा फोन', 'सप्लायर का फ़ोन')}</span><input id="material-phone" type="tel" inputMode="tel" value={phone} maxLength={20} onChange={(e) => setPhone(e.target.value)} autoComplete="off" /></label>
         </>
@@ -96,14 +96,14 @@ export function MaterialForm({ id }: { id?: string }) {
 
 /** Who to ring for a material, with the order already written. */
 export function Suppliers({ item, message }: { item: Item; message?: string }) {
-  const { state, open, role } = useApp()
+  const { state, open } = useApp()
   const list = ops.suppliersOf(state, item)
   return (
     <section className="part suppliers">
       <h3>{say('Suppliers', 'पुरवठादार', 'सप्लायर')}</h3>
       {list.length ? <ul className="contactlist">{list.map((c) => <li key={c.id}><p className="ctwho"><b>{c.name}</b><span>{c.phone}</span></p><Reach phone={c.phone} name={c.name} message={message} /></li>)}</ul>
         : <p className="soft">{say(`No supplier saved for ${ITEM_NAME[item].toLowerCase()}.`, 'पुरवठादार नाही.', 'कोई सप्लायर नहीं.')}</p>}
-      {role !== 'supervisor' && <button className="textbtn" onClick={() => open({ kind: 'contact', as: 'supplier', item })}>{say('Add a supplier', 'पुरवठादार जोडा', 'सप्लायर जोड़ें')}</button>}
+      <button className="textbtn" onClick={() => open({ kind: 'contact', as: 'supplier', item })}>{say('Add a supplier', 'पुरवठादार जोडा', 'सप्लायर जोड़ें')}</button>
     </section>
   )
 }

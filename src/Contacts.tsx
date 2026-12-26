@@ -5,10 +5,35 @@ import { Icon } from './Icon'
 import * as ops from './ops'
 import { Reach } from './reach'
 import { cap, useApp } from './shared'
-import { say } from './words'
+import { itemWord, say } from './words'
 import './contacts.css'
 
 export type ContactTab = 'workers' | 'supplier' | 'trade'
+
+/** Who the company buys from, on the dashboard: ring them, or add another. */
+export function SuppliersCard() {
+  const { state, open } = useApp()
+  const list = ops.contacts(state).filter((c) => c.kind === 'supplier')
+  return (
+    <section className="card suppliercard">
+      <header>
+        <h2>{say('Suppliers', 'पुरवठादार', 'सप्लायर')}</h2>
+        {list.length > 3 && <button className="textbtn" onClick={() => open({ kind: 'contacts' })}>{say(`All ${list.length}`, `सर्व ${list.length}`, `सभी ${list.length}`)}</button>}
+      </header>
+      {list.length ? (
+        <ul className="contactlist">
+          {list.slice(0, 3).map((c) => (
+            <li key={c.id}>
+              <p className="ctwho"><b>{c.name}</b><span>{(c.items ?? []).filter((i) => ops.items(state).includes(i)).map((i) => itemWord(i)).join(', ')}</span></p>
+              <Reach phone={c.phone} name={c.name} />
+            </li>
+          ))}
+        </ul>
+      ) : <p className="soft">{say('Save who you buy from. Supervisors can then call them from site.', 'कोणाकडून खरेदी करता ते जतन करा. सुपरवायझर साईटवरून फोन करू शकतील.', 'जिनसे खरीदते हैं उन्हें सहेजें। सुपरवाइज़र साइट से फ़ोन कर सकेंगे।')}</p>}
+      <button className="textbtn" onClick={() => open({ kind: 'contact', as: 'supplier' })}>{say('Add a supplier', 'पुरवठादार जोडा', 'सप्लायर जोड़ें')}</button>
+    </section>
+  )
+}
 
 export function Contacts({ start = 'workers' }: { start?: ContactTab }) {
   const { state, open, role, me } = useApp()
@@ -39,7 +64,7 @@ export function Contacts({ start = 'workers' }: { start?: ContactTab }) {
         <Icon name="search" />
         <input type="search" value={find} placeholder={say('Name, trade or number', 'नाव, काम किंवा नंबर', 'नाम, काम या नंबर')} aria-label={say('Find a contact', 'संपर्क शोधा', 'संपर्क खोजें')} onChange={(e) => setFind(e.target.value)} />
       </label>
-      {office && tab !== 'workers' && (
+      {(tab === 'supplier' || (office && tab === 'trade')) && (
         <button className="btn go" onClick={() => open({ kind: 'contact', as: tab })}>
           {tab === 'supplier' ? say('Add a supplier', 'पुरवठादार जोडा', 'सप्लायर जोड़ें') : say('Add a contact', 'संपर्क जोडा', 'संपर्क जोड़ें')}
         </button>

@@ -116,6 +116,9 @@ const good = [
   { bought: { site: 'saphale', item: 'm1', qty: 4 } }, { delivery: { site: 'saphale', item: 'cement', days: 1 } },
   { expense: { site: 'saphale', kind: 'Food', amount: 250 } }, { stop: { site: 'saphale', why: 'Rain', days: 1 } },
   { progress: { site: 'saphale', done: 66 } }, { work: { site: 'saphale', text: 'Roof sheets' } }, { event: { site: 'saphale', date: day, title: 'Visit' } },
+  { material: { id: 'm77', name: 'Putty', unit: 'bags' }, contact: { id: 'c77', kind: 'supplier', name: 'Putty House', phone: '9820000077', items: ['m77'] } },
+  // A supplier already saved can be given one more thing to supply.
+  { contact: { ...truth.contacts.find((c) => c.id === 'c1'), items: ['cement', 'm77'] } },
 ].map(entry)
 let r = await save(who.saphale, day, good)
 same([r.status, r.data.refused], [200, []], 'own site changes are taken')
@@ -124,7 +127,9 @@ const bad = [
   { marks: [{ workerId: at('virar'), present: false }] }, { reported: 'virar' }, { need: { site: 'virar', trade: 'mason', more: 2 } }, { expense: { site: 'virar', kind: 'Food', amount: 9 } },
   { moves: [{ workerId: at('saphale'), from: 'saphale', to: 'virar', as: 'mason', arrives: 1, cost: 1 }] }, { transfers: [{ item: 'cement', from: 'virar', to: 'saphale', qty: 1, cost: 1 }] },
   { bank: { amount: 1 } }, { rates: { mason: 1 } }, { bill: { id: 'x', what: 'x', amount: -5, inDays: 1 } }, { hired: [] }, { editSite: { id: 'saphale', budget: 2 } }, { closed: { site: 'saphale' } },
-  { editWorker: { id: at('saphale'), name: 'Z' } }, { removed: { workerId: at('saphale') } }, { material: { id: 'm9', name: 'x', unit: 'x' } }, { contact: { id: 'c9', name: 'x', phone: '1', kind: 'trade' } }, { opened: {} }, { somethingNew: 1 },
+  { editWorker: { id: at('saphale'), name: 'Z' } }, { removed: { workerId: at('saphale') } }, { material: { id: 'm1', name: 'x', unit: 'x' } }, { material: { id: 'm2', name: 'Tiles', unit: 'boxes', removed: true } }, { material: { id: 'm77', name: 'Other', unit: 'x' } },
+  { contact: { ...truth.contacts.find((c) => c.id === 'c2'), phone: '9999999999' } }, { contact: { ...truth.contacts.find((c) => c.id === 'c2'), removed: true } }, { contact: { ...truth.contacts.find((c) => c.id === 'c7'), items: ['cement'] } },
+  { contact: { ...truth.contacts.find((c) => c.id === 'c11'), kind: 'supplier', items: ['cement'] } }, { contact: { id: 'c9', name: 'x', phone: '1', kind: 'trade' } }, { opened: {} }, { somethingNew: 1 },
 ].map(entry)
 r = await save(who.saphale, day, bad)
 same([r.status, r.data.refused.length, r.data.list.length], [200, bad.length, good.length], `all ${bad.length} refused`)
