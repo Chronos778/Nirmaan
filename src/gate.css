@@ -8,7 +8,12 @@
 
 .gate { display: flex; flex-direction: column; min-height: 100dvh; background: var(--surface); }
 .crewband { position: relative; flex: none; overflow: hidden; padding: calc(env(safe-area-inset-top) + 18px) 0 0; background: var(--sea); color: var(--on-dark); }
+.gatetop { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 var(--s5); }
+.gatetop .gatebrand { padding: 0; }
 .gatebrand { display: flex; align-items: center; gap: 12px; padding: 0 var(--s5); font-size: 27px; line-height: 1; font-weight: var(--w-title); font-stretch: 114%; letter-spacing: -0.02em; }
+.langmini.gate-lang { flex: none; background: rgb(255 255 255 / 0.14); border: 1px solid rgb(255 255 255 / 0.28); }
+.langmini.gate-lang button { color: var(--on-dark-2); min-height: 32px; padding: 2px 9px 0; }
+.langmini.gate-lang button[aria-pressed='true'] { background: var(--surface); color: var(--ink); }
 .gatebrand img { border-radius: 11px; box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.55); }
 .gatebrand small { display: block; margin-top: 3px; font-family: 'Anek Devanagari Variable', sans-serif; font-size: var(--t2); font-weight: var(--w-text); font-stretch: 100%; letter-spacing: 0; color: var(--on-dark-2); }
 .pitch { display: none; }
@@ -75,6 +80,7 @@
 @media (min-width: 900px) {
   .gate { display: grid; grid-template-columns: minmax(400px, 1.1fr) 1fr; }
   .crewband { display: flex; flex-direction: column; padding-top: 48px; }
+  .gatetop { padding-inline: 56px; }
   .gatebrand { padding-inline: 56px; font-size: 34px; }
   .gatebrand img { width: 56px; height: 56px; }
   .pitch { display: block; max-width: 17ch; text-wrap: balance; padding: 40px 56px 0; font-size: 38px; line-height: 1.12; font-weight: var(--w-title); letter-spacing: -0.02em; color: var(--on-dark); }
