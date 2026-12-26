@@ -1,0 +1,19 @@
+.callsays { margin: var(--s5) 0 0; padding: var(--s3) var(--s4); background: var(--surface-2); border-radius: var(--r-card); }
+.callsays figcaption { font-size: var(--t1); color: var(--ink-2); }
+.callsays blockquote { margin: 4px 0 0; font-size: var(--t2); line-height: 1.45; }
+.callmode { margin: var(--s4) 0; font-size: var(--t2); line-height: 1.35; color: var(--ink-2); }
+.callmode.bad, .calls .crewhead .bad { color: var(--alert); }
+.callgaps { margin-top: var(--s5); padding: var(--s3) var(--s4); background: var(--alert-wash); border-radius: var(--r-card); }
+.callgaps h3 { font-size: var(--t2); color: var(--alert); }
+.callgaps li { padding-top: 8px; font-size: var(--t2); line-height: 1.3; }
+.callgaps span { display: block; color: var(--ink-2); }
+.calls .crewlist { margin-top: var(--s4); }
+.callrows { padding-bottom: 8px; }
+.callrows li { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.callrows .hat, .callrows .portrait { flex: none; width: 36px; }
+.callrows .callee { flex: 1; min-width: 0; font-size: var(--t2); line-height: 1.25; }
+.callrows .callee small { display: block; font-size: var(--t1); color: var(--ink-2); }
+.said { flex: none; max-width: 45%; text-align: right; font-size: var(--t2); color: var(--ink-2); }
+.said.coming { color: var(--fine); font-weight: var(--w-strong); }
+.said.cannot { color: var(--alert); font-weight: var(--w-strong); }
+.said.calling { color: var(--act); }

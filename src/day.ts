@@ -42,6 +42,7 @@ export function closeDay(state: ops.State, idle = false): Dataset {
 
   const pay = (w: Worker) => (idle ? ops.weekPay([], w) - ops.basePayToday([], w) : ops.weekPay(state, w))
   const all = ops.everyone(state)
+  const open = new Set(ops.sites(state).map((s) => s.id))
   const workers = all.filter((w) => !(payday && ops.isLeaving(state, w))).map((w): Worker => {
     const present = !ops.isLeaving(state, w)
     const worked = payday ? 0 : idle ? w.daysThisWeek - Number(w.present) : ops.daysWorked(state, w)
@@ -57,10 +58,11 @@ export function closeDay(state: ops.State, idle = false): Dataset {
     today: next, sites, workers,
     cash: {
       bank: ops.bankOf(state) + settled.reduce((n, p) => n + p.amount, 0) - out,
-      coming: ops.payments(state).map((p) => ({ ...p, inDays: Math.max(0, p.inDays - gap) })),
+      // Money still owed outlives a removed site.
+      coming: ops.payments(state).map((p) => ({ ...p, site: p.site && open.has(p.site) ? p.site : undefined, inDays: Math.max(0, p.inDays - gap) })),
     },
     rates: ops.ratesOf(state),
-    notes: [...NOTES, ...state.flatMap((a) => a.event ?? [])].filter((n) => n.date >= next),
+    notes: [...NOTES, ...state.flatMap((a) => a.event ?? [])].filter((n) => n.date >= next && (!n.site || open.has(n.site))),
   }
 }
 

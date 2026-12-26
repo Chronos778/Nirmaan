@@ -10,7 +10,7 @@ type Reply = { text: string; pending?: Pending; save?: ops.Action }
 
 const words = {
   en: {
-    title: 'WhatsApp bot', practice: 'Try site updates without changing records', send: 'Send', open: 'Open WhatsApp',
+    title: 'WhatsApp bot', send: 'Send', open: 'Open WhatsApp',
     intro: 'Practice only. Changes stay in this chat until you close it.', input: 'Type a command', reset: 'Reset',
     status: 'status', summary: 'summary', attendance: 'attendance', receive: 'receive', report: 'report',
     help: 'help', yes: 'yes', no: 'cancel', people: 'Workers in', done: 'Progress', short: 'Short', stopped: 'Work stopped',
@@ -23,7 +23,7 @@ const words = {
     offline: 'Could not verify the update. Check the app before trying again.', more: 'More in the app',
   },
   hi: {
-    title: 'WhatsApp बॉट', practice: 'बिना रिकॉर्ड बदले अभ्यास करें', send: 'भेजें', open: 'WhatsApp खोलें',
+    title: 'WhatsApp बॉट', send: 'भेजें', open: 'WhatsApp खोलें',
     intro: 'सिर्फ़ अभ्यास। चैट बंद करते ही यहाँ के बदलाव हट जाएँगे।', input: 'कमांड लिखें', reset: 'फिर से शुरू करें',
     status: 'स्थिति', summary: 'सारांश', attendance: 'हाजिरी', receive: 'प्राप्त', report: 'जमा',
     help: 'मदद', yes: 'हाँ', no: 'रद्द', people: 'उपस्थित', done: 'प्रगति', short: 'कमी', stopped: 'काम बंद',
@@ -36,7 +36,7 @@ const words = {
     offline: 'पुष्टि नहीं हो सकी। दोबारा भेजने से पहले ऐप जाँचें।', more: 'बाकी जानकारी ऐप में देखें',
   },
   mr: {
-    title: 'WhatsApp बॉट', practice: 'नोंदी न बदलता सराव करा', send: 'पाठवा', open: 'WhatsApp उघडा',
+    title: 'WhatsApp बॉट', send: 'पाठवा', open: 'WhatsApp उघडा',
     intro: 'फक्त सरावासाठी. चॅट बंद केल्यावर इथले बदल काढले जातील.', input: 'कमांड लिहा', reset: 'पुन्हा सुरू करा',
     status: 'स्थिती', summary: 'सारांश', attendance: 'हजेरी', receive: 'आले', report: 'जमा',
     help: 'मदत', yes: 'हो', no: 'रद्द', people: 'हजर', done: 'प्रगती', short: 'कमतरता', stopped: 'काम बंद',

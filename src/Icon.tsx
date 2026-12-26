@@ -16,6 +16,8 @@ const PATHS = {
   rupee: 'M7 4.500h10M7 9h10M7 4.500h3.500a4.500 4.500 0 0 1 0 9H7l7 6.500',
   pin: 'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   go: 'M20.5 3.5 3.5 10.5l7 3 3 7Z',
+  phone: 'M6.500 3.500h3l1.500 4-2 1.500a11 11 0 0 0 6 6l1.500-2 4 1.500v3a2 2 0 0 1-2 2A16.500 16.500 0 0 1 4.500 5.500a2 2 0 0 1 2-2Z',
+  chat: 'M4 5h16v11H10l-4.500 3.500V16H4Z',
 } as const
 export type IconName = keyof typeof PATHS
 export const Icon = ({ name }: { name: IconName }) => (

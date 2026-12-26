@@ -1,4 +1,5 @@
 // Central sheet dispatcher mapping each active Sheet union variant to its focused dialog module.
+import { EditSite, EditWorker } from './sheets/admin'
 import * as ops from './ops'
 import { CashAlert, CashSteps } from './Money'
 import { PhotoSheet } from './SitePhotos'
@@ -11,6 +12,7 @@ import { Place } from './sheets/site'
 import { AddDate, Buy, Late, Need, Progress, Start, StockSheet, Stop, Work } from './sheets/site-forms'
 import { Attendance, Hire, Person, Who } from './sheets/people'
 import { BankSheet, Bill, Expense, Payment, RatesSheet } from './sheets/money'
+import { CallsSheet } from './sheets/CallsSheet'
 import { WhatsAppSheet } from './sheets/WhatsAppSheet'
 import { DataSheet, Preview, Report, SummarySheet } from './sheets/report'
 
@@ -20,7 +22,8 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
   const about = sheet.kind === 'photos' ? sheet.of : sheet
   const place = 'site' in about ? about.site : 'place' in about ? about.place : undefined
   const worker = 'worker' in about ? about.worker : sheet.kind === 'person' ? sheet.id : undefined
-  if ((place && place !== 'camp' && !ops.site(state, place)) || (worker !== undefined && !ops.person(state, worker))
+  if ((place && place !== 'camp' && !ops.sites(state).some((s) => s.id === place))
+    || (worker !== undefined && !ops.everyone(state).some((w) => w.id === worker))
     || (sheet.kind === 'stock' && !ops.stockAt(state, sheet.site, sheet.item))) {
     return <><h2>No longer here</h2><p className="soft">Someone took this off the list.</p></>
   }
@@ -51,9 +54,12 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
     case 'bank': return <BankSheet />
     case 'rates': return <RatesSheet />
     case 'team': return <TeamSheet />
+    case 'editsite': return <EditSite key={sheet.site} site={sheet.site} />
+    case 'editworker': return <EditWorker key={sheet.worker} id={sheet.worker} />
     case 'account': return <AccountSheet />
     case 'summary': return <SummarySheet />
     case 'whatsapp': return <WhatsAppSheet />
+    case 'calls': return <CallsSheet />
     case 'preview': return <Preview title={sheet.title} next={sheet.next} cta={sheet.cta} />
     case 'cash': return <><h2>Cash coming up</h2><CashAlert /><CashSteps /></>
   }
