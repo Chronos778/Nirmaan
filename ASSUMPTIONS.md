@@ -53,6 +53,7 @@ It also follows these limits:
 
 - The History tab lists each expense, trip, bill, receipt and wage payment, with who entered it. It keeps the latest 2,000 lines from earlier days.
 - A bill scanned from a photo is a machine's reading, so it only fills the form. A person checks it and saves. The photo is sent to Google's Gemini to be read, and the app does not keep it.
+- The voice assistant and spoken attendance are also a machine's reading. Each thing said is shown first, with what it will change, and happens only after a person confirms it. A phone call needs a second tap. The recording or typed words, with the names of sites, workers, materials and listed payments, are sent to Google's Gemini. If Gemini does not answer, common commands are matched word by word and marked as such.
 
 ## Project cost and finish date
 

@@ -1,5 +1,6 @@
-/* Bill photo scanner inside the New bill sheet. */
+/* Bill photo scanner inside the New bill sheet. The spoken attendance button shares it. */
 .scan { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 58px; border: 1.5px dashed var(--act); border-radius: 14px; background: var(--act-wash); color: var(--act); font-weight: var(--w-strong); cursor: pointer; position: relative; }
+button.scan { width: 100%; font: inherit; font-weight: var(--w-strong); }
 .scan input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .scan:focus-within { outline: 2px solid var(--act); outline-offset: 2px; }
 .scan .icon { width: 22px; height: 22px; }

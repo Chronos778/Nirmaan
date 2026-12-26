@@ -4,6 +4,7 @@ import { useT } from './i18n'
 import { Icon } from './Icon'
 import * as ops from './ops'
 import { AppProvider, Drawer, Offline, useApp, useSites } from './shared'
+import { AskButton } from './AskButton'
 import { SheetBody } from './sheets'
 import { Today } from './Today'
 import { Workers, type WorkerFilter } from './Workers'
@@ -51,6 +52,7 @@ function Shell() {
       {activeTab === 'Stock' && <main className="page"><Stock /></main>}
       {activeTab === 'Money' && !isSup && <main className="page"><Money /></main>}
       <News />
+      <AskButton />
       <nav className="tabs" aria-label="Main" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
         {tabs.map((tb) => (
           <button key={tb} aria-current={tb === activeTab || (tb === 'Today' && activeTab === 'Calendar') ? 'page' : undefined} onClick={() => go(tb)}>

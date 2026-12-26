@@ -1,17 +1,18 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { TRADES, TRADE_NAME, type Item, type PlaceId, type SiteId, type Trade } from './data'
+import { TRADES, TRADE_NAME, type Item, type PlaceId, type SiteId, type Trade, type Site } from './data'
 import { Hat } from './Hat'
 import { useT } from './i18n'
 import { Icon } from './Icon'
 import type { Trip } from './LineMap'
 import * as ops from './ops'
+import type { Heard } from './heard'
 import { say } from './words'
 import { clear, commit, gotRefused, remove, useShared, type Shared } from './store'
 
 export type Sheet =
   | { kind: 'place'; place: PlaceId }
   | { kind: 'person'; id: number }
-  | { kind: 'attendance'; site: SiteId }
+  | { kind: 'attendance'; site: SiteId; heard?: Heard }
   | { kind: 'stock'; site: SiteId; item: Item }
   | { kind: 'progress'; site: SiteId }
   | { kind: 'expense'; site?: SiteId }
@@ -21,7 +22,8 @@ export type Sheet =
   | { kind: 'bill' }
   | { kind: 'buy'; site?: SiteId; item?: Item }
   | { kind: 'stop'; site?: SiteId }
-  | { kind: 'start'; name?: string }
+  | { kind: 'start'; name?: string; draft?: { name?: string; kind?: Site['kind']; budget?: number; finish?: string } }
+  | { kind: 'assistant' }
   | { kind: 'spot'; site: SiteId }
   | { kind: 'hire'; site?: SiteId; trade?: Trade }
   | { kind: 'import' }

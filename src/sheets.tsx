@@ -15,6 +15,7 @@ import { Place } from './sheets/site'
 import { AddDate, Buy, Late, Need, Progress, Start, StockSheet, Stop, Work } from './sheets/site-forms'
 import { Attendance, Hire, Person, Who } from './sheets/people'
 import { ImportWorkers } from './sheets/import'
+import { Assistant } from './sheets/assistant'
 import { Register } from './sheets/register'
 import { BankSheet, Bill, Expense, Payment, RatesSheet } from './sheets/money'
 import { CallsSheet } from './sheets/CallsSheet'
@@ -36,7 +37,7 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
   switch (sheet.kind) {
     case 'place': return <Place key={sheet.place} place={sheet.place} />
     case 'person': return <Person key={sheet.id} id={sheet.id} />
-    case 'attendance': return <Attendance key={sheet.site} site={sheet.site} />
+    case 'attendance': return <Attendance key={sheet.site} site={sheet.site} from={sheet.heard} />
     case 'who': return <Who />
     case 'stock': return <StockSheet site={sheet.site} item={sheet.item} />
     case 'progress': return <Progress site={sheet.site} />
@@ -47,7 +48,8 @@ export function SheetBody({ sheet }: { sheet: Sheet }) {
     case 'bill': return <Bill />
     case 'buy': return <Buy site={sheet.site} item={sheet.item} />
     case 'stop': return <Stop site={sheet.site} />
-    case 'start': return <Start name={sheet.name} />
+    case 'start': return <Start key={JSON.stringify(sheet.draft)} name={sheet.name} draft={sheet.draft} />
+    case 'assistant': return <Assistant />
     case 'spot': return <SpotSheet key={sheet.site} site={sheet.site} />
     case 'import': return <ImportWorkers />
     case 'register': return <Register />

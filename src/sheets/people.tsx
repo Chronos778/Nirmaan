@@ -12,6 +12,8 @@ import { Face } from '../SitePhotos'
 import { cap, Confirm, hour, Pick, Stepper, TradePick, useApp, useSites } from '../shared'
 import { say, tradeWord } from '../words'
 import { sent } from './helpers'
+import { SayAttendance } from './say'
+import type { Heard } from '../heard'
 
 function FaceButton({ worker }: { worker: Worker }) {
   const { open } = useApp()
@@ -131,6 +133,7 @@ export function Who() {
   return (
     <>
       <h2>{say("Take attendance", "हजेरी घ्या", "हाज़िरी लें")}</h2>
+      <SayAttendance heard={(h) => open({ kind: 'attendance', site: h.site, heard: h })} />
       <ul className="list menu">
         {sites.map((s) => (
           <li key={s.id}><button onClick={() => open({ kind: 'attendance', site: s.id })}>
@@ -147,14 +150,29 @@ export function Who() {
   )
 }
 
-export function Attendance({ site }: { site: SiteId }) {
-  const { state } = useApp()
+export function Attendance({ site, from }: { site: SiteId; from?: Heard }) {
+  const { state, open } = useApp()
   const crew = ops.everyone(state).filter((w) => ops.whereIs(state, w) === site)
-  const [marks, setMarks] = useState<Record<number, boolean>>(() => Object.fromEntries(crew.map((w) => [w.id, ops.isIn(state, w)])))
+  const [marks, setMarks] = useState<Record<number, boolean>>(() => ({ ...Object.fromEntries(crew.map((w) => [w.id, ops.isIn(state, w)])), ...from?.marks }))
+  const [last, setLast] = useState(from)
+  /** What was said about this site goes on the ticks here. Naming another site opens that one. */
+  const heard = (h: Heard) => {
+    if (h.site !== site) return open({ kind: 'attendance', site: h.site, heard: h })
+    setLast(h); setMarks((m) => ({ ...m, ...h.marks }))
+  }
   const here = crew.filter((w) => marks[w.id]).length
   return (
     <>
       <h2>{ops.site(state, site).name} attendance</h2>
+      <SayAttendance site={site} heard={heard} />
+      {last && (
+        <div role="status">
+          {last.words && <p className="scannote">{say('Heard', 'ऐकले', 'सुना')}: “{last.words}”</p>}
+          <p className="scannote"><b>{here === crew.length ? say('Everyone is ticked in.', 'सर्व हजर आहेत.', 'सब हाज़िर हैं।') : `${say('Not here', 'गैरहजर', 'गैरहाज़िर')}: ${crew.filter((w) => !marks[w.id]).map((w) => w.name).join(', ')}`}</b></p>
+          {last.notes.map((n, i) => <p className="scannote bad" key={i}>{noteText(n)}</p>)}
+          <p className="scannote">{say('Check the names below, then press Send.', 'खालील नावे तपासा आणि पाठवा दाबा.', 'नीचे नाम जाँचें, फिर भेजें दबाएँ।')}</p>
+        </div>
+      )}
       <p className="soft">{say("Tap anyone who is not here.", "जे आले नाहीत त्यांच्यावर दाबा.", "जो नहीं आए उन पर दबाएँ।")}</p>
       {TRADES.map((t) => {
         const list = crew.filter((w) => w.trade === t)
@@ -175,6 +193,11 @@ export function Attendance({ site }: { site: SiteId }) {
     </>
   )
 }
+
+const noteText = ({ kind, name }: Heard['notes'][number]) =>
+  kind === 'which' ? say(`More than one worker could be “${name}”. Tap the right one.`, `“${name}” नावाचे एकापेक्षा जास्त कामगार आहेत. योग्य नावावर दाबा.`, `“${name}” नाम के एक से ज़्यादा मज़दूर हैं। सही नाम पर दबाएँ।`)
+    : kind === 'half' ? say(`${name}: set the half day on their own page.`, `${name}: अर्धा दिवस त्यांच्या पानावर लावा.`, `${name}: आधा दिन उनके पेज पर लगाएँ।`)
+      : say(`No “${name}” found at this site.`, `या साइटवर “${name}” सापडले नाहीत.`, `इस साइट पर “${name}” नहीं मिले।`)
 
 /** Stays open after each person, so a whole team goes in one after another. */
 export function Hire({ site, trade: wanted }: { site?: SiteId; trade?: Trade }) {

@@ -6,6 +6,7 @@ import { Home } from './Home'
 import { Money } from './Money'
 import { initials, News, TABS, type Tab } from './Phone'
 import { AppProvider, Drawer, Offline, useApp, useSites } from './shared'
+import { AskButton } from './AskButton'
 import { SheetBody } from './sheets'
 import { Sites } from './Sites'
 import { Stock } from './Stock'
@@ -57,6 +58,7 @@ function Office() {
         </main>
       )}
       {activePage !== 'Today' && <News />}
+      <AskButton />
       {sheet && <Drawer><SheetBody sheet={sheet} /></Drawer>}
     </div>
   )
