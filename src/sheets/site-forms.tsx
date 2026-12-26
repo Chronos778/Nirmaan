@@ -1,17 +1,28 @@
 // Forms for site creation, stock deliveries/usage, work stoppages, progress updates, and dates.
 import { useState } from 'react'
-import { ITEMS, ITEM_NAME, ITEM_UNIT, KIND_NAME, STOPS, STOP_REASONS, TODAY, TRADES, TRADE_NAME, type Item, type Site, type SiteId, type Trade } from '../data'
+import { ITEMS, ITEM_UNIT, KIND_NAME, STOPS, STOP_REASONS, TODAY, TRADES, type Item, type Site, type SiteId, type Trade } from '../data'
 import { calendar } from '../events'
-import { addDays, longDate, shortDate } from '../dates'
+import { addDays } from '../dates'
+import { useLang } from '../i18n'
 import * as ops from '../ops'
 import { lastDate } from '../settle'
 import { SpotPick } from '../SiteMap'
 import { nearLine, nearestStation, readSpot } from '../spot'
 import { Bars, cap, Confirm, Pick, SitePick, Stepper, TradePick, useApp, useSites } from '../shared'
+import { amountOf, itemWord, longDate, say, shortDate, tradeWord } from '../words'
 import { Digits } from './helpers'
 import { StockFix, Stopped } from './site'
 
+const stopReasonLabel = (r: string) => ({
+  Rain: say('Rain', 'पाऊस', 'बारिश'),
+  Accident: say('Accident', 'अपघात', 'दुर्घटना'),
+  'No power': say('No power', 'वीज नाही', 'बिजली नहीं'),
+  Inspection: say('Inspection', 'तपासणी', 'जांच'),
+  Other: say('Other', 'इतर', 'अन्य'),
+}[r] ?? r)
+
 export function Need({ site: first }: { site?: SiteId }) {
+  useLang()
   const { state } = useApp()
   const sites = useSites()
   const [site, setSite] = useState<SiteId>(first ?? sites[0].id)
@@ -22,19 +33,20 @@ export function Need({ site: first }: { site?: SiteId }) {
   const next = change ? ops.withNeed(state, site, trade, change) : null
   return (
     <>
-      <h2>People needed today</h2>
+      <h2>{say('People needed today', 'आज लागणारे कामगार', 'आज कितने मज़दूर चाहिए')}</h2>
       <SitePick value={site} set={setSite} />
       <TradePick value={trade} set={setTrade} />
-      <Stepper label={`${cap(TRADE_NAME[trade][1])} needed`} value={need + change} set={(n) => setMore(n - need)} min={0} max={60} />
-      <p className="soft">Planned: {need}. There now: {ops.cell(state, site, trade).crew.length}.</p>
+      <Stepper label={say(`${cap(tradeWord(trade, true))} needed`, `${tradeWord(trade, true)} लागतील`, `${tradeWord(trade, true)} चाहिए`)} value={need + change} set={(n) => setMore(n - need)} min={0} max={60} />
+      <p className="soft">{say(`Planned: ${need}. There now: ${ops.cell(state, site, trade).crew.length}.`, `नियोजित: ${need}. सध्या हजर: ${ops.cell(state, site, trade).crew.length}.`, `योजना: ${need}. अभी मौजूद: ${ops.cell(state, site, trade).crew.length}.`)}</p>
       {ops.stopped(state, site)
-        ? <p className="note bad">{ops.site(state, site).name} is stopped today, so it needs nobody until work starts again.</p>
-        : <Confirm next={next}>{next ? `Save, ${ops.site(state, site).name} needs ${need + change}` : 'No change yet'}</Confirm>}
+        ? <p className="note bad">{say(`${ops.site(state, site).name} is stopped today, so it needs nobody until work starts again.`, `${ops.site(state, site).name} आज बंद आहे, काम सुरू होईपर्यंत कामगार नकोत.`, `${ops.site(state, site).name} आज बंद है, काम शुरू होने तक मज़दूर नहीं चाहिए।`)}</p>
+        : <Confirm next={next}>{next ? say(`Save, ${ops.site(state, site).name} needs ${need + change}`, `जतन करा, ${ops.site(state, site).name} साठी ${need + change}`, `सेव करें, ${ops.site(state, site).name} को ${need + change} चाहिए`) : say('No change yet', 'अजून बदल नाही', 'अभी कोई बदलाव नहीं')}</Confirm>}
     </>
   )
 }
 
 export function Late() {
+  useLang()
   const { state } = useApp()
   const [item, setItem] = useState<Item>('cement')
   const [site, setSite] = useState<SiteId>('')
@@ -42,14 +54,15 @@ export function Late() {
   const at = sites.includes(site) ? site : sites[0]
   return (
     <>
-      <h2>Delivery date</h2>
-      <Pick label="Material" value={item} set={setItem} options={ITEMS.map((i) => [i, ITEM_NAME[i]])} />
+      <h2>{say('Delivery date', 'डिलिव्हरी तारीख', 'डिलीवरी तारीख')}</h2>
+      <Pick label={say('Material', 'साहित्य', 'सामान')} value={item} set={setItem} options={ITEMS.map((i) => [i, itemWord(i)])} />
       {at ? <><SitePick value={at} set={setSite} sites={sites} /><TruckDay key={at + item} site={at} item={item} /></> : <NoStock item={item} />}
     </>
   )
 }
 
 function TruckDay({ site, item }: { site: SiteId; item: Item }) {
+  useLang()
   const { state } = useApp()
   const k = ops.stockAt(state, site, item)!
   const [move, setMove] = useState(1)
@@ -57,16 +70,16 @@ function TruckDay({ site, item }: { site: SiteId; item: Item }) {
   const label = (n: number) => ops.dateLabel(ops.calendarDays(n))
   return (
     <>
-      <Stepper label="Truck comes" value={day} show={label(day)} set={(n) => setMove(n - k.days)} min={1} max={k.days + 6} />
-      <p className="soft">It was due {label(k.days)}.</p>
-      <Confirm next={change ? ops.withDelay(state, site, item, change) : null}>{change ? `Save, now due ${label(day)}` : 'No change yet'}</Confirm>
+      <Stepper label={say('Truck comes', 'गाडी येणार', 'गाड़ी आएगी')} value={day} show={label(day)} set={(n) => setMove(n - k.days)} min={1} max={k.days + 6} />
+      <p className="soft">{say(`It was due ${label(k.days)}.`, `आधीची तारीख: ${label(k.days)}.`, `पहले की तारीख: ${label(k.days)}.`)}</p>
+      <Confirm next={change ? ops.withDelay(state, site, item, change) : null}>{change ? say(`Save, now due ${label(day)}`, `जतन करा, नवी तारीख ${label(day)}`, `सेव करें, नई तारीख ${label(day)}`) : say('No change yet', 'अजून बदल नाही', 'अभी कोई बदलाव नहीं')}</Confirm>
     </>
   )
 }
-export const NoStock = ({ item }: { item: Item }) => <p className="note">No {item} at any site yet. Record it with Material arrived first.</p>
-
+export const NoStock = ({ item }: { item: Item }) => <p className="note">{say(`No ${item} at any site yet. Record it with Material arrived first.`, `कोणत्याही साईटवर ${itemWord(item)} नाही. आधी 'साहित्य आले' नोंदवा.`, `किसी भी साइट पर ${itemWord(item)} नहीं है। पहले 'सामान आया' दर्ज करें।`)}</p>
 
 export function Buy({ site: firstSite, item: firstItem }: { site?: SiteId; item?: Item }) {
+  useLang()
   const { state } = useApp()
   const [item, setItem] = useState<Item>(firstItem ?? 'cement')
   const [site, setSite] = useState<SiteId>(firstSite ?? '')
@@ -81,25 +94,25 @@ export function Buy({ site: firstSite, item: firstItem }: { site?: SiteId; item?
   const perDay = use ?? ops.guessUse(n)
   return (
     <>
-      <h2>Material arrived</h2>
-      <Pick label="Material" value={item} set={(i: Item) => { setItem(i); setUse(null) }} options={ITEMS.map((i) => [i, ITEM_NAME[i]])} />
+      <h2>{say('Material arrived', 'साहित्य आले', 'सामान आया')}</h2>
+      <Pick label={say('Material', 'साहित्य', 'सामान')} value={item} set={(i: Item) => { setItem(i); setUse(null) }} options={ITEMS.map((i) => [i, itemWord(i)])} />
       <SitePick value={at} set={setSite} />
-      <Digits id="buy-count" label={`How many ${ITEM_UNIT[item][1]}`} value={n} set={setN} most={6} />
-      <Digits id="buy-paid" label="Paid today in rupees, if anything" value={paid} set={setPaid} />
+      <Digits id="buy-count" label={say(`How many ${ITEM_UNIT[item][1]}`, `किती ${item === 'cement' ? 'पोती' : item === 'steel' ? 'किलो' : 'ब्लॉक'}`, `कितने ${item === 'cement' ? 'बोरी' : item === 'steel' ? 'किलो' : 'ब्लॉक'}`)} value={n} set={setN} most={6} />
+      <Digits id="buy-paid" label={say('Paid today in rupees, if anything', 'आज दिलेली रक्कम (असल्यास)', 'आज दी गई राशि (यदि हो)')} value={paid} set={setPaid} />
       {!known && n > 0 && (
         <section className="part steppers">
-          <p className="soft">First {ITEM_NAME[item].toLowerCase()} at {ops.site(state, at).name}. A rough guess is fine. It is used to warn you before it runs out.</p>
-          <Stepper label="Used a day" value={perDay} set={setUse} min={1} max={5000} step={item === 'cement' ? 1 : 10} />
-          <Stepper label="Next truck" value={truck} show={ops.dateLabel(ops.calendarDays(truck))} set={setTruck} min={1} max={24} />
+          <p className="soft">{say(`First ${itemWord(item).toLowerCase()} at ${ops.site(state, at).name}. A rough guess is fine. It is used to warn you before it runs out.`, `${ops.site(state, at).name} वर पहिले ${itemWord(item)}. अंदाजे आकडा पुरेसा आहे.`, `${ops.site(state, at).name} पर पहला ${itemWord(item)}. अनुमान ठीक है।`)}</p>
+          <Stepper label={say('Used a day', 'रोजचा वापर', 'रोज़ की खपत')} value={perDay} set={setUse} min={1} max={5000} step={item === 'cement' ? 1 : 10} />
+          <Stepper label={say('Next truck', 'पुढची गाडी', 'अगली गाड़ी')} value={truck} show={ops.dateLabel(ops.calendarDays(truck))} set={setTruck} min={1} max={24} />
         </section>
       )}
-      <Confirm next={n ? ops.withBought(state, at, item, n, paid, known ? undefined : { perDay, days: truck }) : null}>{n ? `Add ${ops.qty(n, item)} to ${ops.site(state, at).name}` : 'Enter how many first'}</Confirm>
+      <Confirm next={n ? ops.withBought(state, at, item, n, paid, known ? undefined : { perDay, days: truck }) : null}>{n ? say(`Add ${amountOf(n, item)} to ${ops.site(state, at).name}`, `${ops.site(state, at).name} मध्ये ${amountOf(n, item)} जोडा`, `${ops.site(state, at).name} में ${amountOf(n, item)} जोड़ें`) : say('Enter how many first', 'आधी संख्या भरा', 'पहले मात्रा भरें')}</Confirm>
     </>
   )
 }
 
-
 export function Stop({ site: first }: { site?: SiteId }) {
+  useLang()
   const { state } = useApp()
   const sites = useSites()
   const [site, setSite] = useState<SiteId>(first ?? sites[0].id)
@@ -109,34 +122,35 @@ export function Stop({ site: first }: { site?: SiteId }) {
   const same = now?.why === why && now.days === days
   return (
     <>
-      <h2>Work stopped</h2>
+      <h2>{say('Work stopped', 'काम बंद', 'काम बंद')}</h2>
       <SitePick value={site} set={setSite} />
       <Stopped site={site} />
-      <Pick label="Why" value={why} set={setWhy} options={STOP_REASONS.map((r) => [r as string, r as string])} />
-      <Stepper label="Working days stopped" value={days} set={setDays} min={1} max={24} />
-      <p className="soft">Work starts again {ops.dateLabel(ops.calendarDays(days))}. Sundays don't count.</p>
-      <Confirm next={same ? null : ops.withStop(state, site, why, days)}>{same ? 'No change yet' : now ? 'Save the change' : `Stop work at ${ops.site(state, site).name}`}</Confirm>
+      <Pick label={say('Why', 'कारण', 'कारण')} value={why} set={setWhy} options={STOP_REASONS.map((r) => [r as string, stopReasonLabel(r as string)])} />
+      <Stepper label={say('Working days stopped', 'किती दिवस बंद', 'कितने दिन बंद')} value={days} set={setDays} min={1} max={24} />
+      <p className="soft">{say(`Work starts again ${ops.dateLabel(ops.calendarDays(days))}. Sundays don't count.`, `काम पुन्हा सुरू: ${ops.dateLabel(ops.calendarDays(days))}. रविवार धरलेला नाही.`, `काम फिर शुरू: ${ops.dateLabel(ops.calendarDays(days))}. रविवार शामिल नहीं।`)}</p>
+      <Confirm next={same ? null : ops.withStop(state, site, why, days)}>{same ? say('No change yet', 'अजून बदल नाही', 'अभी कोई बदलाव नहीं') : now ? say('Save the change', 'बदल जतन करा', 'बदलाव सेव करें') : say(`Stop work at ${ops.site(state, site).name}`, `${ops.site(state, site).name} चे काम थांबवा`, `${ops.site(state, site).name} का काम रोकें`)}</Confirm>
     </>
   )
 }
 
 /** What a site is working on today, as shown on every screen. */
 export function Work({ site }: { site: SiteId }) {
+  useLang()
   const { state } = useApp()
   const s = ops.site(state, site)
   const [text, setText] = useState(s.today)
   const what = text.trim()
   return (
     <>
-      <h2>Work at {s.name}</h2>
-      <label className="field"><span>What is being done today?</span><input id="work-text" value={text} maxLength={60} placeholder="Slab pour at 2 pm" onChange={(e) => setText(e.target.value)} autoComplete="off" /></label>
-      <Confirm quiet next={what.length > 1 && what !== s.today ? ops.withWork(state, site, what) : null}>{what.length < 2 ? 'Say what it is first' : what === s.today ? 'No change yet' : 'Save'}</Confirm>
+      <h2>{say(`Work at ${s.name}`, `${s.name} येथील काम`, `${s.name} पर काम`)}</h2>
+      <label className="field"><span>{say('What is being done today?', 'आज काय काम सुरू आहे?', 'आज क्या काम हो रहा है?')}</span><input id="work-text" value={text} maxLength={60} placeholder={say('Slab pour at 2 pm', 'दुपारी 2 ला स्लॅब', 'दोपहर 2 बजे स्लैब')} onChange={(e) => setText(e.target.value)} autoComplete="off" /></label>
+      <Confirm quiet next={what.length > 1 && what !== s.today ? ops.withWork(state, site, what) : null}>{what.length < 2 ? say('Say what it is first', 'आधी काम लिहा', 'पहले काम लिखें') : what === s.today ? say('No change yet', 'अजून बदल नाही', 'अभी कोई बदलाव नहीं') : say('Save', 'जतन करा', 'सेव करें')}</Confirm>
     </>
   )
 }
 
-
 export function Start() {
+  useLang()
   const { state } = useApp()
   const [name, setName] = useState('')
   const [kind, setKind] = useState<Site['kind']>('flats')
@@ -150,67 +164,72 @@ export function Start() {
   const title = name.trim() && cap(name.trim())
   const used = ITEMS.filter((i) => use[i])
   const { spot, problem } = readSpot(where)
-  const missing = title.length < 2 ? 'Enter a name first' : ops.sites(state).some((s) => s.name.toLowerCase() === title.toLowerCase()) ? 'That name is already used'
-    : problem ? 'Check the location first' : !budget ? 'Enter the budget first' : !(finish > TODAY && finish <= lastDate()) ? 'Pick a later handover date' : null
+  const missing = title.length < 2 ? say('Enter a name first', 'आधी नाव भरा', 'पहले नाम भरें')
+    : ops.sites(state).some((s) => s.name.toLowerCase() === title.toLowerCase()) ? say('That name is already used', 'हे नाव आधीच आहे', 'यह नाम पहले से है')
+      : problem ? say('Check the location first', 'आधी ठिकाण तपासा', 'पहले लोकेशन जांचें')
+        : !budget ? say('Enter the budget first', 'आधी बजेट भरा', 'पहले बजट भरें')
+          : !(finish > TODAY && finish <= lastDate()) ? say('Pick a later handover date', 'पुढची तारीख निवडा', 'आगे की तारीख चुनें') : null
   const next = missing ? null : ops.withSite(state, {
     name: title, kind, project: KIND_NAME[kind], stop, spot, railMin: STOPS.find(([n]) => n === stop)![1], need, budget, finish,
     stock: Object.fromEntries(used.map((i) => [i, { have: 0, perDay: use[i], days: truck }])),
   })
   return (
     <>
-      <h2>New site</h2>
-      <label className="field"><span>Name</span><input id="site-name" value={name} maxLength={24} placeholder="Umroli flats" onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
+      <h2>{say('New site', 'नवीन साईट', 'नई साइट')}</h2>
+      <label className="field"><span>{say('Name', 'नाव', 'नाम')}</span><input id="site-name" value={name} maxLength={24} placeholder={say('Umroli flats', 'उमरोळी फ्लॅट्स', 'उमरोली फ्लैट्स')} onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
       <div className="sitefields">
-        <label className="field"><span>Building type</span>
+        <label className="field"><span>{say('Building type', 'बांधकामाचा प्रकार', 'इमारत का प्रकार')}</span>
           <select value={kind} onChange={(e) => setKind(e.target.value as Site['kind'])}>
             {Object.entries(KIND_NAME).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
           </select>
         </label>
-        {(!spot || nearLine(spot)) && <label className="field"><span>Nearest station</span>
+        {(!spot || nearLine(spot)) && <label className="field"><span>{say('Nearest station', 'जवळचे स्टेशन', 'नज़दीकी स्टेशन')}</span>
           <select value={stop} onChange={(e) => { setStop(e.target.value); if (!spot || nearLine(spot)) setWhere('') }}>
             {STOPS.map(([n]) => <option key={n}>{n}</option>)}
           </select>
         </label>}
       </div>
-      <SpotPick optional station={stop} sign={<span className="plate">{title || 'New site'}</span>} text={where} set={(t) => {
+      <SpotPick optional station={stop} sign={<span className="plate">{title || say('New site', 'नवीन साईट', 'नई साइट')}</span>} text={where} set={(t) => {
         setWhere(t)
         const point = readSpot(t).spot
         if (point && nearLine(point)) setStop(nearestStation(point))
       }} />
-      <Digits big id="site-budget" label="Budget in rupees" value={budget} set={setBudget} />
-      <label className="field"><span>Handover date</span><input id="site-finish" type="date" min={addDays(TODAY, 1)} max={lastDate()} value={finish} onChange={(e) => setFinish(e.target.value)} /></label>
+      <Digits big id="site-budget" label={say('Budget in rupees', 'बजेट (रुपये)', 'बजट (रुपये)')} value={budget} set={setBudget} />
+      <label className="field"><span>{say('Handover date', 'ताबा तारीख', 'सौंपने की तारीख')}</span><input id="site-finish" type="date" min={addDays(TODAY, 1)} max={lastDate()} value={finish} onChange={(e) => setFinish(e.target.value)} /></label>
       <section className="part steppers">
-        <h3>People needed today</h3>
-        {TRADES.map((t) => <Stepper key={t} label={cap(TRADE_NAME[t][1])} value={need[t]} set={(n) => setNeed({ ...need, [t]: n })} min={0} max={50} />)}
+        <h3>{say('People needed today', 'आज लागणारे कामगार', 'आज कितने मज़दूर चाहिए')}</h3>
+        {TRADES.map((t) => <Stepper key={t} label={cap(tradeWord(t, true))} value={need[t]} set={(n) => setNeed({ ...need, [t]: n })} min={0} max={50} />)}
       </section>
       <section className="part steppers">
-        <h3>Material used a day</h3>
-        {ITEMS.map((i) => <Stepper key={i} label={i === 'blocks' ? ITEM_NAME[i] : `${ITEM_NAME[i]}, ${ITEM_UNIT[i][1]}`} value={use[i]} set={(n) => setUse({ ...use, [i]: n })} min={0} max={5000} step={i === 'cement' ? 5 : 50} />)}
-        {used.length > 0 && <Stepper label="First truck" value={truck} show={ops.dateLabel(ops.calendarDays(truck))} set={setTruck} min={1} max={12} />}
+        <h3>{say('Material used a day', 'रोज लागणारे साहित्य', 'रोज़ लगने वाला सामान')}</h3>
+        {ITEMS.map((i) => <Stepper key={i} label={i === 'blocks' ? itemWord(i) : `${itemWord(i)}, ${i === 'cement' ? say('bags', 'पोती', 'बोरी') : say('kg', 'किलो', 'किलो')}`} value={use[i]} set={(n) => setUse({ ...use, [i]: n })} min={0} max={5000} step={i === 'cement' ? 5 : 50} />)}
+        {used.length > 0 && <Stepper label={say('First truck', 'पहिली गाडी', 'पहली गाड़ी')} value={truck} show={ops.dateLabel(ops.calendarDays(truck))} set={setTruck} min={1} max={12} />}
       </section>
-      <Confirm next={next}>{missing ?? `Start ${title}`}</Confirm>
+      <Confirm next={next}>{missing ?? say(`Start ${title}`, `${title} सुरू करा`, `${title} शुरू करें`)}</Confirm>
     </>
   )
 }
 
 export function Progress({ site }: { site: SiteId }) {
+  useLang()
   const { state } = useApp()
   const s = ops.site(state, site)
   const p = ops.project(state, site)
   const [done, setDone] = useState(p.done)
   return (
     <>
-      <h2>{s.name} progress</h2>
+      <h2>{say(`${s.name} progress`, `${s.name} प्रगती`, `${s.name} प्रगति`)}</h2>
       <div className="soft"><Bars done={done} spent={p.spentPct} /></div>
-      <Stepper label="Built" value={done} set={setDone} min={0} max={100} unit="%" />
-      <p className="soft">Planned by now: {s.planned}%.</p>
+      <Stepper label={say('Built', 'पूर्ण', 'पूरा')} value={done} set={setDone} min={0} max={100} unit="%" />
+      <p className="soft">{say(`Planned by now: ${s.planned}%.`, `आत्तापर्यंत नियोजित: ${s.planned}%.`, `अभी तक तय: ${s.planned}%.`)}</p>
       <Handover site={site} preview={done !== p.done ? ops.withProgress(state, site, done) : state} />
-      <Confirm next={done !== p.done ? ops.withProgress(state, site, done) : null}>{done !== p.done ? `Save ${done}% built` : 'No change yet'}</Confirm>
+      <Confirm next={done !== p.done ? ops.withProgress(state, site, done) : null}>{done !== p.done ? say(`Save ${done}% built`, `${done}% पूर्ण जतन करा`, `${done}% पूरा सेव करें`) : say('No change yet', 'अजून बदल नाही', 'अभी कोई बदलाव नहीं')}</Confirm>
     </>
   )
 }
 
 export function StockSheet({ site, item }: { site: SiteId; item: Item }) {
+  useLang()
   const { state, open } = useApp()
   const k = ops.stockAt(state, site, item)!
   const [mode, setMode] = useState<'use' | 'late'>('use')
@@ -218,39 +237,40 @@ export function StockSheet({ site, item }: { site: SiteId; item: Item }) {
   const [used, setUsed] = useState(k.today)
   return (
     <>
-      <h2>{ITEM_NAME[item]} at {ops.site(state, site).name}</h2>
+      <h2>{say(`${itemWord(item)} at ${ops.site(state, site).name}`, `${ops.site(state, site).name} येथे ${itemWord(item)}`, `${ops.site(state, site).name} पर ${itemWord(item)}`)}</h2>
       <dl className="trio">
-        <div><dt>In store</dt><dd>{k.have.toLocaleString('en-IN')} <small>{ITEM_UNIT[item][1]}</small></dd></div>
-        <div><dt>Used a day</dt><dd>{k.perDay.toLocaleString('en-IN')}</dd></div>
-        <div><dt>Next truck</dt><dd>{cap(k.truck).slice(0, 3)}</dd></div>
+        <div><dt>{say('In store', 'शिल्लक', 'बचा हुआ')}</dt><dd>{k.have.toLocaleString('en-IN')} <small>{item === 'cement' ? say('bags', 'पोती', 'बोरी') : item === 'steel' ? say('kg', 'किलो', 'किलो') : say('blocks', 'ब्लॉक', 'ब्लॉक')}</small></dd></div>
+        <div><dt>{say('Used a day', 'रोजचा वापर', 'रोज़ की खपत')}</dt><dd>{k.perDay.toLocaleString('en-IN')}</dd></div>
+        <div><dt>{say('Next truck', 'पुढची गाडी', 'अगली गाड़ी')}</dt><dd>{cap(k.truck).slice(0, 3)}</dd></div>
       </dl>
       {k.short > 0 && <StockFix site={site} item={item} />}
-      <Pick label="Record" value={mode} set={setMode} options={[['use', "Today's use"], ['late', 'Truck date']]} />
+      <Pick label={say('Record', 'नोंदवा', 'दर्ज करें')} value={mode} set={setMode} options={[['use', say("Today's use", 'आजचा वापर', 'आज की खपत')], ['late', say('Truck date', 'गाडीची तारीख', 'गाड़ी की तारीख')]]} />
       {mode === 'use' ? (
         <>
-          <Stepper label="Used today" value={used} set={setUsed} min={0} max={k.have} step={step} />
-          <Confirm next={used !== k.today ? ops.withUse(state, site, item, used) : null}>{used !== k.today ? `Save ${ops.qty(used, item)} used` : 'No change yet'}</Confirm>
+          <Stepper label={say('Used today', 'आज वापरले', 'आज लगा')} value={used} set={setUsed} min={0} max={k.have} step={step} />
+          <Confirm next={used !== k.today ? ops.withUse(state, site, item, used) : null}>{used !== k.today ? say(`Save ${amountOf(used, item)} used`, `${amountOf(used, item)} वापर जतन करा`, `${amountOf(used, item)} खपत सेव करें`) : say('No change yet', 'अजून बदल नाही', 'अभी कोई बदलाव नहीं')}</Confirm>
         </>
       ) : <TruckDay site={site} item={item} />}
-      <button className="textbtn lone" onClick={() => open({ kind: 'buy', site, item })}>Add {ITEM_NAME[item].toLowerCase()} that arrived</button>
+      <button className="textbtn lone" onClick={() => open({ kind: 'buy', site, item })}>{say(`Add ${itemWord(item).toLowerCase()} that arrived`, `आलेले ${itemWord(item)} जोडा`, `आया हुआ ${itemWord(item)} जोड़ें`)}</button>
     </>
   )
 }
 
-
 export function Handover({ site, preview }: { site: SiteId; preview?: ops.State }) {
+  useLang()
   const { state } = useApp()
   const f = ops.finishDate(preview ?? state, site)
   const slip = (f.late ?? 0) > 0
   return (
     <p className="handline">
-      <span>Handover<b>{shortDate(f.planned, true)}</b></span>
-      <span className={slip ? 'bad' : 'ok'}>{f.finished ? 'Finished' : f.likely ? <>{slip ? `${f.late} days late at this pace` : 'On time at this pace'}<b>{slip ? shortDate(f.likely, true) : ''}</b></> : 'No progress yet'}</span>
+      <span>{say('Handover', 'ताबा', 'सौंपना')}<b>{shortDate(f.planned, true)}</b></span>
+      <span className={slip ? 'bad' : 'ok'}>{f.finished ? say('Finished', 'पूर्ण', 'पूरा') : f.likely ? <>{slip ? say(`${f.late} days late at this pace`, `या गतीने ${f.late} दिवस उशीर`, `इस गति से ${f.late} दिन देरी`) : say('On time at this pace', 'या गतीने वेळेवर', 'इस गति से समय पर')}<b>{slip ? shortDate(f.likely, true) : ''}</b></> : say('No progress yet', 'अजून प्रगती नाही', 'अभी प्रगति नहीं')}</span>
     </p>
   )
 }
 
 export function AddDate({ date: first }: { date?: string }) {
+  useLang()
   const { state, role, me } = useApp()
   const sites = useSites(), office = role !== 'supervisor'
   const [title, setTitle] = useState('')
@@ -260,12 +280,12 @@ export function AddDate({ date: first }: { date?: string }) {
   const same = calendar(state).filter((e) => e.date === date && (office || (!!e.site && me.sites.includes(e.site) && !e.payment)))
   return (
     <>
-      <h2>Add a date</h2>
-      <label className="field"><span>What is it?</span><input id="date-title" value={title} maxLength={40} placeholder="Client visit" onChange={(e) => setTitle(e.target.value)} autoComplete="off" /></label>
-      <label className="field"><span>Date</span><input id="date-day" type="date" min={TODAY} max={lastDate()} value={date} onChange={(e) => setDate(e.target.value)} /></label>
-      <Pick label="Site" value={site} set={setSite} options={[...(office ? [['none', 'All sites'] as [SiteId, string]] : []), ...sites.map((s) => [s.id, s.name] as [SiteId, string])]} />
-      {same.length > 0 && <p className="soft sameday">Also that day: {ops.listOf([...new Set(same.map((e) => e.title))].slice(0, 4))}.</p>}
-      <Confirm quiet next={ok ? ops.withEvent(state, date, title.trim(), site === 'none' ? undefined : site) : null}>{ok ? `Save for ${longDate(date)}` : title.trim().length > 1 ? 'Pick a date in the next three years' : 'Say what it is first'}</Confirm>
+      <h2>{say('Add a date', 'तारीख जोडा', 'तारीख जोड़ें')}</h2>
+      <label className="field"><span>{say('What is it?', 'कशाबद्दल?', 'क्या है?')}</span><input id="date-title" value={title} maxLength={40} placeholder={say('Client visit', 'ग्राहक भेट', 'क्लाइंट विज़िट')} onChange={(e) => setTitle(e.target.value)} autoComplete="off" /></label>
+      <label className="field"><span>{say('Date', 'तारीख', 'तारीख')}</span><input id="date-day" type="date" min={TODAY} max={lastDate()} value={date} onChange={(e) => setDate(e.target.value)} /></label>
+      <Pick label={say('Site', 'साईट', 'साइट')} value={site} set={setSite} options={[...(office ? [['none', say('All sites', 'सर्व साईट', 'सभी साइट')] as [SiteId, string]] : []), ...sites.map((s) => [s.id, s.name] as [SiteId, string])]} />
+      {same.length > 0 && <p className="soft sameday">{say('Also that day:', 'त्याच दिवशी:', 'उसी दिन:')} {ops.listOf([...new Set(same.map((e) => e.title))].slice(0, 4))}.</p>}
+      <Confirm quiet next={ok ? ops.withEvent(state, date, title.trim(), site === 'none' ? undefined : site) : null}>{ok ? say(`Save for ${longDate(date)}`, `${longDate(date)} साठी जतन करा`, `${longDate(date)} के लिए सेव करें`) : title.trim().length > 1 ? say('Pick a date in the next three years', 'पुढील तीन वर्षांतील तारीख निवडा', 'अगले तीन सालों की तारीख चुनें') : say('Say what it is first', 'आधी काय ते लिहा', 'पहले लिखें क्या है')}</Confirm>
     </>
   )
 }

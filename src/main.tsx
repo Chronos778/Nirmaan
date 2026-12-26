@@ -23,3 +23,10 @@ function Main() {
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><Safety><Gate><Main /></Gate></Safety></StrictMode>)
+
+// Register the offline app-shell cache in production only so local Vite HMR stays untouched.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => { /* ignore registration errors in private browsing */ })
+  })
+}
