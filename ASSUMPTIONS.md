@@ -16,15 +16,18 @@ It picks one person at a time, in this order:
 It also follows these limits:
 
 - A person can be moved only if they are present and either at the labour camp, already moved today, or at a site that has sent today's attendance.
+- Nobody more than four hours' travel away is suggested.
 - A suggested person must arrive before the site's deadline for that trade. Without a recorded deadline, the deadline is the end of the day.
 - Shortages are listed with the most money at risk first. Deadlines and rupees at risk come with the records (the sample company has two deadlines, one with an amount). A company without them gets no money ranking.
-- You can still send anyone by hand. The app shows what goes short before you confirm.
+- You can choose differently from the suggestion. The app shows what goes short before you confirm.
 - Past attendance (days attended out of working days on finished projects) is shown beside a name but never decides who goes.
 
 ## Travel
 
-- Travel time is the difference between the two places in minutes (by local train near Virar, and by road distance elsewhere in India), plus 25 minutes to pack up and reach the station. These times are approximate.
-- Travel pay is ₹100 per person up to 30 minutes on the train, and ₹150 beyond that.
+- Between sites on the Virar to Dahanu line, travel time is the difference in minutes by local train.
+- A site pinned more than 25 km from that line is worked out by road: a third longer than the straight line, at 35 km an hour. The labour camp has no pin, so it then counts as being near the company's biggest group of sites, and never less than 30 minutes away.
+- Another 25 minutes are added to pack up and reach the station. All travel times are estimates.
+- Travel pay per person is ₹100 up to 30 minutes and ₹150 up to two and a half hours. Longer journeys pay about ₹0.90 a minute, rounded to the nearest ₹50. Both fares can be changed in the app.
 - Covering a better-paid trade earns that trade's rate for the day. The difference is paid once, even if the person is moved again.
 - Someone already sent today finishes that trip before starting the next.
 
@@ -48,6 +51,9 @@ It also follows these limits:
 - The forecast does **not** guess future travel, tempo trips, material, repairs or new client payments. Only what is on the list is counted. Tax, provident fund, insurance and equipment are not calculated: add them as bills.
 - When cash would run out, the app may suggest paying one bill after the next money arrives. It assumes the supplier agrees. It never suggests delaying wages.
 
+- The History tab lists each expense, trip, bill, receipt and wage payment, with who entered it. It keeps the latest 2,000 lines from earlier days.
+- A bill scanned from a photo is a machine's reading, so it only fills the form. A person checks it and saves. The photo is sent to Google's Gemini to be read, and the app does not keep it.
+
 ## Project cost and finish date
 
 - Spent on a project is the record up to last night, plus today's wages for the people there, travel, tempo trips, expenses and its bills. Bills agreed for coming days are included in the total.
@@ -57,6 +63,7 @@ It also follows these limits:
 - The finishing cost assumes each remaining percent costs what each percent has cost so far.
 - On a site's timeline, past months come from the records and the plan is a straight line from the start. Coming stages move earlier or later with the likely finish.
 - A new site starts with no people and no material.
+- A handed-over project counts as fully built. It asks for no workers or material, its people go back to the camp, and it is early or late by the day it was handed over.
 - A project is marked red when the share of budget spent is more than 5 points ahead of the share built.
 
 ## Material
@@ -68,7 +75,7 @@ It also follows these limits:
 - A site is short when its stock will not last until the next truck. Sunday is not a working day.
 - When a material first arrives at a site without a stated daily use, the app assumes it lasts six working days.
 - A truck adds nothing until someone records what arrived.
-- Stock is taken only from the nearest site, by train time, that has sent attendance and can spare the whole shortage. The trip costs a flat ₹1,200 and arrives the same day.
+- Stock is taken only from the nearest site, by travel time and within four hours, that has sent attendance and can spare the whole shortage. The trip costs a flat ₹1,200 and arrives the same day.
 
 ## Stopped sites and days
 

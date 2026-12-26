@@ -21,7 +21,7 @@
     "test:db": "node scripts/e2e.mjs",
     "demo": "node scripts/demo.mjs",
     "demo:live": "node scripts/demo-live.mjs",
-    "functions": "esbuild supabase/source/join.ts --bundle --format=esm --target=es2022 --charset=utf8 --outfile=supabase/functions/join/index.ts && esbuild supabase/source/open-day.ts --bundle --format=esm --target=es2022 --charset=utf8 --minify-syntax --minify-whitespace --outfile=supabase/functions/open-day/index.ts"
+    "functions": "esbuild supabase/source/join.ts --bundle --format=esm --target=es2022 --charset=utf8 --outfile=supabase/functions/join/index.ts && esbuild supabase/source/open-day.ts --bundle --format=esm --target=es2022 --charset=utf8 --minify-syntax --minify-whitespace --outfile=supabase/functions/open-day/index.ts && esbuild supabase/source/read-bill.ts --bundle --format=esm --target=es2022 --charset=utf8 --outfile=supabase/functions/read-bill/index.ts"
   },
   "dependencies": {
     "@fontsource-variable/anek-devanagari": "^5.3.1",

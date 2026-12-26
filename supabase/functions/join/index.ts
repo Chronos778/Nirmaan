@@ -14,13 +14,13 @@ var Refuse = class extends Error {
   status;
   code;
 };
-function serve(work) {
+function serve(work, most = 1e4) {
   Deno.serve(async (req) => {
     if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
     try {
       if (req.method !== "POST") throw new Refuse(405, "post_only");
       const text = await req.text();
-      if (text.length > 1e4) throw new Refuse(413, "too_much");
+      if (text.length > most) throw new Refuse(413, "too_much");
       let body;
       try {
         body = text ? JSON.parse(text) : {};

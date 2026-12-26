@@ -122,9 +122,9 @@
 
 /* Compact Money view: sub-tabs, quick actions, runway badge, fund cards & clickable wage bars */
 .moneytop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 4px; }
-.moneyseg { flex: 1 1 220px; min-width: 220px; --segment: var(--surface-3); }
-.moneyseg button { min-height: 38px; font-size: var(--t2); color: var(--ink-2); }
-.office .moneyseg { max-width: 340px; color: var(--ink-2); }
+.moneyseg { flex: 1 1 300px; min-width: 0; --segment: var(--surface-3); }
+.moneyseg button { min-height: 38px; padding-inline: 8px; font-size: var(--t1); color: var(--ink-2); white-space: nowrap; }
+.office .moneyseg { flex: 0 1 380px; max-width: 400px; color: var(--ink-2); }
 .office .moneyseg [aria-pressed='true'] { color: var(--ink); }
 .runwaypill {
   flex: none; padding: 5px 11px 3px; border-radius: var(--r-full);
@@ -177,6 +177,7 @@
 .ptop h1.pbrand { font-size: 21px; line-height: 1.1; font-weight: var(--w-title); font-stretch: 114%; letter-spacing: -0.02em; }
 .submeta { display: inline-flex; align-items: center; gap: 6px; }
 .office .when { white-space: nowrap; }
+.office .when .syncdot { margin-right: 5px; vertical-align: middle; }
 .office .when b { max-width: 210px; overflow: hidden; text-overflow: ellipsis; }
 .office .brand img { flex: none; }
 .office .top nav button, .office .top .change { flex: none; white-space: nowrap; }
@@ -358,6 +359,10 @@ h2 + .reportgroup h3 { margin-top: var(--s2); }
 .langmini.phone-lang button[aria-pressed='true'] { background: var(--ink); color: var(--on-dark); }
 .person-att { padding-top: var(--s4); }
 .person-att h3 { margin-bottom: 6px; }
+.list li > div {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s4);
+  width: 100%; min-height: 52px; padding: 8px 0; line-height: 1.25;
+}
 .monthhead { display: grid; justify-items: center; gap: 4px; text-align: center; }
 .monthjump {
   display: inline-flex; align-items: center; gap: 3px; min-height: 26px; padding: 1px 10px 0;

@@ -4,7 +4,7 @@ import { ITEMS, ITEM_NAME, TRADES, TRADE_NAME, type Contact, type Item } from '.
 import * as ops from '../ops'
 import { cleanPhone, Reach } from '../reach'
 import { cap, Pick, useApp } from '../shared'
-import { say } from '../words'
+import { itemWord, say } from '../words'
 
 export function ContactForm({ id, as, item }: { id?: string; as: Contact['kind']; item?: Item }) {
   const { state, act, back, close } = useApp()
@@ -121,7 +121,7 @@ export function Suppliers({ item, message }: { item: Item; message?: string }) {
     <section className="part suppliers">
       <h3>{say('Suppliers', 'पुरवठादार', 'सप्लायर')}</h3>
       {list.length ? <ul className="contactlist">{list.map((c) => <li key={c.id}><p className="ctwho"><b>{c.name}</b><span>{c.phone}</span></p><Reach phone={c.phone} name={c.name} message={message} /></li>)}</ul>
-        : <p className="soft">{say(`No supplier saved for ${ITEM_NAME[item].toLowerCase()}.`, 'पुरवठादार नाही.', 'कोई सप्लायर नहीं.')}</p>}
+        : <p className="soft">{say(`No supplier saved for ${itemWord(item).toLowerCase()}.`, `${itemWord(item)} साठी पुरवठादार नाही.`, `${itemWord(item)} के लिए कोई सप्लायर नहीं।`)}</p>}
       <button className="textbtn" onClick={() => open({ kind: 'contact', as: 'supplier', item })}>{say('Add a supplier', 'पुरवठादार जोडा', 'सप्लायर जोड़ें')}</button>
     </section>
   )

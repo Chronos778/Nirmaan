@@ -3,11 +3,16 @@ import { useState } from 'react'
 import { EXPENSE_KINDS, TODAY, type SiteId, type Rates, TRADES } from '../data'
 import { addDays, daysBetween } from '../dates'
 import { Portrait } from '../Art'
+import { cleanBill, type ReadBill } from '../billread'
+import { Problem, server } from '../cloud'
+import { Icon } from '../Icon'
+import { shrink } from '../photos'
 import { useLang } from '../i18n'
 import * as ops from '../ops'
 import { Confirm, Pick, SitePick, Stepper, useApp, cap, useSites } from '../shared'
 import { say, tradeWord } from '../words'
 import { Digits } from './helpers'
+import './money.css'
 
 const expenseLabel = (k: string) => ({
   Transport: say('Transport', 'वाहतूक', 'ट्रांसपोर्ट'),
@@ -26,6 +31,30 @@ export function Bill() {
   const [what, setWhat] = useState('')
   const [date, setDate] = useState(addDays(TODAY, 2))
   const [site, setSite] = useState<SiteId | 'none'>('none')
+  const [read, setRead] = useState<ReadBill | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [trouble, setTrouble] = useState('')
+  /** Fills the form from a photo of the bill. Nothing is saved until the person checks it and presses Save. */
+  async function scan(input: HTMLInputElement) {
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    setBusy(true); setTrouble(''); setRead(null)
+    try {
+      const got = cleanBill(await server('read-bill', { image: await base64(await shrink(file)) }), TODAY)
+      if (!got.amount && !got.what) throw new Problem('unreadable')
+      setWay('out'); setRead(got); setAmount(got.amount ?? 0); setWhat(got.what ?? ''); setDate(got.date ?? addDays(TODAY, 2))
+    } catch (e) {
+      const code = e instanceof Problem ? e.code : ''
+      setTrouble(code === 'offline' ? say('No connection. Try again when you have signal, or type it in.', 'नेटवर्क नाही. नंतर पुन्हा प्रयत्न करा किंवा स्वतः भरा.', 'नेटवर्क नहीं है। बाद में फिर कोशिश करें या खुद भरें।')
+        : code === 'busy' ? say('Too many scans just now. Wait a minute, or type it in.', 'सध्या खूप स्कॅन झाले. थोडे थांबा किंवा स्वतः भरा.', 'अभी बहुत स्कैन हुए। थोड़ा रुकें या खुद भरें।')
+          : code === 'not_set_up' ? say('Bill scanning is not turned on for this server yet. Type the bill in below.', 'बिल स्कॅनिंग सध्या सुरू नाही. खाली स्वतः भरा.', 'बिल स्कैनिंग अभी चालू नहीं है। नीचे खुद भरें।')
+            : code === 'not_allowed' ? say('Only the office can scan bills.', 'फक्त ऑफिस बिल स्कॅन करू शकते.', 'सिर्फ़ ऑफ़िस बिल स्कैन कर सकता है।')
+              : say("The bill couldn't be read. Take a clearer photo, or type it in.", 'बिल वाचता आले नाही. स्पष्ट फोटो घ्या किंवा स्वतः भरा.', 'बिल पढ़ा नहीं गया। साफ़ फोटो लें या खुद भरें।'))
+    }
+    setBusy(false)
+  }
+  const got = (same: boolean | undefined) => (same ? 'got' : undefined)
   const inDays = daysBetween(TODAY, date)
   const missing = !amount ? say('Enter an amount first', 'आधी रक्कम भरा', 'पहले राशि भरें')
     : what.trim().length < 2 ? say('Say what it is for', 'कशासाठी आहे ते लिहा', 'किस काम के लिए है लिखें')
@@ -33,10 +62,12 @@ export function Bill() {
   return (
     <>
       <h2>{say('New bill or payment', 'नवीन बिल किंवा देयक', 'नया बिल या भुगतान')}</h2>
+      <label className="scan"><Icon name="camera" />{busy ? say('Reading the bill…', 'बिल वाचत आहे…', 'बिल पढ़ रहे हैं…') : read ? say('Scan again', 'पुन्हा स्कॅन करा', 'फिर स्कैन करें') : say('Scan a bill', 'बिल स्कॅन करा', 'बिल स्कैन करें')}<input type="file" accept="image/*" disabled={busy} onChange={(e) => void scan(e.currentTarget)} /></label>
+      <p className={trouble ? 'scannote bad' : 'scannote'} role="status">{trouble || (read ? say('Read from your photo. Check the green boxes before saving.', 'फोटोवरून भरले आहे. जतन करण्यापूर्वी हिरवे रकाने तपासा.', 'फोटो से भरा गया है। सेव करने से पहले हरे खाने जाँचें।') : '')}</p>
       <Pick label={say('Which way', 'प्रकार', 'प्रकार')} value={way} set={setWay} options={[['out', say('We have to pay', 'द्यायचे आहे', 'देना है')], ['in', say('We will be paid', 'येणे आहे', 'मिलना है')]]} />
-      <Digits big id="bill-amount" label={say('Amount in rupees', 'रक्कम (रुपये)', 'राशि (रुपये)')} value={amount} set={setAmount} />
-      <label className="field"><span>{say('What is it for?', 'कशासाठी आहे?', 'किस काम के लिए?')}</span><input id="bill-what" value={what} maxLength={40} placeholder={way === 'out' ? say('Crane repair', 'क्रेन दुरुस्ती', 'क्रेन मरम्मत') : say('Slab stage payment', 'स्लॅब टप्प्याचे पैसे', 'स्लैब किस्त')} onChange={(e) => setWhat(e.target.value)} autoComplete="off" /></label>
-      <label className="field"><span>{say('Date', 'तारीख', 'तारीख')}</span><input id="bill-date" type="date" min={TODAY} max={addDays(TODAY, 90)} value={date} onChange={(e) => setDate(e.target.value)} /></label>
+      <div className={got(!!read?.amount && read.amount === amount)}><Digits big id="bill-amount" label={say('Amount in rupees', 'रक्कम (रुपये)', 'राशि (रुपये)')} value={amount} set={setAmount} /></div>
+      <label className="field"><span>{say('What is it for?', 'कशासाठी आहे?', 'किस काम के लिए?')}</span><input id="bill-what" className={got(!!read?.what && read.what === what)} value={what} maxLength={40} placeholder={way === 'out' ? say('Crane repair', 'क्रेन दुरुस्ती', 'क्रेन मरम्मत') : say('Slab stage payment', 'स्लॅब टप्प्याचे पैसे', 'स्लैब किस्त')} onChange={(e) => setWhat(e.target.value)} autoComplete="off" /></label>
+      <label className="field"><span>{say('Date', 'तारीख', 'तारीख')}</span><input id="bill-date" className={got(read?.date === date)} type="date" min={TODAY} max={addDays(TODAY, 90)} value={date} onChange={(e) => setDate(e.target.value)} /></label>
       <Pick label={say('Which project', 'कोणता प्रकल्प', 'कौन सा प्रोजेक्ट')} value={site} set={setSite} options={[['none', say('Whole company', 'संपूर्ण कंपनी', 'पूरी कंपनी')], ...ops.sites(state).map((s) => [s.id, s.name] as [SiteId, string])]} />
       <Confirm next={missing ? null : ops.withBill(state, what.trim(), way === 'out' ? -amount : amount, inDays, site === 'none' ? undefined : site)}>
         {missing ?? say(`Save ${ops.rupees(amount)} ${way === 'out' ? 'to pay' : 'coming in'} ${ops.dateLabel(inDays).replace('Today', 'today')}`, `${ops.rupees(amount)} ${way === 'out' ? 'देणे' : 'येणे'} जतन करा`, `${ops.rupees(amount)} ${way === 'out' ? 'देना' : 'आना'} सेव करें`)}
@@ -44,6 +75,13 @@ export function Bill() {
     </>
   )
 }
+
+const base64 = (blob: Blob) => new Promise<string>((done, fail) => {
+  const reader = new FileReader()
+  reader.onload = () => done(String(reader.result).split(',')[1])
+  reader.onerror = () => fail(reader.error)
+  reader.readAsDataURL(blob)
+})
 
 /** Puts the bank balance right when it doesn't match the real one. */
 export function BankSheet() {
