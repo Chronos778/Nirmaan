@@ -34,7 +34,8 @@ for (const file of files) {
   if (/^(<<<<<<<|=======|>>>>>>>)/m.test(text)) {
     problems.push(`Merge conflict marker: ${rel}`)
   }
-  if (CODE_EXT.has(ext) && /console\.log|\bdebugger\b/.test(text)) {
+  // The files in scripts/ are command-line tools, where printing is the point.
+  if (CODE_EXT.has(ext) && !rel.startsWith('scripts/') && /console\.log|\bdebugger\b/.test(text)) {
     problems.push(`Debug leftover (console.log/debugger): ${rel}`)
   }
   if (ext !== '.yml' && ext !== '.yaml' && /https?:\/\/github\.com\/(?!Chronos778\/NirmaanOps)/i.test(text)) {
