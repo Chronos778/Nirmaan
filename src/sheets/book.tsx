@@ -1,10 +1,10 @@
 // Adding and changing contacts and materials.
 import { useState } from 'react'
-import { ITEMS, ITEM_NAME, TRADES, TRADE_NAME, type Contact, type Item } from '../data'
-import * as ops from '../ops'
-import { cleanPhone, Reach } from '../reach'
-import { cap, Pick, useApp } from '../shared'
-import { itemWord, say } from '../words'
+import { ITEMS, ITEM_NAME, TRADES, TRADE_NAME, type Contact, type Item } from '../domain/data'
+import * as ops from '../domain/ops'
+import { cleanPhone, Reach } from '../app/reach'
+import { cap, Pick, useApp } from '../app/shared'
+import { itemWord, say } from '../services/words'
 
 export function ContactForm({ id, as, item }: { id?: string; as: Contact['kind']; item?: Item }) {
   const { state, act, back, close } = useApp()

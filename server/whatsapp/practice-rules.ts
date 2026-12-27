@@ -1,5 +1,5 @@
-import { load } from '../../src/data'
-import { SAMPLE } from '../../src/sample'
+import { load } from '../../src/domain/data'
+import { SAMPLE } from '../../src/domain/sample'
 
 load(SAMPLE)
-export { botWords, reply } from '../../src/whatsapp'
+export { botWords, reply } from '../../src/services/whatsapp'

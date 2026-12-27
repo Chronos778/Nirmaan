@@ -1,14 +1,14 @@
 // Say who came, instead of tapping each person. It only fills in the ticks: the person still presses Send.
 import { useState } from 'react'
-import type { SiteId } from '../data'
-import { Problem, server } from '../cloud'
-import { readHeard, type Heard } from '../heard'
-import { useLang } from '../i18n'
-import { Icon } from '../Icon'
-import { useMic } from '../mic'
-import * as ops from '../ops'
-import { useApp, useSites } from '../shared'
-import { say } from '../words'
+import type { SiteId } from '../domain/data'
+import { Problem, server } from '../services/cloud'
+import { readHeard, type Heard } from '../voice/heard'
+import { useLang } from '../services/i18n'
+import { Icon } from '../components/Icon'
+import { useMic } from '../voice/mic'
+import * as ops from '../domain/ops'
+import { useApp, useSites } from '../app/shared'
+import { say } from '../services/words'
 import './money.css'
 
 /** What to say when the listener could not be reached or could not help. */

@@ -1,12 +1,12 @@
 // Adding many workers at once from a spreadsheet.
 import { useState } from 'react'
-import { TRADE_NAME, type PlaceId } from '../data'
-import { planImport, TEMPLATE, type ImportPlan } from '../csv'
-import { downloadFile } from '../dataio'
-import { Icon } from '../Icon'
-import * as ops from '../ops'
-import { cap, useApp } from '../shared'
-import { say } from '../words'
+import { TRADE_NAME, type PlaceId } from '../domain/data'
+import { planImport, TEMPLATE, type ImportPlan } from '../services/csv'
+import { downloadFile } from '../services/dataio'
+import { Icon } from '../components/Icon'
+import * as ops from '../domain/ops'
+import { cap, useApp } from '../app/shared'
+import { say } from '../services/words'
 
 // The chosen file is kept while the person steps away to add a site, and dropped once it is imported.
 let held: { file: string; text: string; chosen: Record<string, PlaceId> } | null = null

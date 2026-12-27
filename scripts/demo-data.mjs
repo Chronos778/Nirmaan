@@ -12,7 +12,7 @@ const phone = (n) => `90000${String(n).padStart(5, '0')}`
 const none = { mason: 0, bar: 0, carpenter: 0, electrician: 0, plumber: 0, helper: 0 }
 
 export async function records(day) {
-  await build({ entryPoints: ['src/sample.ts'], bundle: true, format: 'esm', outfile: 'node_modules/.cache/demo-sample.mjs', logLevel: 'error' })
+  await build({ entryPoints: ['src/domain/sample.ts'], bundle: true, format: 'esm', outfile: 'node_modules/.cache/demo-sample.mjs', logLevel: 'error' })
   const { sampleFor } = await import(`../node_modules/.cache/demo-sample.mjs?${Date.now()}`)
   const book = sampleFor(day)
   const far = (id, name, project, today, spot, need, finish) => ({

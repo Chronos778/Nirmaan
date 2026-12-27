@@ -1,12 +1,12 @@
 // The office's corrections: change or remove a site or a worker.
-import { cleanPhone } from '../reach'
+import { cleanPhone } from '../app/reach'
 import { useState } from 'react'
-import { TODAY, TRADES, TRADE_NAME, type SiteId, type Trade } from '../data'
-import { addDays } from '../dates'
-import * as ops from '../ops'
-import { lastDate } from '../settle'
-import { cap, Stepper, TradePick, useApp } from '../shared'
-import { say } from '../words'
+import { TODAY, TRADES, TRADE_NAME, type SiteId, type Trade } from '../domain/data'
+import { addDays } from '../domain/dates'
+import * as ops from '../domain/ops'
+import { lastDate } from '../domain/settle'
+import { cap, Stepper, TradePick, useApp } from '../app/shared'
+import { say } from '../services/words'
 import { Digits } from './helpers'
 
 export function EditSite({ site }: { site: SiteId }) {

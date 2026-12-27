@@ -1,12 +1,12 @@
 // Who was there on any earlier day. The office can correct it or fill in a day nobody recorded.
 import { useCallback, useEffect, useState } from 'react'
-import { TODAY, TRADE_NAME, type DayRoll } from '../data'
-import { call, explain } from '../cloud'
-import { downloadFile } from '../dataio'
-import { addDays } from '../dates'
-import * as ops from '../ops'
-import { cap, useApp } from '../shared'
-import { say } from '../words'
+import { TODAY, TRADE_NAME, type DayRoll } from '../domain/data'
+import { call, explain } from '../services/cloud'
+import { downloadFile } from '../services/dataio'
+import { addDays } from '../domain/dates'
+import * as ops from '../domain/ops'
+import { cap, useApp } from '../app/shared'
+import { say } from '../services/words'
 
 type Row = DayRoll['rows'][number] & { fixedBy?: string; unmarked?: boolean }
 type Status = Row['status']

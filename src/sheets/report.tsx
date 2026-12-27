@@ -1,14 +1,14 @@
 // Activity log with selective undo, role/language switcher, WhatsApp summary, and JSON/CSV data tools.
 import { useEffect, useState } from 'react'
-import { TODAY } from '../data'
-import { dailySummaryText, downloadFile, exportAttendanceCsv, exportLogCsv, exportPayrollCsv, exportScenarioJson, templateScenarioJson, validateScenarioJson } from '../dataio'
-import { Icon, type IconName } from '../Icon'
-import { useT } from '../i18n'
-import * as ops from '../ops'
-import { Confirm, useApp, type Sheet } from '../shared'
+import { TODAY } from '../domain/data'
+import { dailySummaryText, downloadFile, exportAttendanceCsv, exportLogCsv, exportPayrollCsv, exportScenarioJson, templateScenarioJson, validateScenarioJson } from '../services/dataio'
+import { Icon, type IconName } from '../components/Icon'
+import { useT } from '../services/i18n'
+import * as ops from '../domain/ops'
+import { Confirm, useApp, type Sheet } from '../app/shared'
 import { time } from './helpers'
-import { call, explain } from '../cloud'
-import { say } from '../words'
+import { call, explain } from '../services/cloud'
+import { say } from '../services/words'
 
 export function Preview({ title, next, cta }: { title: string; next: ops.State; cta: string }) {
   return (

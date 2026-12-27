@@ -1,0 +1,319 @@
+import { expect, test } from 'vitest'
+import { ITEMS, SITES, STOPS, WORKERS } from './data'
+import { calendar } from './events'
+import { pins } from '../maps/LineMap'
+import * as ops from './ops'
+import { settle } from './settle'
+
+const total = (s: ops.State) => ops.places(s).reduce((n, p) => n + ops.headcount(s, p), 0)
+const id = (n: string) => WORKERS.find((w) => w.name === n)!.id
+const show = (d: ops.Decision) => (d.kind === 'cash' ? `cash ${d.short}` : `${d.kind} ${d.site} ${d.short}`)
+
+test('sample has 104 uniquely named workers, 100 of them in', () => {
+  expect(new Set(WORKERS.map((w) => w.name)).size).toBe(104)
+  expect(total([])).toBe(100)
+})
+
+test('opening decisions, costliest first', () => {
+  expect(ops.decisions([]).map(show)).toEqual(['gap virar 2', 'gap palghar 1', 'stock saphale 30'])
+})
+
+test('suggestion fills the gap without opening another, and keeps headcount', () => {
+  const ids = ops.suggest([], 'virar', 'bar')
+  expect(ids).toEqual([id('Rakesh Nonia'), id('Raju Besra')])
+  const after = ops.withMoves([], 'virar', 'bar', ids)
+  expect(ops.cell(after, 'virar', 'bar').short).toBe(0)
+  expect(ops.cell(after, 'palghar', 'bar').short).toBe(0)
+  expect(total(after)).toBe(100)
+  // two long trips at 150, plus helper paid at bar bender rate (850 - 600)
+  expect(ops.actionCost(after[0])).toBe(550)
+})
+
+test('taking someone a site needs opens a gap there', () => {
+  const after = ops.withMoves([], 'virar', 'bar', [id('Montu Sheikh')])
+  expect(ops.siteDecisions(after, 'boisar')).toHaveLength(1)
+  expect(ops.consequences([], after).some((c) => c.bad && c.text.startsWith('Boisar will be 1 bar bender short'))).toBe(true)
+})
+
+test('one person: role, effect and cost', () => {
+  const raju = ops.tryMove([], id('Raju Besra'), 'virar')
+  expect([raju.as, raju.fills, raju.leavesShort, raju.move.cost]).toEqual(['bar', true, 0, 400])
+  const montu = ops.tryMove([], id('Montu Sheikh'), 'virar')
+  expect([montu.fills, montu.leavesShort]).toEqual([true, 1])
+})
+
+test('someone already sent can be sent on, after that trip and without paying the better rate twice', () => {
+  const raju = id('Raju Besra')
+  const first = ops.withMoves([], 'virar', 'bar', [raju])
+  // Virar needs him now, so nobody else is offered him.
+  expect(ops.canMove(first, ops.person(first, raju))).toBe(true)
+  expect(ops.candidates(ops.withNeed(first, 'boisar', 'bar', 1), 'boisar', 'bar', []).find((c) => c.worker.id === raju)!.leavesShort).toBeGreaterThan(0)
+  const on = ops.tryMove(ops.withNeed(first, 'boisar', 'bar', 1), raju, 'boisar')
+  expect([on.move.from, on.as, on.leavesShort]).toEqual(['virar', 'bar', 1])
+  expect(on.move.arrives).toBe(first[0].moves[0].arrives + 25 + 48)
+  expect(on.move.cost).toBe(150)
+  expect(ops.whereIs(on.after, ops.person([], raju))).toBe('boisar')
+  expect(total(on.after)).toBe(100)
+})
+
+test('a suggestion never arrives after the work it is for', () => {
+  // Bar benders sent on from Dahanu twice would reach Virar after the noon cut-off.
+  let s: ops.State = ops.withAttendance([], 'dahanu', {})
+  for (const place of ['dahanu', 'virar', 'dahanu'] as const) s = ops.withMoves(s, place, 'bar', [id('Rakesh Nonia')])
+  expect(ops.candidates(s, 'virar', 'bar', []).find((c) => c.worker.id === id('Rakesh Nonia'))!.move.arrives).toBeGreaterThan(12 * 60)
+  expect(ops.suggest(s, 'virar', 'bar')).not.toContain(id('Rakesh Nonia'))
+})
+
+test('a site that has not reported lends nobody until it does', () => {
+  const devji = ops.person([], id('Devji Machhi'))
+  expect(ops.canMove([], devji)).toBe(false)
+  const after = ops.withAttendance([], 'dahanu', { [id('Tejas Churi')]: false })
+  expect(ops.canMove(after, devji)).toBe(true)
+  expect(after[0].label).toBe('Dahanu attendance, 11 of 12 in')
+  expect(ops.siteDecisions(after, 'dahanu').map(show)).toEqual(['gap dahanu 1'])
+  // absent worker loses one day at 950
+  expect(ops.weeklyWages([]) - ops.weeklyWages(after)).toBe(950)
+})
+
+test('marking someone absent twice counts once, and undo restores', () => {
+  const a = ops.withMark([], id('Birju Prasad'), false)
+  expect(ops.weeklyWages(ops.withMark(a, id('Birju Prasad'), false))).toBe(ops.weeklyWages(a))
+  expect(ops.weeklyWages(a.slice(0, -1))).toBe(ops.weeklyWages([]))
+})
+
+test('stock comes from a site that can spare it, and cash includes the trip', () => {
+  const from = ops.stockSource([], 'saphale', 'cement')
+  const after = ops.withStock([], from.id, 'saphale', 'cement', 30)
+  expect(ops.stockAt(after, 'saphale', 'cement')!.short).toBe(0)
+  expect(ops.stockAt(after, from.id, 'cement')!.short).toBe(0)
+  expect(ops.cashbook([]).lowest.balance - ops.cashbook(after).lowest.balance).toBe(1200)
+})
+
+test('stock is short exactly when it runs out before the truck', () => {
+  const states = [[], ops.withDelay([], 'virar', 'cement', 2), ops.withUse([], 'boisar', 'steel', 6000)]
+  for (const s of states) for (const x of SITES) for (const i of ITEMS) {
+    const k = ops.stockAt(s, x.id, i)
+    if (k) expect(k.short > 0).toBe(k.lasts < k.days - 1e-9)
+  }
+  expect(ops.stockAt(states[1], 'virar', 'cement')!.short).toBe(40)
+  expect(ops.stockAt(states[1], 'virar', 'cement')!.truck).toBe('Thursday')
+})
+
+test('a late client payment is harmless until a bill or a payday falls before it', () => {
+  expect(ops.decisions(ops.withLatePayment([], 'school', 2)).some((d) => d.kind === 'cash')).toBe(false)
+  // Four days later is after Saturday's wages: 25,400 in the bank against 4,97,700.
+  const late = ops.withLatePayment([], 'school', 4)
+  expect(ops.decisions(late)[0]).toEqual({ kind: 'cash', day: 'Sat 2', short: 472300 })
+  expect(ops.consequences([], late).some((c) => c.bad && c.text === 'Cash runs out: ₹4,72,300 short on Sat 2')).toBe(true)
+  // Arriving the same Saturday is too late to pay that day's wages with.
+  expect(ops.cashbook(ops.withLatePayment([], 'school', 3)).lowest).toMatchObject({ day: 'Sat 2', balance: -472300 })
+  const broke = ops.withExpense([], 'virar', 'Repair', 40000)
+  expect(ops.decisions(broke)[0]).toMatchObject({ kind: 'cash', day: 'Tue 29' })
+  const fix = ops.billToDelay(broke)!
+  expect(fix.bill.id).toBe('hire')
+  expect(ops.cashbook(fix.after).lowest.balance).toBeGreaterThanOrEqual(0)
+})
+
+test('the forecast counts every payday up to the last payment, and never offers to delay wages', () => {
+  const paydays = (s: ops.State) => ops.cashbook(s).rows.filter((r) => r.id.startsWith('wages')).map((r) => r.inDays)
+  expect(paydays([])).toEqual([0, 7])
+  expect(paydays(ops.withLatePayment([], 'school', 14))).toEqual([0, 7, 14])
+  expect(paydays(ops.withBill([], 'Crane', -1000, 21))).toEqual([0, 7, 14, 21])
+  // Someone absent today still works next week, and someone hired today costs a full one.
+  const next = (s: ops.State) => ops.cashbook(s).rows.find((r) => r.id === 'wages1')!.amount
+  expect(next(ops.withMark([], id('Birju Prasad'), false))).toBe(next([]))
+  expect(next(ops.withHire([], 'Test Person', 'helper', 'camp')) - next([])).toBe(-3600)
+  expect(ops.billToDelay(ops.withLatePayment([], 'school', 4))).toBe(null)
+})
+
+test('the warning names the first day the money runs out, not the lowest day weeks later', () => {
+  // A crane bill empties the bank on Tuesday. A payment a month away brings three more paydays into view.
+  const s = ops.withBill(ops.withBill([], 'Crane repair', -40000, 2), 'Stage payment', 900000, 31, 'virar')
+  expect(ops.cashbook(s).lowest.day).toBe('Sat 23 Jan')
+  expect(ops.decisions(s)[0]).toEqual({ kind: 'cash', day: 'Tue 29', short: 14600 })
+  expect(ops.consequences([], s).at(-1)).toMatchObject({ text: 'Cash runs out: ₹14,600 short on Tue 29, ₹13,55,400 by Sat 23 Jan', bad: true })
+  // Moving one bill past Wednesday's school payment still solves Tuesday.
+  const fix = ops.billToDelay(s)!
+  expect([fix.bill.what, ops.dateLabel(fix.until)]).toEqual(['Crane repair', 'Thu 31'])
+  expect(ops.cashbook(fix.after).first!.day).toBe('Sat 9 Jan')
+})
+
+test("a day's pay belongs to the project where the person works", () => {
+  const cost = (s: ops.State, p: 'virar' | 'palghar') => ops.project(s, p).today
+  expect(cost([], 'virar')).toBe(ops.wagesAt([], 'virar'))
+  const crew = WORKERS.filter((w) => w.place === 'virar')
+  const nobody = ops.withAttendance([], 'virar', Object.fromEntries(crew.map((w) => [w.id, false])))
+  expect(cost(nobody, 'virar')).toBe(0)
+  expect(ops.project([], 'virar').spent - ops.project(nobody, 'virar').spent).toBe(21650)
+  // Rakesh takes his 850 from Palghar to Virar, plus 150 for the train.
+  const moved = ops.withMoves([], 'virar', 'bar', [id('Rakesh Nonia')])
+  expect(cost([], 'palghar') - cost(moved, 'palghar')).toBe(850)
+  expect(cost(moved, 'virar') - cost([], 'virar')).toBe(1000)
+})
+
+test('every rupee added today is on one project or at the camp, and matches the cash', () => {
+  let s: ops.State = ops.withMoves([], 'virar', 'bar', ops.suggest([], 'virar', 'bar'))
+  s = ops.withMoves(ops.withNeed(s, 'boisar', 'bar', 1), 'boisar', 'bar', [id('Raju Besra')])
+  s = ops.withStock(s, 'virar', 'saphale', 'cement', 30)
+  s = ops.withExpense(s, 'boisar', 'Tools', 5000)
+  const pay = (list: typeof WORKERS) => list.reduce((n, w) => n + { mason: 900, bar: 850, carpenter: 900, electrician: 950, plumber: 900, helper: 600 }[w.trade], 0)
+  const here = WORKERS.filter((w) => ops.isIn(s, w))
+  const projects = ops.sites(s).reduce((n, x) => n + ops.project(s, x.id).today, 0)
+  const camp = pay(here.filter((w) => ops.whereIs(s, w) === 'camp'))
+  const extra = s.reduce((n, a) => n + ops.actionCost(a), 0)
+  expect(projects + camp).toBe(pay(here) + extra)
+  expect(ops.cashToday([]) - ops.cashToday(s)).toBe(extra)
+})
+
+test('a stopped site needs nobody, uses nothing, frees its crew and finishes later', () => {
+  const rain = ops.withStop([], 'virar', 'Rain', 3)
+  expect(rain[0].label).toBe('Virar stopped for 3 days, rain')
+  expect(ops.siteDecisions(rain, 'virar')).toEqual([])
+  expect(ops.headcount(rain, 'virar')).toBe(27)
+  expect(ops.wagesAt(rain, 'virar')).toBe(ops.wagesAt([], 'virar'))
+  // Three days without work outlast the two until the truck, so all 140 bags can be lent.
+  expect(ops.stockAt(rain, 'virar', 'cement')).toMatchObject({ have: 140, short: 0, extra: 140 })
+  expect(ops.finishDate(rain, 'virar').late! - ops.finishDate([], 'virar').late!).toBe(3)
+  // A mason from Virar can now go anywhere without leaving a gap.
+  expect(ops.tryMove(rain, id('Ramesh Yadav'), 'palghar')).toMatchObject({ fills: true, leavesShort: 0 })
+  expect(ops.consequences([], rain)[0]).toEqual({ text: 'Virar stops for 3 days. Its 27 people are paid for today and free to send', bad: true })
+  expect(calendar(rain).find((e) => e.key === 'virar-restart')!.date).toBe('2026-12-30')
+  const back = ops.withStop(rain, 'virar', 'Rain', 0)
+  expect(ops.siteDecisions(back, 'virar').map(show)).toEqual(['gap virar 2'])
+  expect(ops.finishDate(back, 'virar')).toEqual(ops.finishDate([], 'virar'))
+})
+
+const umroli = (s: ops.State) => ops.withSite(s, {
+  name: 'Umroli flats', kind: 'flats', project: 'Flats', stop: 'Umroli', railMin: 42, budget: 5000000, finish: '2027-06-30',
+  need: { mason: 2, bar: 0, carpenter: 0, electrician: 0, plumber: 0, helper: 1 }, stock: { cement: { have: 0, perDay: 10, days: 2 } },
+})
+
+test('a new site joins every calculation at once', () => {
+  const s = umroli([])
+  const at = s[0].opened!.id
+  expect(ops.places(s)).toEqual(['virar', 'saphale', 'palghar', 'camp', at, 'boisar', 'dahanu'])
+  expect(ops.siteDecisions(s, at).map((d) => d.short)).toEqual([2, 1, 20])
+  const told = ops.consequences([], s)
+  expect(told.map((c) => c.text)).toContain('Umroli flats will be 2 masons short. Setting up will go slower.')
+  // The two free masons and the free helper are at the camp, six minutes away.
+  const fixed = ops.fixAll(s, at)!
+  expect(fixed.after.at(-1)!.moves.every((m) => m.from === 'camp' && m.cost === 100)).toBe(true)
+  expect(ops.siteDecisions(fixed.after, at)).toEqual([])
+  expect(ops.project(fixed.after, at).today).toBe(900 + 900 + 600 + 300 + 1200)
+  expect(ops.finishDate(ops.withProgress(s, at, 5), at).likely).toBe('2027-06-30')
+  expect(calendar(s).some((e) => e.kind === 'finish' && e.title === 'Umroli flats handover')).toBe(true)
+  expect(total(fixed.after)).toBe(100)
+})
+
+test('a new site can open at any station, beside what is there and with its name clear of the others', () => {
+  for (const [stop, railMin] of STOPS) {
+    let s = umroli([])
+    for (const name of ['Primary health centre 02', 'Primary health centre 03']) s = ops.withSite(s, { ...s[0].opened!, name, stop, railMin })
+    const all = [...pins(s)].filter(([p]) => p !== 'camp').map(([p, spot]) => ({ ...spot, up: spot.y + spot.name, letters: ops.placeName(s, p).length }))
+    expect(all).toHaveLength(8)
+    for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) {
+      expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(20)
+      expect(Math.abs(a.x - b.x) > (a.letters + b.letters) * 5.5 || Math.abs(a.up - b.up) >= 20).toBe(true)
+    }
+  }
+})
+
+test('an unplanned bill and an early client payment reach the cash and the project', () => {
+  const bill = ops.withBill([], 'Crane repair', -40000, 3, 'boisar')
+  expect(bill[0].label).toBe('Crane repair, ₹40,000 to pay Tue 29')
+  expect(ops.cashbook(bill).lowest).toMatchObject({ day: 'Tue 29', balance: -14600 })
+  expect(ops.project(bill, 'boisar').spent - ops.project([], 'boisar').spent).toBe(40000)
+  const later = ops.withLatePayment(bill, bill[0].bill!.id, 2)
+  expect(ops.cashbook(later).lowest.balance).toBe(25400)
+  const paid = ops.withBill([], 'Stage payment', 300000, 0, 'saphale')
+  expect(ops.cashToday(paid) - ops.cashToday([])).toBe(300000)
+  expect(ops.project([], 'saphale').ownMoney - ops.project(paid, 'saphale').ownMoney).toBe(300000)
+  // Promised money is not in hand yet.
+  expect(ops.project(ops.withBill([], 'Stage payment', 300000, 1, 'saphale'), 'saphale').received).toBe(5200000)
+  expect(ops.withLatePayment([], 'school', -4)[0].label).toBe('School bill paid moved 4 days earlier')
+  expect(ops.cashToday(ops.withLatePayment([], 'school', -4))).toBe(299400 + 650000)
+})
+
+test('material that arrives, or a truck that comes early, ends a shortage', () => {
+  const bought = ops.withBought([], 'saphale', 'cement', 30, 12000)
+  expect(ops.stockAt(bought, 'saphale', 'cement')!.short).toBe(0)
+  expect(ops.cashToday([]) - ops.cashToday(bought)).toBe(12000)
+  expect(ops.project(bought, 'saphale').today - ops.project([], 'saphale').today).toBe(12000)
+  expect(ops.cashToday(ops.withBought([], 'saphale', 'cement', 30, 0))).toBe(ops.cashToday([]))
+  const early = ops.withDelay([], 'saphale', 'cement', -1)
+  expect(early[0].label).toBe('Cement for Saphale 1 day early')
+  expect(ops.stockAt(early, 'saphale', 'cement')!.short).toBe(0)
+})
+
+test('changes from several phones: first to arrive wins, and nothing is dropped without a note', () => {
+  let n = 0
+  const from = (by: string, s: ops.State): ops.Entry => ({ ...s.at(-1)!, id: `${++n}`, by, at: n })
+  const rakesh = id('Rakesh Nonia')
+  // Both saw Rakesh at Palghar. The office got there first.
+  const office = from('Office', ops.withMoves([], 'virar', 'bar', [rakesh]))
+  const phone = from('Ganesh', ops.withMoves([], 'boisar', 'bar', [rakesh, id('Subhash Mondal')]))
+  const both = settle([office, phone])
+  expect(ops.whereIs(both, ops.person(both, rakesh))).toBe('virar')
+  expect(both[1].moves.map((m) => m.workerId)).toEqual([id('Subhash Mondal')])
+  expect(both[1].lost).toContain('Rakesh')
+  expect(both[0].lost).toBe(undefined)
+  // Sending him on from where he really is still works.
+  expect(settle([office, from('Ganesh', ops.withMoves([office], 'boisar', 'bar', [rakesh]))])[1].lost).toBe(undefined)
+
+  // Undoing a new site takes its records with it, but leaves a line in the list.
+  const open = from('Office', umroli([]))
+  const spent = from('Ganesh', ops.withExpense([open], open.opened!.id, 'Tools', 900))
+  expect(ops.cashToday(settle([open, spent]))).toBe(ops.cashToday([]) - 900)
+  const undone = settle([spent])
+  expect(ops.cashToday(undone)).toBe(ops.cashToday([]))
+  expect(undone[0]).toMatchObject({ label: spent.label, lost: expect.stringContaining('no longer here') })
+})
+
+test('a change this app could not have written never reaches a calculation', () => {
+  const base = { id: 'x', by: 'x', at: 1, label: 'x', moves: [], transfers: [] }
+  const bad = [
+    { ...base, expense: { site: 'virar', kind: 'Tools', amount: '5000' } }, { ...base, expense: { site: 'virar', kind: 'Tools' } },
+    { ...base, bill: { id: 'b', what: 'b', amount: -1, inDays: 1e9 } }, { ...base, event: { date: '9999-01-01', title: 'x' } },
+    { ...base, moves: [{ workerId: 9999, from: 'camp', to: 'virar', as: 'bar', arrives: 600, cost: 0 }] }, { ...base, opened: { id: 'site1' } },
+    { ...base, delivery: { site: 'virar', item: 'gold', days: 1 } }, { ...base, label: { evil: true } }, { ...base, moves: undefined },
+    { ...base, opened: { ...umroli([])[0].opened, stop: 'Nowhere' } }, { ...base, opened: { ...umroli([])[0].opened, history: 5 } },
+    { ...base, spot: { site: 'virar', at: [72.8, 19.46] } }, { ...base, opened: { ...umroli([])[0].opened, spot: ['bad', 72.8] } },
+    { ...base, spot: { site: 'virar', at: [19.46] } }, { ...base, spot: { site: 'virar', at: [192.8, 19.46] } }, { ...base, hired: [{ ...WORKERS[0], id: 9999, past: 5 }] },
+  ] as unknown as ops.Entry[]
+  const s = settle(bad)
+  expect(s).toHaveLength(bad.length - 1)
+  expect(s.every((a) => a.lost)).toBe(true)
+  expect(ops.consequences([], s)).toEqual([])
+  expect(calendar(s)).toEqual(calendar([]))
+})
+
+test('everything the app writes is accepted when it comes back', () => {
+  let s: ops.State = umroli([])
+  const at = s[0].opened!.id
+  s = ops.withHire(s, 'Test Person', 'mason', at)
+  s = ops.withMoves(s, at, 'mason', [id('Madan Biswas')])
+  s = ops.withStock(s, 'boisar', at, 'cement', 20)
+  s = ops.withAttendance(s, 'dahanu', { [id('Tejas Churi')]: false })
+  s = ops.withNeed(s, at, 'helper', -1)
+  s = ops.withDelay(s, 'virar', 'steel', -2)
+  s = ops.withUse(s, 'virar', 'blocks', 300)
+  s = ops.withBought(s, at, 'cement', 40, 9000)
+  s = ops.withLatePayment(s, 'hire', 3)
+  s = ops.withBill(s, 'Crane repair', -40000, 3, at)
+  s = ops.withLatePayment(s, s.at(-1)!.bill!.id, 1)
+  s = ops.withExpense(s, at, 'Tools', 500)
+  s = ops.withEvent(s, '2027-01-12', 'Client visit')
+  s = ops.withProgress(s, 'virar', 50)
+  s = ops.withStop(s, 'virar', 'No power', 2)
+  s = ops.withSpot(s, at, [19.76, 72.75])
+  const sent = JSON.parse(JSON.stringify(s.map((a, i) => ({ ...a, id: `${i}`, by: 'x', at: i }))))
+  expect(settle(sent).filter((a) => a.lost)).toEqual([])
+  expect(ops.cashbook(settle(sent))).toEqual(ops.cashbook(s))
+})
+
+test('expenses reach both the project and the cash', () => {
+  const after = ops.withExpense([], 'boisar', 'Tools', 5000)
+  expect(ops.project(after, 'boisar').spent - ops.project([], 'boisar').spent).toBe(5000)
+  expect(ops.cashbook([]).lowest.balance - ops.cashbook(after).lowest.balance).toBe(5000)
+})
+

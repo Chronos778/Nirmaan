@@ -1,6 +1,6 @@
 # How Nirmaan decides and counts
 
-The records show what happened. Everything about today's choices or the coming weeks rests on the assumptions below. The fixed amounts are in `RULES` in `src/data.ts`.
+The records show what happened. Everything about today's choices or the coming weeks rests on the assumptions below. The fixed amounts are in `RULES` in `src/domain/data.ts`.
 
 ## Who gets sent where
 
@@ -87,4 +87,4 @@ It also follows these limits:
 
 ## What is made up
 
-The sample company is for trying the app, not real data: its people, sites, budgets, bank balance, payments, deadlines, past months, attendance history and map pins. Sample site photos are AI-generated. To load real records, replace the sample pins (`spot`, `sampleSpot`) and the sample attendance history (`pastOf`, `samplePast`) in `src/sample.ts`.
+The sample company is for trying the app, not real data: its people, sites, budgets, bank balance, payments, deadlines, past months, attendance history and map pins. Sample site photos are AI-generated. To load real records, replace the sample pins (`spot`, `sampleSpot`) and the sample attendance history (`pastOf`, `samplePast`) in `src/domain/sample.ts`.

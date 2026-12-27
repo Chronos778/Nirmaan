@@ -1,11 +1,11 @@
 // One person's month: the days they came, half days and days away. The office can tap an earlier day to correct it.
 import { useCallback, useEffect, useState } from 'react'
-import { TODAY, type DayRoll, type Worker } from '../data'
-import { call, explain } from '../cloud'
-import * as ops from '../ops'
-import { useApp } from '../shared'
-import { useLang } from '../i18n'
-import { say } from '../words'
+import { TODAY, type DayRoll, type Worker } from '../domain/data'
+import { call, explain } from '../services/cloud'
+import * as ops from '../domain/ops'
+import { useApp } from '../app/shared'
+import { useLang } from '../services/i18n'
+import { say } from '../services/words'
 
 type Status = DayRoll['rows'][number]['status']
 const pad = (n: number) => String(n).padStart(2, '0')

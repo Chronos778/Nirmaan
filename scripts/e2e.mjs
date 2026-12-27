@@ -7,9 +7,9 @@ import { startDemo } from './demo-server.mjs'
 
 mkdirSync('node_modules/.cache', { recursive: true })
 writeFileSync('node_modules/.cache/e2e-app.ts', `
-export * as ops from '../../src/ops'
-export { settle } from '../../src/settle'
-export { load, TRADES, TRADE_NAME } from '../../src/data'
+export * as ops from '../../src/domain/ops'
+export { settle } from '../../src/domain/settle'
+export { load, TRADES, TRADE_NAME } from '../../src/domain/data'
 `)
 await build({ entryPoints: ['node_modules/.cache/e2e-app.ts'], bundle: true, format: 'esm', outfile: 'node_modules/.cache/e2e-app.mjs', logLevel: 'error' })
 // Each phone is its own copy of the app, because the records are held in the module.

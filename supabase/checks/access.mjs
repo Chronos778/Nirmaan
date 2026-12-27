@@ -11,7 +11,7 @@ const env = JSON.parse(execSync('npx supabase status -o json', { stdio: ['ignore
 const URL = env.API_URL
 assert.match(URL, /127\.0\.0\.1|localhost/, 'This check only runs against a local Supabase')
 const PUBLIC = env.PUBLISHABLE_KEY ?? env.ANON_KEY, SECRET = env.SERVICE_ROLE_KEY ?? env.SECRET_KEY
-await build({ entryPoints: ['src/sample.ts'], bundle: true, format: 'esm', outfile: 'node_modules/.cache/sample.mjs' })
+await build({ entryPoints: ['src/domain/sample.ts'], bundle: true, format: 'esm', outfile: 'node_modules/.cache/sample.mjs' })
 const { sampleFor } = await import('../../node_modules/.cache/sample.mjs')
 
 const admin = createClient(URL, SECRET, { auth: { persistSession: false } })

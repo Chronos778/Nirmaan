@@ -1,6 +1,6 @@
-import type { Dataset } from '../../src/data'
-import { rollTo } from '../../src/day'
-import type { Entry } from '../../src/ops'
+import type { Dataset } from '../../src/domain/data'
+import { rollTo } from '../../src/domain/day'
+import type { Entry } from '../../src/domain/ops'
 import { api, Refuse, rpc, serve } from './http'
 
 /** Closes the last open day and opens today's. The first phone of the morning asks for it, whoever is holding it. */

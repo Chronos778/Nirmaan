@@ -1,6 +1,6 @@
 // Shared form inputs and small formatting helpers used across sheet dialogs.
-import { type Site } from '../data'
-import * as ops from '../ops'
+import { type Site } from '../domain/data'
+import * as ops from '../domain/ops'
 
 /** Who marked a site today: the latest change here, or whoever sent it this morning. */
 function sent(state: ops.Entry[], s: Site) {
