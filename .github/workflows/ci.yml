@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [feat/home-screen, main, master]
+    branches: [master, main]
   pull_request:
 
 jobs:

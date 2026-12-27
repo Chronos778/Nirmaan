@@ -2,7 +2,7 @@ name: Deploy to Vercel
 
 on:
   push:
-    branches: [feat/home-screen, main]
+    branches: [master, main]
   workflow_dispatch:
 
 env:
